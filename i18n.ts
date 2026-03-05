@@ -1,4 +1,4 @@
-import { createIntl, createIntlCache, IntlConfig } from 'react-intl';
+import { createIntl, createIntlCache } from 'react-intl';
 
 // 定义语言包类型
 export type Messages = {
@@ -99,8 +99,11 @@ export function createIntlInstance(locale: Locale) {
   const cache = createIntlCache();
   const messages = locale === 'zh-CN' ? zhMessages : enMessages;
   
-  return createIntl({
-    locale,
-    messages
-  } as IntlConfig<Messages>);
+  return createIntl(
+    {
+      locale,
+      messages,
+    },
+    cache
+  );
 }

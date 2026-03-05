@@ -36,8 +36,8 @@ export default function Navbar() {
         <div className="max-w-6xl mx-auto px-6">
           <div className="flex items-center justify-between h-16">
             {/* Logo */}
-            <a href="#" className="text-lg font-semibold hover:text-secondary transition-colors">
-              WY
+            <a href="#" className="flex items-center">
+              <img src="/logo-black.png" alt="Logo" className="w-10 h-10 rounded-lg" />
             </a>
 
             {/* Desktop Navigation */}

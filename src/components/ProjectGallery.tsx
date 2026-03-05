@@ -15,11 +15,13 @@ const projects: Project[] = [
   {
     id: 1,
     github: "https://github.com/Userneima/diary-app",
+    demo: "https://diary-app-ajrn-j6c3rrsxk-wyc1186164839-9245s-projects.vercel.app/",
     gradient: "from-blue-500/20 to-purple-500/20",
   },
   {
     id: 2,
     github: "https://github.com/Userneima/Redbook",
+    demo: "https://redbook-iomy.vercel.app/",
     gradient: "from-emerald-500/20 to-cyan-500/20",
   },
 ];
