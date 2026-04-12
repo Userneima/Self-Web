@@ -8,6 +8,27 @@ export default function Contact() {
   const { locale } = useLanguage();
   const messages = locale === 'zh-CN' ? zhMessages : enMessages;
 
+  const directContacts = [
+    {
+      label: messages.contact_email_label,
+      value: messages.contact_email,
+      href: "mailto:wyc1186164839@gmail.com",
+    },
+    {
+      label: messages.contact_wechat_label,
+      value: "Mixwyc",
+    },
+    {
+      label: messages.contact_phone_label,
+      value: "17816721076",
+      href: "tel:17816721076",
+    },
+    {
+      label: messages.contact_qq_label,
+      value: "1186164839",
+    },
+  ];
+
   const socialLinks = [
     {
       name: messages.contact_github,
@@ -58,28 +79,50 @@ export default function Contact() {
             {messages.contact_description}
           </p>
 
-          {/* Email */}
-          <motion.a
-            href="mailto:wyc1186164839@gmail.com"
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            className="inline-flex items-center gap-2 px-6 py-3 text-sm text-secondary bg-surface border border-border rounded-full hover:border-border-highlight hover:text-primary transition-all mb-12"
-          >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={1.5}
-                d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-              />
-            </svg>
-            {messages.contact_email}
-          </motion.a>
+          <div className="mb-12">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-w-4xl mx-auto">
+              {directContacts.map((contact, index) => {
+                const content = (
+                  <div className="rounded-2xl border border-border bg-surface px-5 py-4 transition-all hover:border-border-highlight">
+                    <div className="flex flex-col gap-2 text-left sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+                      <p className="text-sm text-muted shrink-0">
+                        {contact.label}
+                      </p>
+                      <p className="text-base text-primary break-all sm:text-right">
+                        {contact.value}
+                      </p>
+                    </div>
+                  </div>
+                );
+
+                return contact.href ? (
+                  <motion.a
+                    key={contact.label}
+                    href={contact.href}
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.4, delay: index * 0.08 }}
+                    whileHover={{ scale: 1.01 }}
+                    whileTap={{ scale: 0.99 }}
+                    className="block"
+                  >
+                    {content}
+                  </motion.a>
+                ) : (
+                  <motion.div
+                    key={contact.label}
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.4, delay: index * 0.08 }}
+                  >
+                    {content}
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
 
           {/* Social Links */}
           <div className="flex justify-center gap-4 mb-12">
