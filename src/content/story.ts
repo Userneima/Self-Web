@@ -110,7 +110,7 @@ export const works: Work[] = [
     name: "FluentFlow",
     zh: "把看长视频课的学习流程交给 agent：转写、写笔记、存进飞书。",
     en: "Hands the work of studying long video courses to an agent: transcript, notes, filed in Feishu.",
-    links: [{ label: "GitHub", href: "https://github.com/Userneima/fluentflow" }],
+    links: [{ label: "GitHub", href: "https://github.com/Userneima/fluentflow-local" }],
   },
   {
     name: "Glimmer",

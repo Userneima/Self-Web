@@ -115,7 +115,7 @@ export const projects: Entry[] = [
       en: "Hands the work of studying long video courses to an agent: cut the silences, transcribe and correct locally, write notes, file them in Feishu.",
     },
     tags: ["Python", "FastAPI", "faster-whisper", "MCP"],
-    links: [{ label: GITHUB, href: "https://github.com/Userneima/fluentflow" }],
+    links: [{ label: GITHUB, href: "https://github.com/Userneima/fluentflow-local" }],
     detail: [
       {
         heading: { zh: "它做什么", en: "What it does" },

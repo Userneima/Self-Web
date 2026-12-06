@@ -126,9 +126,6 @@ function Lantern({ x }: { x: number }) {
       ))}
       <rect x={x - 15} y={224} width={30} height={7} rx={2} fill="#2a1a12" />
       <rect x={x - 15} y={293} width={30} height={7} rx={2} fill="#2a1a12" />
-      <text x={x} y={269} textAnchor="middle" fontSize={20} fill="#fff1dc" className="svg-serif">
-        烧
-      </text>
     </g>
   );
 }
@@ -184,7 +181,7 @@ export default function Stall() {
   return (
     <main className="relative flex h-[100svh] flex-col overflow-hidden bg-[#17131d] text-[#f2ede4]">
       <header className="relative z-20 flex items-center justify-between px-6 py-5 md:px-10">
-        <span className="font-serif-zh text-sm tracking-[0.15em]">{t({ zh: "王愉超 · 章鱼烧", en: "Wang Yuchao · Takoyaki" })}</span>
+        <span className="font-serif-zh text-sm tracking-[0.15em]">{t({ zh: "王愉超", en: "Wang Yuchao" })}</span>
         <div className="flex items-center gap-3">
           {/* Sound toggle styled after lawted.tech: a dark translucent block with a speaker icon. */}
           <button
@@ -359,13 +356,10 @@ export default function Stall() {
 
             {/* Curtain (noren) */}
             <rect x={330} y={202} width={540} height={5} fill="#2b1a10" />
-            {["章", "鱼", "烧"].map((ch, i) => (
-              <g key={ch} className="noren" style={{ transformOrigin: `${338 + i * 177 + 85}px 206px`, transformBox: "view-box", animationDelay: `${i * 0.4}s` }}>
+            {[0, 1, 2].map((i) => (
+              <g key={i} className="noren" style={{ transformOrigin: `${338 + i * 177 + 85}px 206px`, transformBox: "view-box", animationDelay: `${i * 0.4}s` }}>
                 <rect x={338 + i * 177} y={206} width={170} height={94} fill="#22315c" />
                 <rect x={338 + i * 177} y={294} width={170} height={6} fill="#1a2648" />
-                <text x={338 + i * 177 + 85} y={268} textAnchor="middle" fontSize={44} fill="#f3eee4" className="svg-serif">
-                  {ch}
-                </text>
               </g>
             ))}
 
@@ -449,9 +443,9 @@ export default function Stall() {
       <footer className="relative z-20 flex flex-col items-center gap-2 pb-[max(20px,env(safe-area-inset-bottom))] pt-3 text-center">
         <p className="text-xs text-[#8a847a]">
           <span className="[@media(hover:none)]:hidden">
-            {t({ zh: "把鼠标放到章鱼烧上看看，点招牌进简历", en: "Hover over a takoyaki, or click the sign for my resume" })}
+            {t({ zh: "鼠标放到铁板上看看，点招牌进简历", en: "Hover over the griddle, or click the sign for my resume" })}
           </span>
-          <span className="[@media(hover:hover)]:hidden">{t({ zh: "点一颗章鱼烧看看", en: "Tap a takoyaki" })}</span>
+          <span className="[@media(hover:hover)]:hidden">{t({ zh: "点铁板上的一颗看看", en: "Tap one on the griddle" })}</span>
         </p>
         <Link href="/resume" className="link-draw py-1 text-sm text-[#e7b46a]">
           {t({ zh: "直接看简历 →", en: "Skip to resume →" })}
