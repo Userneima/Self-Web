@@ -980,8 +980,10 @@ export function skyDomeTexture(zenith: string, mid: string, horizon: string) {
   const [c, g] = makeCanvas(32, 256);
   const grad = g.createLinearGradient(0, 0, 0, 256);
   grad.addColorStop(0, zenith);
-  grad.addColorStop(0.32, mid);
-  grad.addColorStop(0.54, horizon);
+  // Reach the horizon colour before the dome's equator (v=0.5) so it meets the
+  // fogged ground plane in the same colour; at 0.54 a hard line showed by day.
+  grad.addColorStop(0.28, mid);
+  grad.addColorStop(0.45, horizon);
   grad.addColorStop(1, horizon);
   g.fillStyle = grad;
   g.fillRect(0, 0, 32, 256);

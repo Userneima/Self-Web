@@ -171,7 +171,9 @@ export const takoyaki = {
 // Sized & placed cleanly in the window between the back-row balls and the noren,
 // well behind the interactive front-row project balls.
 export const octopusChef = {
-  position: [0.0, 1.635, -0.11] as [number, number, number],
+  position: [0.0, 1.72, -0.13] as [number, number, number],
+  // Whole-body scale; at 1.0 the griddle balls hid everything below the eyes.
+  scale: 1.3,
   headRadius: 0.178,
   headScale: [1.07, 0.95, 0.91] as [number, number, number],
   eyeRadius: 0.025,
@@ -253,8 +255,10 @@ export const sky = {
       minX: -4.65,
       maxX: 4.55,
       baseY: 3.05,
-      arcHeight: 1.5,
-      arcPower: 0.65,
+      // Flat-topped arc: the stretch over the signboard (p≈0.3–0.6) stays above
+      // it and the noon/midnight peak stays below the top edge.
+      arcHeight: 1.62,
+      arcPower: 0.35,
     },
     // Portrait mobile arc: stays cleanly between signboard top and header bar.
     narrow: {

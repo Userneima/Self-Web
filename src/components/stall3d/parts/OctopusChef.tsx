@@ -212,10 +212,10 @@ export default function OctopusChef() {
       if (react > 0 && !reduce) {
         // Elastic squash-and-stretch + joyful side wiggle
         const stretch = Math.sin(react * Math.PI * 2) * 0.075 * (1 - react);
-        rootRef.current.scale.set(1 - stretch * 0.55, 1 + stretch, 1 - stretch * 0.55);
+        rootRef.current.scale.set(O.scale * (1 - stretch * 0.55), O.scale * (1 + stretch), O.scale * (1 - stretch * 0.55));
         rootRef.current.rotation.z = Math.sin(react * Math.PI * 4) * 0.14 * (1 - react);
       } else {
-        rootRef.current.scale.set(1, 1, 1);
+        rootRef.current.scale.setScalar(O.scale);
         rootRef.current.rotation.z = reduce ? 0 : Math.sin(t * 1.15) * 0.032;
       }
     }
@@ -290,6 +290,7 @@ export default function OctopusChef() {
     <group
       ref={rootRef}
       position={O.position}
+      scale={O.scale}
       onPointerOver={(e) => {
         e.stopPropagation();
         document.body.style.cursor = "pointer";
