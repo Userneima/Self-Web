@@ -15,6 +15,7 @@ import {
   StallFooter,
   StallHeader,
   ballData,
+  createAudio,
   menuItems,
   sizzle,
   woodTap,
@@ -69,9 +70,13 @@ export default function Stall3D() {
   const [mode, setMode] = useState<DayNightMode>("night");
   const [realHours, setRealHours] = useState<number>(21);
   const audio = useRef<AudioContext | null>(null);
+  const manual = useRef(false);
   const timer = useRef<number | null>(null);
   // Ball a touch tap has already opened the label for (see tapBall).
   const armed = useRef<number | null>(null);
+  // Set by a ball tap during the current click, so the stage's click handler
+  // (which runs after the 3D scene's) knows not to close that ball's card.
+  const ballTapped = useRef(false);
   const fontProbe = useRef<HTMLSpanElement>(null);
 
   usePageTitle({ zh: "王愉超", en: "Wang Yuchao" });
@@ -92,7 +97,9 @@ export default function Stall3D() {
     const id = window.setInterval(() => {
       const nowHours = getLocalHours();
       setRealHours(nowHours);
-      if (!readStoredMode()) setMode(getNaturalMode(nowHours));
+      // `manual` covers browsers where storage is blocked, so the minute tick
+      // doesn't undo a switch the visitor just made.
+      if (!manual.current && !readStoredMode()) setMode(getNaturalMode(nowHours));
     }, 60_000);
     return () => window.clearInterval(id);
   }, []);
@@ -103,6 +110,10 @@ export default function Stall3D() {
     const el = fontProbe.current;
     if (!el) return;
     const family = getComputedStyle(el).fontFamily;
+    if (!document.fonts?.load) {
+      setFont(family); // no Font Loading API: draw with whatever has loaded
+      return;
+    }
     const sampleZh = "章鱼烧现烤作品每一颗都是自己做今日菜单我故事联系简历";
     const sampleEn = "Takoyaki Fresh projects Every one made by me MENU Resume My story Contact";
     Promise.all([
@@ -116,12 +127,18 @@ export default function Stall3D() {
   }, [webgl]);
 
   const isDay = mode === "day";
+  // The inline script in app/layout.tsx sets this before first paint; keep it in
+  // step with toggles so the CSS background variables follow.
+  useEffect(() => {
+    document.documentElement.dataset.time = mode;
+  }, [mode]);
   const celestialProgress = useMemo(() => getCelestialProgress(realHours, mode), [realHours, mode]);
 
   const toggleDayNight = useCallback(() => {
     setMode((prev) => {
       const next: DayNightMode = prev === "day" ? "night" : "day";
       writeStoredMode(next);
+      manual.current = true;
       return next;
     });
   }, []);
@@ -157,6 +174,7 @@ export default function Stall3D() {
   // On touch screens the first tap shows the label, the second opens the project.
   // Tracked apart from `hover` because a tap also fires pointer-over first.
   function tapBall(i: number, at: THREE.Vector3 | null) {
+    ballTapped.current = true;
     const b = ballData[i];
     const touch = window.matchMedia("(hover: none)").matches;
     if (!b.slug || (touch && armed.current !== i)) {
@@ -168,7 +186,8 @@ export default function Stall3D() {
   }
 
   function toggleSound() {
-    if (!audio.current) audio.current = new AudioContext();
+    if (!audio.current) audio.current = createAudio();
+    if (!audio.current) return; // no Web Audio here: leave the sound off
     const next = !sound;
     setSound(next);
     if (next) sizzle(audio.current);
@@ -180,8 +199,10 @@ export default function Stall3D() {
     <main
       className="relative flex h-[100svh] flex-col overflow-hidden transition-colors duration-500"
       style={{
-        backgroundColor: isDay ? colors.skyDay : colors.sky,
-        color: isDay ? "#2c2219" : "#f2ede4",
+        // CSS variables (globals.css) so the pre-hydration script picks day or
+        // night before React runs; otherwise a daytime visit flashes dark first.
+        backgroundColor: "var(--stall-bg)",
+        color: "var(--stall-ink)",
       }}
     >
       {/* Subtle atmospheric glow behind the canvas while WebGL boots. */}
@@ -205,8 +226,20 @@ export default function Stall3D() {
 
       <div className="flex-1" />
 
-      {/* Full-bleed 3D stage behind the translucent header and footer. */}
-      <div className="absolute inset-0">
+      {/* Full-bleed 3D stage behind the translucent header and footer. Props stop
+          the 3D click from reaching onPointerMissed, so on touch screens a tap on
+          a lantern or stool closes an open ball card here instead. */}
+      <div
+        className="absolute inset-0"
+        onClick={() => {
+          const tappedBall = ballTapped.current;
+          ballTapped.current = false;
+          if (tappedBall || armed.current === null) return;
+          if (!window.matchMedia("(hover: none)").matches) return;
+          armed.current = null;
+          setHover(null);
+        }}
+      >
         {webgl && (
           <SceneBoundary onError={() => setWebgl(false)}>
             <Scene

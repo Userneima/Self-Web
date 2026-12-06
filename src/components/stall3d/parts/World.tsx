@@ -4,7 +4,7 @@
 // clickable Moon/Sun moving along a time-based arc, daytime clouds, twinkling
 // night stars, wispy griddle steam, and gentle night motes.
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { colors, counterTop, griddle, lanterns, sky, steam } from "../config";
@@ -18,6 +18,7 @@ import {
   sunTexture,
 } from "../textures";
 import { getGoldenFactor } from "../timeOfDay";
+import { useHoverCursor } from "../cursor";
 
 // Glow sprites are far larger than the body they surround; letting them catch
 // raycasts made clicks on the roof or empty sky toggle day/night.
@@ -35,7 +36,9 @@ export function celestialPosition(progress: number, narrow: boolean): [number, n
 
 export function SkyDome() {
   const { isDay, celestialProgress, mode } = useScene();
-  const golden = getGoldenFactor(celestialProgress, mode);
+  // Rounded to 0.05 steps: the golden factor changes every minute around dawn and
+  // dusk, and each distinct value would otherwise bake and cache a new canvas texture.
+  const golden = Math.round(getGoldenFactor(celestialProgress, mode) * 20) / 20;
 
   const tex = useMemo(() => {
     if (!isDay) {
@@ -98,6 +101,7 @@ export function CelestialBody({
   narrow?: boolean;
   onToggle: () => void;
 }) {
+  const cursor = useHoverCursor();
   const { isDay, celestialProgress, reduce } = useScene();
   const [hover, setHover] = useState(false);
   const orbRef = useRef<THREE.Group>(null);
@@ -159,11 +163,11 @@ export function CelestialBody({
         onPointerOver={(e) => {
           e.stopPropagation();
           setHover(true);
-          document.body.style.cursor = "pointer";
+          cursor.over();
         }}
         onPointerOut={() => {
           setHover(false);
-          document.body.style.cursor = "";
+          cursor.out();
         }}
         onClick={(e) => {
           e.stopPropagation();
@@ -296,6 +300,13 @@ export function Stars() {
     };
     return [makeLayer(half), makeLayer(sky.stars - half)];
   }, []);
+  useEffect(
+    () => () => {
+      geoA.dispose();
+      geoB.dispose();
+    },
+    [geoA, geoB],
+  );
 
   useFrame(({ clock }) => {
     if (reduce || isDay) return;

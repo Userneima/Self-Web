@@ -10,6 +10,7 @@ import * as THREE from "three";
 import { colors, front, plate as P, stoolAnim, stools, wheel as Wh } from "../config";
 import { useScene } from "../context";
 import { textTexture, woodPBR } from "../textures";
+import { useHoverCursor } from "../cursor";
 
 export function FrontPlate() {
   const { t, font, lang } = useScene();
@@ -67,6 +68,7 @@ export function FrontPlate() {
 }
 
 export function Wheel() {
+  const cursor = useHoverCursor();
   const { reduce } = useScene();
   const spinRef = useRef<THREE.Group>(null);
   const angularVel = useRef(0);
@@ -90,10 +92,10 @@ export function Wheel() {
       rotation={[0, Math.PI / 2 - Wh.turn, 0]}
       onPointerOver={(e) => {
         e.stopPropagation();
-        document.body.style.cursor = "pointer";
+        cursor.over();
       }}
       onPointerOut={() => {
-        document.body.style.cursor = "";
+        cursor.out();
       }}
       onClick={(e) => {
         e.stopPropagation();
@@ -162,6 +164,7 @@ function StoolItem({
   legWood: ReturnType<typeof woodPBR>;
   rungWood: ReturnType<typeof woodPBR>;
 }) {
+  const cursor = useHoverCursor();
   const { reduce } = useScene();
   const animRef = useRef<THREE.Group>(null);
   const clickStart = useRef<number | null>(null);
@@ -216,10 +219,10 @@ function StoolItem({
         rotation={[0, s.yaw, 0]}
         onPointerOver={(e) => {
           e.stopPropagation();
-          document.body.style.cursor = "pointer";
+          cursor.over();
         }}
         onPointerOut={() => {
-          document.body.style.cursor = "";
+          cursor.out();
         }}
         onClick={(e) => {
           e.stopPropagation();

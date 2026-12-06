@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { body, colors, front, noren as N, postTop } from "../config";
 import { useScene } from "../context";
 import { norenFabricTexture, woodPBR } from "../textures";
+import { useHoverCursor } from "../cursor";
 
 // Three bright warm-linen noren panels with traditional Japanese seigaiha waves
 // and geometric crests (zero text), softly uplit at night so they read crisply,
@@ -77,8 +78,10 @@ function Panel({
   isDay: boolean;
   fabric: THREE.Texture;
 }) {
+  const cursor = useHoverCursor();
   const geo = useMemo(() => new THREE.PlaneGeometry(N.panelWidth, N.panelHeight, 10, 6), []);
   const base = useMemo(() => Float32Array.from(geo.attributes.position.array), [geo]);
+  useEffect(() => () => geo.dispose(), [geo]);
   const mesh = useRef<THREE.Mesh>(null);
   const clickStart = useRef<number | null>(null);
   const clockRef = useRef(0);
@@ -133,10 +136,10 @@ function Panel({
         receiveShadow
         onPointerOver={(e) => {
           e.stopPropagation();
-          document.body.style.cursor = "pointer";
+          cursor.over();
         }}
         onPointerOut={() => {
-          document.body.style.cursor = "";
+          cursor.out();
         }}
         onClick={(e) => {
           e.stopPropagation();

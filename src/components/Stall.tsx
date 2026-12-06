@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { projects } from "@/content/resume";
 import { showStory } from "@/content/story";
 import { useLang, type T } from "@/lib/lang";
-import { BallLabel, StallFooter, StallHeader, contactHref, sizzle } from "@/components/stall-shared";
+import { BallLabel, StallFooter, StallHeader, contactHref, createAudio, sizzle, woodTap } from "@/components/stall-shared";
 import {
   getCelestialProgress,
   getLocalHours,
@@ -43,7 +43,7 @@ const menu: { label: T; href: string; y: number }[] = [
   { label: { zh: "联系我", en: "Contact" }, href: contactHref },
 ]
   .filter((m) => showStory || m.href !== "/story")
-  .map((m, i) => ({ ...m, y: 548 + i * 36 }));
+  .map((m, i) => ({ ...m, y: 560 + i * 44 }));
 
 type Zoom = { x: number; y: number; href: string } | null;
 
@@ -104,6 +104,16 @@ function Takoyaki({ ball, lifted }: { ball: Ball; lifted: boolean }) {
   );
 }
 
+// Plays a one-off CSS animation (globals.css .poke-*) each time `n` changes; the
+// key remount restarts it. Origin is in SVG viewBox units.
+function Poke({ n, kind, ox, oy, children }: { n: number; kind: string; ox: number; oy: number; children: React.ReactNode }) {
+  return (
+    <g key={n} className={n ? `poke-${kind}` : undefined} style={{ transformOrigin: `${ox}px ${oy}px`, transformBox: "view-box" }}>
+      {children}
+    </g>
+  );
+}
+
 function Lantern({ x, isDay }: { x: number; isDay: boolean }) {
   const top = 204;
   return (
@@ -130,6 +140,14 @@ export default function Stall() {
   const [mode, setMode] = useState<DayNightMode>("night");
   const [realHours, setRealHours] = useState<number>(21);
   const audio = useRef<AudioContext | null>(null);
+  const manual = useRef(false);
+  // Click counters for the decorative props; each bump replays that prop's animation.
+  const [pokes, setPokes] = useState<Record<string, number>>({});
+  const [menuHover, setMenuHover] = useState<number | null>(null);
+  const poke = (id: string) => {
+    setPokes((p) => ({ ...p, [id]: (p[id] ?? 0) + 1 }));
+    if (sound && audio.current) woodTap(audio.current);
+  };
   const timer = useRef<number | null>(null);
   // Which ball a touch tap has already opened the label for.
   const armed = useRef<number | null>(null);
@@ -149,12 +167,19 @@ export default function Stall() {
     const id = window.setInterval(() => {
       const nowHours = getLocalHours();
       setRealHours(nowHours);
-      if (!readStoredMode()) setMode(getNaturalMode(nowHours));
+      // `manual` covers browsers where storage is blocked, so the minute tick
+      // doesn't undo a switch the visitor just made.
+      if (!manual.current && !readStoredMode()) setMode(getNaturalMode(nowHours));
     }, 60_000);
     return () => window.clearInterval(id);
   }, []);
 
   const isDay = mode === "day";
+  // The inline script in app/layout.tsx sets this before first paint; keep it in
+  // step with toggles so the CSS background variables follow.
+  useEffect(() => {
+    document.documentElement.dataset.time = mode;
+  }, [mode]);
   const celestialProgress = useMemo(() => getCelestialProgress(realHours, mode), [realHours, mode]);
   // Arc in SVG 1200x800 viewBox: left low (140, 175) -> center high (600, 26) -> right low (1060, 175)
   // x stays within 300..900 so a 390px phone (which shows ~275..925 of the 720px-min
@@ -167,6 +192,7 @@ export default function Stall() {
     setMode((prev) => {
       const next: DayNightMode = prev === "day" ? "night" : "day";
       writeStoredMode(next);
+      manual.current = true;
       return next;
     });
   }, []);
@@ -204,7 +230,8 @@ export default function Stall() {
   }
 
   function toggleSound() {
-    if (!audio.current) audio.current = new AudioContext();
+    if (!audio.current) audio.current = createAudio();
+    if (!audio.current) return; // no Web Audio here: leave the sound off
     const next = !sound;
     setSound(next);
     if (next) sizzle(audio.current);
@@ -216,10 +243,9 @@ export default function Stall() {
     <main
       className="relative flex h-[100svh] flex-col overflow-hidden transition-colors duration-500"
       style={{
-        background: isDay
-          ? "linear-gradient(180deg, #6ab2e8 0%, #9cd1f5 52%, #dceef9 100%)"
-          : "#141020",
-        color: isDay ? "#2c2219" : "#f2ede4",
+        // Variables from globals.css, set before hydration (see app/layout.tsx).
+        background: "var(--stall-bg-2d)",
+        color: "var(--stall-ink)",
       }}
     >
       <StallHeader sound={sound} onToggleSound={toggleSound} isDay={isDay} />
@@ -298,6 +324,7 @@ export default function Stall() {
               <rect x={720} y={340} width={40} height={22} rx={3} fill="#c8a06a" />
 
               {/* Cartoon Octopus Chef peeking behind the griddle */}
+              <Poke n={pokes.octopus ?? 0} kind="hop" ox={600} oy={395}>
               <g transform="translate(600, 355)">
                 <path d="M-38,24 Q-62,32 -56,12" stroke="#f6f0e0" strokeWidth={11} strokeLinecap="round" fill="none" />
                 <path d="M38,24 Q62,32 56,12" stroke="#f6f0e0" strokeWidth={11} strokeLinecap="round" fill="none" />
@@ -308,6 +335,7 @@ export default function Stall() {
                 <circle cx={13} cy={6} r={4.5} fill="#593524" />
                 <path d="M-5,13 Q0,19 5,13" fill="none" stroke="#593524" strokeWidth={3} strokeLinecap="round" />
               </g>
+              </Poke>
 
               {/* Posts */}
               <rect x={318} y={150} width={18} height={330} fill="#6e4426" />
@@ -368,12 +396,12 @@ export default function Stall() {
 
               {/* Stools */}
               {[430, 790].map((sx) => (
-                <g key={sx}>
+                <Poke key={sx} n={pokes[`stool${sx}`] ?? 0} kind="hop" ox={sx} oy={692}>
                   <rect x={sx - 24} y={612} width={6} height={80} fill="#5e381e" />
                   <rect x={sx + 18} y={612} width={6} height={80} fill="#5e381e" />
                   <ellipse cx={sx} cy={612} rx={36} ry={10} fill="#c48a52" />
                   <ellipse cx={sx} cy={609} rx={36} ry={8} fill="#d29a60" />
-                </g>
+                </Poke>
               ))}
 
               {/* Roof and signboard (title only, no subtitle) */}
@@ -412,17 +440,36 @@ export default function Stall() {
                 );
               })}
 
-              <Lantern x={282} isDay={isDay} />
-              <Lantern x={918} isDay={isDay} />
+              {[282, 918].map((lx) => (
+                <Poke key={lx} n={pokes[`lantern${lx}`] ?? 0} kind="swing" ox={lx} oy={204}>
+                  <Lantern x={lx} isDay={isDay} />
+                </Poke>
+              ))}
 
               {/* Menu board */}
               <line x1={988} y1={700} x2={1012} y2={500} stroke="#6e4426" strokeWidth={8} />
               <line x1={1102} y1={700} x2={1078} y2={500} stroke="#6e4426" strokeWidth={8} />
-              <rect x={975} y={478} width={140} height={172} rx={6} fill="#27302b" stroke="#8a5a34" strokeWidth={8} />
+              <rect x={975} y={478} width={140} height={198} rx={6} fill="#27302b" stroke="#8a5a34" strokeWidth={8} />
               <text x={1045} y={514} textAnchor="middle" fontSize={18} fill="#f2ede4" className="svg-serif" letterSpacing={3}>
                 {t({ zh: "今日菜单", en: "MENU" })}
               </text>
               <line x1={1000} y1={526} x2={1090} y2={526} stroke="#f2ede4" strokeOpacity={0.35} strokeWidth={1.5} strokeDasharray="4 4" />
+              {/* Wooden tags hanging from brass nails; the hovered one swings. */}
+              {menu.map((m, i) => (
+                <g
+                  key={m.href}
+                  className={menuHover === i ? "tag-swing" : undefined}
+                  style={{ transformOrigin: `1045px ${m.y - 22}px`, transformBox: "view-box" }}
+                >
+                  <path d={`M1045,${m.y - 22} L1003,${m.y - 13} M1045,${m.y - 22} L1087,${m.y - 13}`} stroke="#d8c8a8" strokeWidth={1.4} fill="none" />
+                  <rect x={995} y={m.y - 14} width={100} height={28} rx={4} fill="#d9b07a" stroke="#8a5a34" strokeWidth={2} />
+                  <circle cx={1003} cy={m.y - 9} r={1.8} fill="#6e4426" />
+                  <circle cx={1087} cy={m.y - 9} r={1.8} fill="#6e4426" />
+                </g>
+              ))}
+              {menu.map((m) => (
+                <circle key={m.href} cx={1045} cy={m.y - 22} r={3.2} fill="#d7a94a" stroke="#7a5418" strokeWidth={1} />
+              ))}
             </svg>
 
             {/* Clickable Moon / Sun toggle */}
@@ -462,15 +509,39 @@ export default function Stall() {
                 }}
               />
             ))}
-            {menu.map((m) => (
+            {menu.map((m, i) => (
               <button
                 key={m.href}
                 onClick={() => go(1045, m.y, m.href)}
-                className="menu-item absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-serif-zh text-[clamp(11px,1.25vw,17px)] text-[#f2ede4]"
-                style={{ left: pct(1045, W), top: pct(m.y, H) }}
+                onMouseEnter={() => setMenuHover(i)}
+                onMouseLeave={() => setMenuHover(null)}
+                onFocus={() => setMenuHover(i)}
+                onBlur={() => setMenuHover(null)}
+                className="tag-item absolute flex items-center justify-center whitespace-nowrap font-serif-zh text-[clamp(10px,1.05vw,15px)] text-[#3a2416]"
+                style={{ left: pct(995, W), top: pct(m.y - 14, H), width: pct(100, W), height: pct(28, H) }}
               >
                 {t(m.label)}
               </button>
+            ))}
+
+            {/* Decorative props: a click plays a small animation (no navigation). */}
+            {[
+              { id: "lantern282", label: { zh: "灯笼", en: "Lantern" }, x: 252, y: 222, w: 60, h: 80 },
+              { id: "lantern918", label: { zh: "灯笼", en: "Lantern" }, x: 888, y: 222, w: 60, h: 80 },
+              { id: "octopus", label: { zh: "章鱼厨师", en: "Octopus chef" }, x: 555, y: 315, w: 90, h: 62 },
+              { id: "stool430", label: { zh: "凳子", en: "Stool" }, x: 394, y: 600, w: 72, h: 92 },
+              { id: "stool790", label: { zh: "凳子", en: "Stool" }, x: 754, y: 600, w: 72, h: 92 },
+            ].map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                tabIndex={-1}
+                aria-hidden
+                onClick={() => poke(s.id)}
+                title={t(s.label)}
+                className="absolute cursor-pointer"
+                style={{ left: pct(s.x, W), top: pct(s.y, H), width: pct(s.w, W), height: pct(s.h, H) }}
+              />
             ))}
 
             {/* Label for the ball under the cursor */}

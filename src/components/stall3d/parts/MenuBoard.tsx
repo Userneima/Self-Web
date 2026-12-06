@@ -8,6 +8,7 @@ import { colors, menuBoard as M } from "../config";
 import { useScene } from "../context";
 import { textTexture, woodPBR } from "../textures";
 import type { T } from "@/lib/lang";
+import { useHoverCursor } from "../cursor";
 
 export type MenuItem = { label: T; href: string };
 
@@ -164,6 +165,7 @@ function HangingTag({
   onOut: () => void;
   onClick: (e: ThreeEvent<MouseEvent>) => void;
 }) {
+  const cursor = useHoverCursor();
   const { font, lang, reduce } = useScene();
   const G = M.tag;
   const swing = useRef<THREE.Group>(null);
@@ -241,11 +243,11 @@ function HangingTag({
         onPointerOver={(e) => {
           e.stopPropagation();
           onOver();
-          document.body.style.cursor = "pointer";
+          cursor.over();
         }}
         onPointerOut={() => {
           onOut();
-          document.body.style.cursor = "";
+          cursor.out();
         }}
         onClick={(e) => {
           e.stopPropagation();

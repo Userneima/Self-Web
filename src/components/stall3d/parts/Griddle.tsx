@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { colors, counterTop, griddle as G, octopusChef as O, takoyaki as K } from "../config";
 import { useScene } from "../context";
 import { batterTexture, castIronPBR, sauceCapTexture } from "../textures";
+import { useHoverCursor } from "../cursor";
 
 export type BallInfo = { done: boolean; label: string };
 
@@ -17,6 +18,14 @@ export function ballPosition(i: number, n: number): [number, number, number] {
 
 // Planar top-down UV-mapped hemispherical sauce cap so diagonal kewpie-mayo
 // ribbons drape crisply across the top of each takoyaki ball without polar pinching.
+// Every ball wears the same cap, so one geometry is built once and shared (module
+// lifetime, like the texture cache) instead of one copy per ball.
+let sharedSauceCap: THREE.BufferGeometry | null = null;
+function getSauceCapGeometry() {
+  if (!sharedSauceCap) sharedSauceCap = createSauceCapGeometry(K.radius * 1.032);
+  return sharedSauceCap;
+}
+
 function createSauceCapGeometry(radius: number) {
   const geo = new THREE.SphereGeometry(radius, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.45);
   const pos = geo.attributes.position as THREE.BufferAttribute;
@@ -170,6 +179,7 @@ function Ball({
   onOut?: () => void;
   onClick?: () => void;
 }) {
+  const cursor = useHoverCursor();
   const { reduce } = useScene();
   const lift = useRef<THREE.Group>(null);
   const flakesRef = useRef<THREE.Group>(null);
@@ -177,7 +187,7 @@ function Ball({
   const cookedMap = useMemo(() => batterTexture(colors.batterCooked, true), []);
   const rawMap = useMemo(() => batterTexture(colors.batter, false), []);
   const sauceMap = useMemo(() => sauceCapTexture(colors.sauce, colors.mayo, colors.aonori), []);
-  const sauceGeo = useMemo(() => createSauceCapGeometry(K.radius * 1.032), []);
+  const sauceGeo = getSauceCapGeometry();
   const r = K.radius;
   const interactive = Boolean(onClick);
 
@@ -238,7 +248,7 @@ function Ball({
             ? (e) => {
                 e.stopPropagation();
                 onOver?.();
-                document.body.style.cursor = "pointer";
+                cursor.over();
               }
             : undefined
         }
@@ -246,7 +256,7 @@ function Ball({
           interactive
             ? () => {
                 onOut?.();
-                document.body.style.cursor = "";
+                cursor.out();
               }
             : undefined
         }

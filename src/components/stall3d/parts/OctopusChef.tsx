@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { colors, octopusChef as O } from "../config";
 import { useScene } from "../context";
 import { octopusHeadTextures } from "../textures";
+import { useHoverCursor } from "../cursor";
 
 /**
  * Builds a smoothly tapered organic tentacle mesh along a 3D Catmull-Rom curve,
@@ -101,7 +102,15 @@ function createMayoZigzagGeometry() {
 // matching public/images/logo.png, creamy curling tentacles, a right working
 // tentacle flipping a back-row takoyaki ball with a wooden-handled pick, gentle
 // idle breathing/blinking, and a cheerful hop & wave when clicked.
+// Click wave of the side tentacles; under reduced motion it is one slow, small lift
+// instead of four quick flaps.
+function waveAmount(react: number, reduce: boolean) {
+  if (reduce) return 0.12 * Math.sin(react * Math.PI);
+  return Math.sin(react * Math.PI * 4) * 0.34 * (1 - react * 0.4) + 0.18 * Math.sin(react * Math.PI);
+}
+
 export default function OctopusChef() {
+  const cursor = useHoverCursor();
   const { reduce } = useScene();
   const rootRef = useRef<THREE.Group>(null);
   const headRef = useRef<THREE.Group>(null);
@@ -187,6 +196,14 @@ export default function OctopusChef() {
       ),
     };
   }, []);
+  // Hand-built geometries aren't freed by R3F on unmount; release them ourselves.
+  useEffect(
+    () => () => {
+      mayoGeo.dispose();
+      Object.values(tentacles).forEach((g) => g.dispose());
+    },
+    [mayoGeo, tentacles],
+  );
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
@@ -250,12 +267,12 @@ export default function OctopusChef() {
     // Curling side tentacles: calm sway idle, enthusiastic upward wave on click
     if (leftWaveRef.current) {
       const idle = reduce ? 0 : Math.sin(t * 2.2) * 0.07;
-      const wave = react > 0 ? Math.sin(react * Math.PI * 4) * 0.34 * (1 - react * 0.4) + 0.18 * Math.sin(react * Math.PI) : 0;
+      const wave = react > 0 ? waveAmount(react, reduce) : 0;
       leftWaveRef.current.rotation.z = idle - wave;
     }
     if (rightWaveRef.current) {
       const idle = reduce ? 0 : Math.cos(t * 2.0 + 0.8) * 0.06;
-      const wave = react > 0 ? Math.sin(react * Math.PI * 4) * 0.34 * (1 - react * 0.4) + 0.18 * Math.sin(react * Math.PI) : 0;
+      const wave = react > 0 ? waveAmount(react, reduce) : 0;
       rightWaveRef.current.rotation.z = idle + wave;
     }
 
@@ -293,10 +310,10 @@ export default function OctopusChef() {
       scale={O.scale}
       onPointerOver={(e) => {
         e.stopPropagation();
-        document.body.style.cursor = "pointer";
+        cursor.over();
       }}
       onPointerOut={() => {
-        document.body.style.cursor = "";
+        cursor.out();
       }}
       onClick={(e) => {
         e.stopPropagation();

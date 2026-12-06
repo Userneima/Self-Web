@@ -6,11 +6,13 @@ import * as THREE from "three";
 import { colors, lanterns as L } from "../config";
 import { useScene } from "../context";
 import { glowTexture, lanternPaperTextures } from "../textures";
+import { useHoverCursor } from "../cursor";
 
 // Authentic Japanese chochin paper lantern: iron hook bracket, warm glowing
 // incandescent core fading to vermilion caps (dimmed/unlit in daytime), fine
 // bamboo ribs, brass collars, bottom silk tassel, and interactive click swing + flash.
 export default function Lantern({ position, phase = 0 }: { position: [number, number, number]; phase?: number }) {
+  const cursor = useHoverCursor();
   const { reduce, isDay } = useScene();
   const [hover, setHover] = useState(false);
   const group = useRef<THREE.Group>(null);
@@ -107,11 +109,11 @@ export default function Lantern({ position, phase = 0 }: { position: [number, nu
         onPointerOver={(e) => {
           e.stopPropagation();
           setHover(true);
-          document.body.style.cursor = "pointer";
+          cursor.over();
         }}
         onPointerOut={() => {
           setHover(false);
-          document.body.style.cursor = "";
+          cursor.out();
         }}
         onClick={(e) => {
           e.stopPropagation();

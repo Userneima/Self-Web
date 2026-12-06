@@ -38,6 +38,19 @@ export const ballData: BallData[] = [
 ];
 
 // A warm short griddle sizzle made from band-passed crackle noise, so no audio file is needed.
+/** A Web Audio context, or null where the browser has none (old or locked-down browsers). */
+export function createAudio(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  const Ctor =
+    window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return null;
+  try {
+    return new Ctor();
+  } catch {
+    return null;
+  }
+}
+
 export function sizzle(ctx: AudioContext) {
   if (ctx.state === "suspended") void ctx.resume();
   const dur = 0.48;

@@ -7,10 +7,12 @@ import * as THREE from "three";
 import { colors, ridgeY, signboard as S } from "../config";
 import { useScene } from "../context";
 import { textTexture, woodPBR } from "../textures";
+import { useHoverCursor } from "../cursor";
 
 // The signboard perched above the roof ridge, lit gently at night by a miniature
 // hooded brass sign lamp. Clicking it pushes the camera in and opens the resume.
 export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) => void }) {
+  const cursor = useHoverCursor();
   const { t, font, lang, reduce, isDay } = useScene();
   const [hover, setHover] = useState(false);
   const group = useRef<THREE.Group>(null);
@@ -78,11 +80,11 @@ export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) =>
         onPointerOver={(e) => {
           e.stopPropagation();
           setHover(true);
-          document.body.style.cursor = "pointer";
+          cursor.over();
         }}
         onPointerOut={() => {
           setHover(false);
-          document.body.style.cursor = "";
+          cursor.out();
         }}
       >
         {/* Chamfered walnut signboard frame */}

@@ -9,6 +9,17 @@
   --paper-ink: #171512;
   --amber: #d9a35b;
   --amber-ink: #a86420;
+  /* Home stall background, night by default; html[data-time] is set before first
+     paint by the script in app/layout.tsx. Values mirror stall3d/config.ts. */
+  --stall-bg: #141020;
+  --stall-bg-2d: #141020;
+  --stall-ink: #f2ede4;
+}
+
+html[data-time="day"] {
+  --stall-bg: #7ac0ef;
+  --stall-bg-2d: linear-gradient(180deg, #6ab2e8 0%, #9cd1f5 52%, #dceef9 100%);
+  --stall-ink: #2c2219;
 }
 
 html {
@@ -94,15 +105,26 @@ body {
 @keyframes twinkle { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.9; } }
 @keyframes wiggle { from { transform: rotate(-12deg); } to { transform: rotate(14deg); } }
 
-.menu-item {
-  background: linear-gradient(currentColor, currentColor) no-repeat center bottom / 0 1px;
-  transition: background-size 0.25s ease, color 0.2s ease;
-  padding: 2px 4px;
+/* 2D stall: hanging menu tags and click reactions (motion only when allowed). */
+.tag-item { transition: color 0.2s ease; }
+.tag-item:hover,
+.tag-item:focus-visible { color: #8a3a12; }
+@media (prefers-reduced-motion: no-preference) {
+  .tag-swing { animation: tag-swing 1.1s ease-out; }
+  .poke-swing { animation: poke-swing 1.2s ease-out; }
+  .poke-hop { animation: poke-hop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
 }
-.menu-item:hover,
-.menu-item:focus-visible {
-  background-size: 100% 1px;
-  color: #ffd38a;
+@keyframes tag-swing {
+  0% { transform: rotate(0); } 20% { transform: rotate(7deg); } 45% { transform: rotate(-5deg); }
+  70% { transform: rotate(2.5deg); } 100% { transform: rotate(0); }
+}
+@keyframes poke-swing {
+  0% { transform: rotate(0); } 15% { transform: rotate(16deg); } 40% { transform: rotate(-11deg); }
+  65% { transform: rotate(6deg); } 85% { transform: rotate(-2deg); } 100% { transform: rotate(0); }
+}
+@keyframes poke-hop {
+  0% { transform: translateY(0) scale(1, 1); } 25% { transform: translateY(0) scale(1.08, 0.9); }
+  55% { transform: translateY(-16px) scale(0.96, 1.05); } 100% { transform: translateY(0) scale(1, 1); }
 }
 
 /* Clean print formatting for /resume and /p/<slug> */
