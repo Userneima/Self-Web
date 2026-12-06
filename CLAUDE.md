@@ -1,11 +1,16 @@
 # Self-Web 个人网站
 
-- 目的：让点进来的人了解王愉超是一个什么样的人，不是简历。首页是一屏一句的滚动故事，后面是自己做的产品和联系方式。
+- 目的：让点进来的人了解王愉超是一个什么样的人，不只是求职用的简历页。
 - 线上：https://self-web-omega.vercel.app （Vercel 项目 self-web，`vercel --prod --yes` 部署；部署要他点头）。国内访问稳定性没实测，域名还没买。
-- 文案都在 `src/content/story.ts`，改字只改这里。文案来源是 `~/Projects/my-ai-memory/memory/topics/自我认识-一页草稿.md`，以他本人语气为准，起稿照 outbound-writing skill 交网页版 Gemini。
-- 代码：`src/components/Story.tsx`（滚动淡入淡出、上下黑边、英文字幕、按章节换底色）、`Works.tsx`、`SmoothScroll.tsx`（Lenis）。Next.js 静态导出（`output: "export"`），字体用 next/font 自托管，别换成 Google Fonts 外链（国内打不开）。
+- 页面：
+  - `/` 章鱼烧摊首屏（`src/components/Stall.tsx`）：整张图是一个内联 SVG（viewBox 1200×800），可点的地方是叠在图上的 HTML 按钮，按同样的百分比定位。招牌和菜单板进简历，每颗带酱的章鱼烧是一个项目（悬停浮起、弹标签，点了推镜头进项目页），两头没酱的是「还在烤」。底部常驻「直接看简历」。声音默认关，滋滋声用噪声现场合成，不用音频文件。
+  - `/resume`（`Resume.tsx`）：照 lawted.tech/resume 的版式；有详情页的条目悬停时鼠标旁弹预览卡，触屏上预览文字直接显示在条目下。
+  - `/p/<slug>`：项目和实习详情页。
+  - `/story`：第一版的一屏一句滚动故事（`Story.tsx`、`Works.tsx`），文案在 `src/content/story.ts`，文字还要改。
+- 简历内容都在 `src/content/resume.ts`，改字只改这里。来源是他的一页简历和 `~/Projects/my-ai-memory/USER-详细.md`；手机号和 Skardi 内部评测数字有意不放（页面公开）。
+- 首屏定过的事：主题章鱼烧摊（他选）；铁栏门、卷帘铁门这类意象不用（陌生人会读成监狱或关门）；第一版用 2D 矢量画加动画，3D 和拖拽下单留第二版。参考清单在 `~/Projects/my-ai-memory/memory/topics/个人网站-参考-章鱼烧摊.md`。
+- 坑：Framer Motion 的 `animate` 会接管元素的 transform，Tailwind 的 `-translate-*` 放在同一个元素上会失效，居中要放外层；嵌套 SVG 组上 `motion.g` 的 animate 没生效，章鱼烧浮起改用 CSS transition。
+- 技术：Next.js 静态导出（`output: "export"`），字体用 next/font 自托管，别换成 Google Fonts 外链（国内打不开）。
 - 设计参考：lawted.tech，拆解在 `~/Projects/my-ai-memory/memory/topics/个人网站-参考-lawted.md`。只学做法，不照搬代码、文案、素材。
-- 验证：`npm run build` 后用并发能力够的静态服务器看 `out/`（`npx serve out`；python 的 http.server 扛不住上百个字体分片请求，页面会不 hydrate）。手机宽度用浏览器设备模拟看，Chrome 无头模式窗口最窄只有 500 左右，390 截图不准。
-- 还没做：3D 场景、音效、作品配图、域名。`.github/workflows/deploy.yml` 是旧的 GitHub Pages 部署，还在跑。
-
-- 首屏主题（2026-12-05 他定）：章鱼烧摊子，点进去是简历页。简历页照 lawted.tech/resume 的版式，悬停某段弹出预览，点进项目页。滚动故事版暂留，简历页做好后替换首页。
+- 验证：`npm run build` 后用 `npx serve out` 看 `out/`（python 的 http.server 扛不住上百个字体分片请求，页面会不 hydrate）。手机宽度用浏览器设备模拟看。
+- 还没做：作品截图放进预览卡、3D 场景、域名、真机和 Safari 上看一遍。`.github/workflows/deploy.yml` 是旧的 GitHub Pages 部署，还在跑。

@@ -44,3 +44,38 @@ body {
   outline: 2px solid #d9a35b;
   outline-offset: 3px;
 }
+
+/* ---- Takoyaki stall (landing screen) ---- */
+.svg-serif {
+  font-family: var(--font-serif-zh), "Songti SC", "STSong", serif;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lantern { animation: sway 4.5s ease-in-out infinite; }
+  .lantern .glow { animation: glow 3s ease-in-out infinite; }
+  .noren { animation: flutter 6s ease-in-out infinite; }
+  .steam { animation: steam 3.3s ease-out infinite; opacity: 0; }
+  .star { animation: twinkle 4s ease-in-out infinite; }
+  .bonito { animation: wiggle 0.9s ease-in-out infinite alternate; }
+  .bonito-2 { animation-duration: 0.7s; }
+}
+@keyframes sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes glow { 0%, 100% { opacity: 0.8; } 50% { opacity: 1; } }
+@keyframes flutter { 0%, 100% { transform: skewX(0deg); } 50% { transform: skewX(1.2deg); } }
+@keyframes steam {
+  0% { opacity: 0; transform: translateY(10px); }
+  30% { opacity: 0.18; }
+  100% { opacity: 0; transform: translateY(-40px); }
+}
+@keyframes twinkle { 0%, 100% { opacity: 0.3; } 50% { opacity: 0.9; } }
+@keyframes wiggle { from { transform: rotate(-12deg); } to { transform: rotate(14deg); } }
+
+.menu-item {
+  background: linear-gradient(currentColor, currentColor) no-repeat center bottom / 0 1px;
+  transition: background-size 0.25s ease, color 0.2s ease;
+  padding: 2px 4px;
+}
+.menu-item:hover,
+.menu-item:focus-visible {
+  background-size: 100% 1px;
+  color: #ffd38a;
+}

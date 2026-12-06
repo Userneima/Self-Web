@@ -1,14 +1,5 @@
-import SmoothScroll from "@/components/SmoothScroll";
-import Story from "@/components/Story";
-import Works from "@/components/Works";
+import Stall from "@/components/Stall";
 
 export default function Home() {
-  return (
-    <SmoothScroll>
-      <main>
-        <Story />
-        <Works />
-      </main>
-    </SmoothScroll>
-  );
+  return <Stall />;
 }
