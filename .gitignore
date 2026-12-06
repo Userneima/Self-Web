@@ -36,8 +36,8 @@ yarn-error.log*
 next-env.d.ts
 
 # source logo files
-logo.png
-logo-black version.png
+/logo.png
+/logo-black version.png
 .env*
 
 # local working material (logo drafts, notes)

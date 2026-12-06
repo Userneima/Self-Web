@@ -77,16 +77,20 @@ export function woodTap(ctx: AudioContext) {
 }
 
 export function StallHeader({ sound, onToggleSound }: { sound: boolean; onToggleSound: () => void }) {
-  const { lang, t } = useLang();
+  const { t } = useLang();
   return (
     <header className="relative z-20 flex items-center justify-between px-5 py-4 sm:px-6 sm:py-5 md:px-10">
-      <span
-        className={
-          "font-serif-zh text-[15px] text-[#f4ede2]/95 " +
-          (lang === "zh" ? "tracking-[0.18em]" : "tracking-[0.02em]")
-        }
-      >
-        {t({ zh: "王愉超", en: "Wang Yuchao" })}
+      {/* Logo in place of the name; the name stays for screen readers and search. */}
+      <span className="flex items-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/logo.png`}
+          alt=""
+          width={44}
+          height={44}
+          className="h-10 w-10 sm:h-11 sm:w-11"
+        />
+        <span className="sr-only">{t({ zh: "王愉超", en: "Wang Yuchao" })}</span>
       </span>
       <div className="flex items-center gap-2.5">
         {/* Sound toggle styled after lawted.tech: a dark translucent block with a crisp speaker icon. */}
