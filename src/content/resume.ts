@@ -7,6 +7,8 @@ import type { T } from "@/lib/lang";
 
 export type Link = { label: T; href: string };
 
+export type Screenshot = { src: string; caption: T };
+
 export type Entry = {
   slug: string; // detail page at /p/<slug>
   title: string;
@@ -15,9 +17,9 @@ export type Entry = {
   preview: T; // one or two sentences shown on hover
   tags: string[];
   links: Link[];
-  detail: { heading: T; body: T[] }[];
+  detail: { heading: T; body: T[]; image?: Screenshot }[];
   // Screenshot shown in the resume preview card and on the detail page.
-  image?: { src: string; caption: T };
+  image?: Screenshot;
 };
 
 const GITHUB: T = { zh: "GitHub", en: "GitHub" };
@@ -110,7 +112,13 @@ export const education: { title: T; role: T; sub: T; time: T }[] = [
 export const projects: Entry[] = [
   {
     slug: "fluentflow",
-    image: { src: img("fluentflow.png"), caption: { zh: "FluentFlow 首页：贴一条视频链接就开始", en: "FluentFlow's home screen: paste a video link to start" } },
+    image: {
+      src: img("fluentflow-editor.webp"),
+      caption: {
+        zh: "左边是带时间戳的转写，右边是带课件截图的学习笔记。",
+        en: "Timestamped transcript on the left, study notes with a slide on the right.",
+      },
+    },
     title: "FluentFlow",
     role: { zh: "独立开发 · 开源", en: "Solo build · open source" },
     time: NOW("2026.03"),
@@ -141,6 +149,13 @@ export const projects: Entry[] = [
       },
       {
         heading: { zh: "按真实用户调方向", en: "Steering by real users" },
+        image: {
+          src: img("fluentflow-cut-review.webp"),
+          caption: {
+            zh: "在处理记录里展开剪辑报告，试听存疑片段，再决定要不要保留。",
+            en: "Open the cut report from the history, listen to a flagged clip, and decide whether to keep it.",
+          },
+        },
         body: [
           {
             zh: "我自己主要让 agent 操作，朋友的反馈却几乎都落在界面上。于是重整了处理记录页：只看一次的短视频单独收起，AI 剪辑的存疑提醒可以一键全关，学完的课按课程文件夹归档。",

@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { allEntries } from "@/content/resume";
+import { useRef } from "react";
+import { allEntries, type Screenshot } from "@/content/resume";
 import { showStory } from "@/content/story";
 import { LangToggle, useLang, usePageTitle } from "@/lib/lang";
 
@@ -17,8 +16,6 @@ const multiModelSplit = [
 
 export default function EntryDetail({ slug }: { slug: string }) {
   const { lang, t } = useLang();
-  const reduce = useReducedMotion();
-  const [zoomed, setZoomed] = useState(false);
 
   const idx = allEntries.findIndex((e) => e.slug === slug);
   const entry = allEntries[idx]!;
@@ -29,15 +26,6 @@ export default function EntryDetail({ slug }: { slug: string }) {
     zh: `${entry.title} · 王愉超`,
     en: `${entry.title} · Wang Yuchao`,
   });
-
-  useEffect(() => {
-    if (!zoomed) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setZoomed(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [zoomed]);
 
   return (
     <div className="paper-surface min-h-screen text-[#171512]">
@@ -64,12 +52,7 @@ export default function EntryDetail({ slug }: { slug: string }) {
         </div>
       </header>
 
-      <motion.main
-        initial={reduce ? undefined : { opacity: 0, y: 12 }}
-        animate={reduce ? undefined : { opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="mx-auto max-w-[700px] px-5 pb-28 pt-9 sm:px-6 md:pt-14"
-      >
+      <main className="mx-auto max-w-[700px] px-5 pb-28 pt-9 motion-safe:animate-[entry-appear_450ms_cubic-bezier(0.22,1,0.36,1)] sm:px-6 md:pt-14">
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13.5px] text-[#7c7163]">
           <span>{t(entry.role)}</span>
           <span aria-hidden className="text-[#c9bda9]">·</span>
@@ -115,25 +98,7 @@ export default function EntryDetail({ slug }: { slug: string }) {
         </div>
 
         {entry.image ? (
-          <figure className="mt-10">
-            <button
-              type="button"
-              onClick={() => setZoomed(true)}
-              aria-label={t({ zh: "点击放大查看截图", en: "Click to expand screenshot" })}
-              className="group relative block w-full overflow-hidden rounded-2xl border border-[#e7dfd0] bg-[#f5efe4]/80 p-2 text-left shadow-[0_24px_54px_-28px_rgba(60,40,12,0.3)] transition-all duration-200 hover:border-[#d5c3a3] sm:p-3"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={entry.image.src}
-                alt={t(entry.image.caption)}
-                className="w-full rounded-xl border border-[#ebe3d4] transition-transform duration-300 group-hover:scale-[1.008]"
-              />
-              <span className="print-hide pointer-events-none absolute bottom-4 right-4 rounded-full bg-[#171512]/[0.72] px-2.5 py-1 text-[11px] text-[#f5efe6] opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100">
-                {t({ zh: "放大查看", en: "Expand" })}
-              </span>
-            </button>
-            <figcaption className="mt-3 text-center text-[13px] text-[#837869]">{t(entry.image.caption)}</figcaption>
-          </figure>
+          <ScreenshotFigure image={entry.image} className="mt-10" />
         ) : (
           entry.slug === "agent-workspace" && (
             <figure className="mt-10 rounded-2xl border border-[#e7dfd0] bg-[#f7f2e8]/80 p-5 sm:p-6">
@@ -177,6 +142,7 @@ export default function EntryDetail({ slug }: { slug: string }) {
                   </p>
                 ))}
               </div>
+              {section.image && <ScreenshotFigure image={section.image} className="mt-6" lazy />}
             </section>
           ))}
         </div>
@@ -214,49 +180,68 @@ export default function EntryDetail({ slug }: { slug: string }) {
             {t({ zh: "查看完整简历 →", en: "Full resume →" })}
           </Link>
         </footer>
-      </motion.main>
-
-      {/* Accessible screenshot lightbox */}
-      <AnimatePresence>
-        {zoomed && entry.image && (
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-label={t(entry.image.caption)}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={() => setZoomed(false)}
-            className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-black/[0.82] p-4 backdrop-blur-sm sm:p-8"
-          >
-            <motion.div
-              initial={reduce ? undefined : { scale: 0.96, opacity: 0 }}
-              animate={reduce ? undefined : { scale: 1, opacity: 1 }}
-              exit={reduce ? undefined : { scale: 0.96, opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              onClick={(e) => e.stopPropagation()}
-              className="relative max-h-[90vh] max-w-5xl cursor-default"
-            >
-              <button
-                type="button"
-                onClick={() => setZoomed(false)}
-                aria-label={t({ zh: "关闭大图", en: "Close preview" })}
-                className="absolute -top-11 right-0 rounded-full border border-white/20 bg-black/50 px-3 py-1 text-xs text-white/90 hover:bg-black/80"
-              >
-                {t({ zh: "关闭 · ESC", en: "Close · ESC" })}
-              </button>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={entry.image.src}
-                alt={t(entry.image.caption)}
-                className="max-h-[82vh] w-auto rounded-xl border border-white/15 shadow-2xl"
-              />
-              <p className="mt-3 text-center text-xs text-white/75">{t(entry.image.caption)}</p>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </main>
     </div>
+  );
+}
+
+function ScreenshotFigure({ image, className, lazy }: { image: Screenshot; className: string; lazy?: boolean }) {
+  const { t } = useLang();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const caption = t(image.caption);
+
+  return (
+    <figure className={className}>
+      <button
+        type="button"
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
+          dialog.current?.showModal();
+        }}
+        aria-label={t({ zh: "放大查看", en: "Expand" }) + " · " + caption}
+        aria-haspopup="dialog"
+        className="group relative block w-full overflow-hidden rounded-2xl border border-[#e7dfd0] bg-[#f5efe4]/80 p-2 text-left shadow-[0_24px_54px_-28px_rgba(60,40,12,0.3)] transition-colors duration-200 hover:border-[#d5c3a3] sm:p-3"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={image.src}
+          alt={caption}
+          loading={lazy ? "lazy" : undefined}
+          className="w-full rounded-xl border border-[#ebe3d4] motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.008]"
+        />
+        <span className="print-hide pointer-events-none absolute bottom-4 right-4 rounded-full bg-[#171512]/[0.72] px-2.5 py-1 text-[11px] text-[#f5efe6] opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+          {t({ zh: "放大查看", en: "Expand" })}
+        </span>
+      </button>
+      <figcaption className="mt-3 text-center text-[13px] text-[#6d6355]">{caption}</figcaption>
+
+      <dialog
+        ref={dialog}
+        aria-label={caption}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}
+        className="print-hide m-auto max-h-[calc(100%-2rem)] max-w-[calc(100%-2rem)] overflow-auto bg-transparent text-white backdrop:bg-black/85 backdrop:backdrop-blur-sm sm:max-w-[min(64rem,calc(100%-4rem))]"
+      >
+        <div className="w-fit max-w-full">
+          <button
+            type="button"
+            autoFocus
+            onClick={() => dialog.current?.close()}
+            className="mb-2.5 ml-auto block rounded-full border border-white/30 bg-[#171512] px-4 py-2 text-sm hover:bg-[#342d25] focus-visible:outline focus-visible:outline-offset-[-3px]"
+          >
+            {t({ zh: "关闭大图", en: "Close preview" })}
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={image.src}
+            alt={caption}
+            loading="lazy"
+            className="max-h-[calc(100dvh-8rem)] w-auto max-w-full rounded-xl border border-white/15 object-contain shadow-2xl"
+          />
+          <p className="mt-3 max-w-5xl text-center text-xs text-white/85">{caption}</p>
+        </div>
+      </dialog>
+    </figure>
   );
 }
