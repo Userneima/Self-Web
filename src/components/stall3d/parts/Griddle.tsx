@@ -207,8 +207,10 @@ function Ball({
         <meshStandardMaterial color="#141518" roughness={0.75} metalness={0.3} />
       </mesh>
 
+      {/* Pointer handlers sit on a group that stays put; only the ball inside
+          lifts, so a second tap at the same spot (touch: first tap shows the
+          card, second opens it) still lands after the ball rises. */}
       <group
-        ref={lift}
         onPointerOver={
           interactive
             ? (e) => {
@@ -235,6 +237,13 @@ function Ball({
             : undefined
         }
       >
+        {/* Generous invisible hit sphere, outside the lifting group so it never moves */}
+        {interactive && (
+          <mesh position={[0, r * 0.68, 0]} visible={false}>
+            <sphereGeometry args={[r * 1.55, 8, 8]} />
+          </mesh>
+        )}
+        <group ref={lift}>
         <mesh position={[0, r * 0.5, 0]} castShadow receiveShadow>
           <sphereGeometry args={[r, 32, 24]} />
           <meshStandardMaterial
@@ -280,12 +289,7 @@ function Ball({
           </>
         )}
 
-        {/* Generous invisible hit sphere so every front-row ball is effortless to hover/tap */}
-        {interactive && (
-          <mesh position={[0, r * 0.68, 0]} visible={false}>
-            <sphereGeometry args={[r * 1.55, 8, 8]} />
-          </mesh>
-        )}
+        </group>
       </group>
     </group>
   );
