@@ -38,7 +38,7 @@ export function SkyDome() {
       return skyDomeTexture(colors.skyZenithNight, colors.sky, colors.skyHorizonNight);
     }
     const horizon = new THREE.Color(colors.skyHorizonDay)
-      .lerp(new THREE.Color(colors.skyGoldenHorizon), golden * 0.72)
+      .lerp(new THREE.Color(colors.skyGoldenHorizon), golden * sky.goldenHorizonMix)
       .getStyle();
     const mid = new THREE.Color(colors.skyMidDay)
       .lerp(new THREE.Color(colors.skyGoldenHorizon), golden * 0.25)

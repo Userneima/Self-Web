@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Environment, Html, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
-import { camera as C, colors, lanterns, lights } from "./config";
+import { camera as C, colors, lanterns, lights, sky } from "./config";
 import { SceneCtx, type SceneInfo } from "./context";
 import { getGoldenFactor } from "./timeOfDay";
 import Body from "./parts/Body";
@@ -55,7 +55,7 @@ export default function Scene(p: SceneProps) {
   const fogColor = useMemo(() => {
     if (!isDay) return colors.sky;
     return new THREE.Color(colors.groundEdgeDay)
-      .lerp(new THREE.Color(colors.skyGoldenHorizon), golden * 0.45)
+      .lerp(new THREE.Color(colors.skyGoldenHorizon), golden * sky.goldenHorizonMix)
       .getStyle();
   }, [isDay, golden]);
 

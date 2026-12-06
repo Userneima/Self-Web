@@ -245,6 +245,9 @@ export const menuBoard = {
 };
 
 export const sky = {
+  // How far the dawn/dusk tint pulls the horizon toward skyGoldenHorizon. The sky
+  // dome and the ground fog must share it or a seam shows at the horizon.
+  goldenHorizonMix: 0.6,
   celestial: {
     z: -4.3,
     radius: 0.28,
