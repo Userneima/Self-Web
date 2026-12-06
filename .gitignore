@@ -38,3 +38,4 @@ next-env.d.ts
 # source logo files
 logo.png
 logo-black version.png
+.env*
