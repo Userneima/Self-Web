@@ -79,8 +79,8 @@ export default function Scene(p: SceneProps) {
           color={lights.warm.color}
           intensity={lights.warm.intensity}
           castShadow
-          shadow-mapSize={[2048, 2048]}
-          shadow-radius={4}
+          shadow-mapSize={[1024, 1024]}
+          shadow-radius={3.5}
           shadow-camera-left={-4.5}
           shadow-camera-right={4.5}
           shadow-camera-top={4.5}
@@ -142,13 +142,18 @@ function CameraRig({ zoomTo, still }: { zoomTo: THREE.Vector3 | null; still: boo
   const target = useRef(new THREE.Vector3(...C.target));
   const zoomStart = useRef<number | null>(null);
   const initialized = useRef(false);
+  const scratchLook = useRef(new THREE.Vector3());
+  const scratchDir = useRef(new THREE.Vector3());
+  const scratchDesired = useRef(new THREE.Vector3());
+  const scratchClose = useRef(new THREE.Vector3());
+  const scratchDesiredLook = useRef(new THREE.Vector3());
 
   useFrame(({ clock }, dt) => {
     const cam = camera as THREE.PerspectiveCamera;
     const aspect = size.width / size.height;
     const narrow = aspect < C.narrowAspect;
-    const look = new THREE.Vector3(...C.target);
-    const dir = new THREE.Vector3(...C.position).sub(look);
+    const look = scratchLook.current.set(...C.target);
+    const dir = scratchDir.current.set(...C.position).sub(look);
     if (narrow) {
       look.x = C.narrowTargetX;
       look.y = C.narrowTargetY;
@@ -164,8 +169,8 @@ function CameraRig({ zoomTo, still }: { zoomTo: THREE.Vector3 | null; still: boo
       scene.fog.far = dist + 16;
     }
 
-    let desired = look.clone().add(dir.multiplyScalar(dist));
-    let desiredLook = look;
+    const desired = scratchDesired.current.copy(look).addScaledVector(dir, dist);
+    const desiredLook = scratchDesiredLook.current.copy(look);
 
     if (!still) {
       desired.x += pointer.x * C.parallax;
@@ -174,7 +179,6 @@ function CameraRig({ zoomTo, still }: { zoomTo: THREE.Vector3 | null; still: boo
 
     if (!initialized.current) {
       initialized.current = true;
-      // Snap cleanly on first frame (with tiny gentle ease-in depth if motion is enabled).
       cam.position.copy(desired).addScaledVector(dir, still ? 0 : 0.45);
       target.current.copy(desiredLook);
       cam.lookAt(target.current);
@@ -185,9 +189,14 @@ function CameraRig({ zoomTo, still }: { zoomTo: THREE.Vector3 | null; still: boo
       if (zoomStart.current === null) zoomStart.current = clock.elapsedTime;
       const k = Math.min(1, (clock.elapsedTime - zoomStart.current) / C.zoomSeconds);
       const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-      const close = zoomTo.clone().add(new THREE.Vector3(...C.position).sub(zoomTo).normalize().multiplyScalar(0.72));
-      desired = desired.lerp(close, e);
-      desiredLook = look.clone().lerp(zoomTo, e);
+      const close = scratchClose.current
+        .set(...C.position)
+        .sub(zoomTo)
+        .normalize()
+        .multiplyScalar(0.72)
+        .add(zoomTo);
+      desired.lerp(close, e);
+      desiredLook.lerp(zoomTo, e);
       cam.position.copy(desired);
       target.current.copy(desiredLook);
     } else {

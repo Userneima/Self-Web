@@ -144,28 +144,38 @@ export default function Story() {
   const showBars = inStory && !reduce;
 
   return (
-    <section aria-label={t({ zh: "关于我", en: "About me" })} ref={storyRef} className="relative">
-      {/* Chapter background colour transition */}
-      <motion.div
-        aria-hidden
-        className="fixed inset-0 -z-20"
-        animate={{ backgroundColor: current.chapter.bg }}
-        transition={{ duration: 1.2, ease: "easeInOut" }}
-      />
-      {/* Subtle chapter-tinted atmospheric radial glow */}
-      <motion.div
-        aria-hidden
-        className="pointer-events-none fixed inset-0 -z-10"
-        animate={{
-          background: `radial-gradient(ellipse 68% 58% at 50% 48%, ${current.chapter.glow}, transparent 74%)`,
-        }}
-        transition={{ duration: 1.2, ease: "easeInOut" }}
-      />
-      <div aria-hidden className="grain pointer-events-none fixed inset-0 -z-10" />
+    <>
+      <section aria-label={t({ zh: "关于我", en: "About me" })} ref={storyRef} className="relative isolate">
+        {/* Chapter background colour transition (isolated above root html background) */}
+        <motion.div
+          aria-hidden
+          className="fixed inset-0 -z-20"
+          initial={{ backgroundColor: current.chapter.bg }}
+          animate={{ backgroundColor: current.chapter.bg }}
+          transition={{ duration: 1.2, ease: "easeInOut" }}
+        />
+        {/* Subtle chapter-tinted atmospheric radial glow */}
+        <motion.div
+          aria-hidden
+          className="pointer-events-none fixed inset-0 -z-10"
+          initial={{
+            background: `radial-gradient(ellipse 68% 58% at 50% 48%, ${current.chapter.glow}, transparent 74%)`,
+          }}
+          animate={{
+            background: `radial-gradient(ellipse 68% 58% at 50% 48%, ${current.chapter.glow}, transparent 74%)`,
+          }}
+          transition={{ duration: 1.2, ease: "easeInOut" }}
+        />
+        <div aria-hidden className="grain pointer-events-none fixed inset-0 -z-10" />
 
-      {/* Reduced-motion sticky bar OR calm compact bar once scrolled down into Works */}
+        {items.map((item, i) => (
+          <StoryLine key={i} item={item} index={i} onActive={setActive} />
+        ))}
+      </section>
+
+      {/* Fixed UI bars sit outside the isolated story section so they stay cleanly above Works too. */}
       {(reduce || !inStory) && (
-        <header className="fixed left-0 right-0 top-0 z-40 border-b border-white/10 bg-[#0c0c0d]/85 backdrop-blur-md">
+        <header className="fixed left-0 right-0 top-0 z-40 border-b border-white/10 bg-[#0c0c0d]/88 backdrop-blur-md">
           <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-3.5 sm:px-6 md:px-12">
             <Link href="/" className="link-draw text-[13.5px] text-[#f2ede4]">
               {t({ zh: "← 回到摊子", en: "← Back to the stall" })}
@@ -190,7 +200,7 @@ export default function Story() {
       )}
 
       {/* Cinema letterbox top & bottom bars during the story */}
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {showBars && (
           <>
             <motion.header
@@ -329,10 +339,6 @@ export default function Story() {
           </>
         )}
       </AnimatePresence>
-
-      {items.map((item, i) => (
-        <StoryLine key={i} item={item} index={i} onActive={setActive} />
-      ))}
-    </section>
+    </>
   );
 }

@@ -18,9 +18,9 @@ export const colors = {
   roofRidge: "#262430",
   roofTrim: "#4e2f1b",
   metal: "#2c2e34", // structural iron & feet
-  iron: "#3d4048", // seasoned cast-iron griddle body
-  ironPlate: "#30333a", // oiled cast-iron cooking deck
-  ironRim: "#4d515b", // glossy oiled well rims
+  iron: "#4c505a", // seasoned cast-iron griddle body
+  ironPlate: "#3d414b", // oiled cast-iron cooking deck
+  ironRim: "#676d7b", // glossy oiled well rims
   brass: "#c89650", // rivets, hinges, accents
   ember: "#ff6d28", // subtle burner heat peeking under griddle
   noren: "#243260", // indigo aizome linen curtain
@@ -31,8 +31,8 @@ export const colors = {
   lanternCap: "#231610",
   plate: "#f0e1c2", // warm washi/wood cream signs
   plateBorder: "#b89668",
-  plateText: "#311e11",
-  plateSubText: "#7a4c28",
+  plateText: "#2c1a0e",
+  plateSubText: "#5c361a",
   chalk: "#1e2b25", // deep matte slate chalkboard
   chalkText: "#f2ede4",
   chalkHover: "#f8c973",
@@ -130,11 +130,11 @@ export const plate = {
 };
 
 export const wheel = {
-  x: -1.62,
-  z: 0.16,
+  x: -1.66,
+  z: 0.34,
   radius: 0.38,
   spokes: 10,
-  turn: 0.22, // subtle turn out from the side panel
+  turn: 0.42, // subtle turn out from the side panel
 };
 
 export const stools = [
@@ -154,8 +154,8 @@ export const menuBoard = {
 
 export const sky = {
   moon: {
-    position: [-3.35, 3.65, -4.2] as [number, number, number],
-    narrowPosition: [-1.45, 4.15, -4.2] as [number, number, number],
+    position: [-3.85, 4.15, -4.3] as [number, number, number],
+    narrowPosition: [-1.55, 4.4, -4.3] as [number, number, number],
     radius: 0.3,
   },
   stars: 95,

@@ -15,6 +15,7 @@ export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) =>
   const [hover, setHover] = useState(false);
   const group = useRef<THREE.Group>(null);
   const faceMat = useRef<THREE.MeshStandardMaterial>(null);
+  const scaleTarget = useRef(new THREE.Vector3(1, 1, 1));
   const y = ridgeY + S.y;
 
   const frameWood = useMemo(() => woodPBR(colors.woodDark, 3, [1.5, 1], 73, true), []);
@@ -37,10 +38,10 @@ export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) =>
           },
           {
             text: t(S.subtitle),
-            size: lang === "zh" ? 40 : 37,
-            y: 256,
+            size: lang === "zh" ? 44 : 40,
+            y: 258,
             color: colors.plateSubText,
-            weight: 500,
+            weight: 600,
             spacing: lang === "zh" ? 2 : 0.5,
           },
         ],
@@ -52,7 +53,7 @@ export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) =>
     const step = Math.min(1, dt * 10);
     if (group.current) {
       const k = hover && !reduce ? 1.045 : 1;
-      group.current.scale.lerp(new THREE.Vector3(k, k, k), step);
+      group.current.scale.lerp(scaleTarget.current.set(k, k, k), step);
     }
     if (faceMat.current) {
       const targetEmit = hover ? 0.34 : 0.18;

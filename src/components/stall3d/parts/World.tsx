@@ -13,17 +13,28 @@ import { glowTexture, groundPBR, moonTexture, steamTexture } from "../textures";
 export function Ground() {
   const maps = useMemo(() => groundPBR(colors.groundCenter, colors.groundEdge), []);
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-      <circleGeometry args={[42, 72]} />
-      <meshStandardMaterial
-        map={maps.map}
-        bumpMap={maps.bumpMap}
-        bumpScale={0.018}
-        roughnessMap={maps.roughnessMap}
-        roughness={0.94}
-        metalness={0.06}
-      />
-    </mesh>
+    <group>
+      {/* Far twilight horizon plane */}
+      <mesh position={[0, -0.004, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <circleGeometry args={[46, 48]} />
+        <meshStandardMaterial color={colors.groundEdge} roughness={1} />
+      </mesh>
+      {/* Crisp human-scale stone-paved pad right beneath the stall, smoothly feathered into the horizon */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <circleGeometry args={[7.4, 64]} />
+        <meshStandardMaterial
+          map={maps.map}
+          bumpMap={maps.bumpMap}
+          bumpScale={0.014}
+          roughnessMap={maps.roughnessMap}
+          alphaMap={maps.alphaMap}
+          transparent
+          depthWrite={false}
+          roughness={0.9}
+          metalness={0.08}
+        />
+      </mesh>
+    </group>
   );
 }
 

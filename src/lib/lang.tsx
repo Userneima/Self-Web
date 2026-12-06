@@ -51,9 +51,13 @@ export function useLang() {
 /** Keeps the browser tab title aligned with the active language. */
 export function usePageTitle(title: T) {
   const { lang } = useLang();
+  const next = lang === "zh" ? title.zh : title.en;
   useEffect(() => {
-    document.title = title[lang];
-  }, [lang, title]);
+    const id = requestAnimationFrame(() => {
+      document.title = next;
+    });
+    return () => cancelAnimationFrame(id);
+  }, [next]);
 }
 
 export function LangToggle({

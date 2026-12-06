@@ -87,7 +87,7 @@ function Panel({
           <meshStandardMaterial color={colors.norenLoop} roughness={0.92} />
         </mesh>
       ))}
-      <mesh ref={mesh} geometry={geo} castShadow receiveShadow>
+      <mesh ref={mesh} geometry={geo} receiveShadow>
         <meshStandardMaterial map={fabric} roughness={0.94} side={THREE.DoubleSide} />
       </mesh>
     </group>

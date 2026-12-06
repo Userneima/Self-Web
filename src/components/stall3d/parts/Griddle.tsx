@@ -165,6 +165,7 @@ function Ball({
   const { reduce } = useScene();
   const lift = useRef<THREE.Group>(null);
   const flakesRef = useRef<THREE.Group>(null);
+  const scaleTarget = useRef(new THREE.Vector3(1, 1, 1));
   const cookedMap = useMemo(() => batterTexture(colors.batterCooked, true), []);
   const rawMap = useMemo(() => batterTexture(colors.batter, false), []);
   const sauceMap = useMemo(() => sauceCapTexture(colors.sauce, colors.mayo, colors.aonori), []);
@@ -179,7 +180,7 @@ function Ball({
       const targetY = active ? K.hoverLift : 0;
       const s = active ? K.hoverScale : 1;
       lift.current.position.y += (targetY - lift.current.position.y) * k;
-      lift.current.scale.lerp(new THREE.Vector3(s, s, s), k);
+      lift.current.scale.lerp(scaleTarget.current.set(s, s, s), k);
       const targetRotY = active && !reduce ? Math.sin(t * 2.4) * 0.22 : (seed % 3 - 1) * 0.14;
       const targetRotX = active && !reduce ? 0.14 : 0;
       lift.current.rotation.y += (targetRotY - lift.current.rotation.y) * k;

@@ -680,75 +680,89 @@ export function steamTexture() {
   return t;
 }
 
-/** Warm lit Japanese alley flagstone ground fading seamlessly into the twilight horizon. */
+/** High-resolution night-alley flagstone paving pad with smooth radial alpha fade into the horizon. */
 export function groundPBR(center: string, edge: string) {
-  const baseKey = `groundPBR:${center}:${edge}`;
+  const baseKey = `groundPBR3:${center}:${edge}`;
   if (cache.has(`${baseKey}:map`)) {
     return {
       map: cache.get(`${baseKey}:map`)!,
       bumpMap: cache.get(`${baseKey}:bump`)!,
       roughnessMap: cache.get(`${baseKey}:rough`)!,
+      alphaMap: cache.get(`${baseKey}:alpha`)!,
     };
   }
-  const size = 1024;
+  const size = 512;
   const [cMap, g] = makeCanvas(size, size);
   const [cBump, gb] = makeCanvas(size, size);
   const [cRough, gr] = makeCanvas(size, size);
+  const [cAlpha, ga] = makeCanvas(size, size);
   const r = rand(127);
 
-  // Base radial falloff from warm stall light pool to night horizon colour.
-  const grad = g.createRadialGradient(512, 512, 10, 512, 512, 500);
-  grad.addColorStop(0, center);
-  grad.addColorStop(0.24, shiftColor(center, 0, -0.04, -0.04));
-  grad.addColorStop(0.55, edge);
+  // Base warm twilight glow beneath the stall fading to the horizon colour.
+  const grad = g.createRadialGradient(256, 256, 8, 256, 256, 256);
+  grad.addColorStop(0, shiftColor(center, 0, 0.04, 0.03));
+  grad.addColorStop(0.38, center);
+  grad.addColorStop(0.75, edge);
   grad.addColorStop(1, edge);
   g.fillStyle = grad;
   g.fillRect(0, 0, size, size);
 
-  gb.fillStyle = "#909090";
+  gb.fillStyle = "#8c8c8c";
   gb.fillRect(0, 0, size, size);
   gr.fillStyle = "#d8d8d8";
   gr.fillRect(0, 0, size, size);
 
-  // Subtle stone flagstones concentrated around the centre (stall footprint).
-  const tile = 32;
-  for (let row = 8; row < 24; row++) {
-    for (let col = 8; col < 24; col++) {
-      const x = col * tile + (row % 2 ? tile * 0.5 : 0);
-      const y = row * tile;
-      const dist = Math.hypot(x + tile / 2 - 512, y + tile / 2 - 512);
-      if (dist > 260) continue;
-      const fade = Math.max(0, 1 - dist / 260);
-      const v = (r() - 0.5) * 0.08;
-      g.fillStyle = v > 0 ? `rgba(255,212,165,${fade * 0.055})` : `rgba(10,5,15,${fade * 0.14})`;
+  // Smooth radial alpha feather so the stone pad melts seamlessly into the far ground with zero edge.
+  const aGrad = ga.createRadialGradient(256, 256, 80, 256, 256, 252);
+  aGrad.addColorStop(0, "#ffffff");
+  aGrad.addColorStop(0.62, "#ffffff");
+  aGrad.addColorStop(0.92, "#383838");
+  aGrad.addColorStop(1, "#000000");
+  ga.fillStyle = aGrad;
+  ga.fillRect(0, 0, size, size);
+
+  // Crisp human-scale stone flagstones across the 14m pad (~0.56m per stone).
+  const tileW = 22;
+  const tileH = 18;
+  for (let row = 0; row * tileH < size; row++) {
+    for (let col = -1; col * tileW < size + tileW; col++) {
+      const x = col * tileW + (row % 2 ? tileW * 0.48 : 0);
+      const y = row * tileH;
+      const dist = Math.hypot(x + tileW / 2 - 256, y + tileH / 2 - 256);
+      if (dist > 235) continue;
+      const fade = Math.pow(Math.max(0, 1 - dist / 235), 1.35);
+      const v = (r() - 0.5) * 0.1;
+
+      g.fillStyle = v > 0 ? `rgba(255,210,162,${fade * 0.06})` : `rgba(8,4,14,${fade * 0.13})`;
       g.beginPath();
-      g.roundRect(x + 2, y + 2, tile - 4, tile - 4, 4);
+      g.roundRect(x + 1, y + 1, tileW - 2, tileH - 2, 2.5);
       g.fill();
 
-      g.strokeStyle = `rgba(12,6,18,${fade * 0.25})`;
-      g.lineWidth = 2;
+      g.strokeStyle = `rgba(10,5,16,${fade * 0.25})`;
+      g.lineWidth = 1;
       g.stroke();
 
-      gb.fillStyle = `rgba(190,190,190,${fade * 0.35})`;
-      gb.fillRect(x + 2, y + 2, tile - 4, tile - 4);
-      gb.strokeStyle = `rgba(40,40,40,${fade * 0.5})`;
-      gb.lineWidth = 2.5;
-      gb.strokeRect(x + 1, y + 1, tile - 2, tile - 2);
+      gb.fillStyle = `rgba(182,182,182,${fade * 0.34})`;
+      gb.fillRect(x + 1, y + 1, tileW - 2, tileH - 2);
+      gb.strokeStyle = `rgba(42,42,42,${fade * 0.5})`;
+      gb.lineWidth = 1.2;
+      gb.strokeRect(x + 0.5, y + 0.5, tileW - 1, tileH - 1);
 
-      // Slight night-dew / damp stone sheen variance on selected stones.
-      const sheen = Math.round(170 + r() * 65);
+      const sheen = Math.round(165 + r() * 70);
       gr.fillStyle = `rgb(${sheen},${sheen},${sheen})`;
-      gr.fillRect(x + 2, y + 2, tile - 4, tile - 4);
+      gr.fillRect(x + 1, y + 1, tileW - 2, tileH - 2);
     }
   }
 
   const map = finish(cMap);
   const bumpMap = finish(cBump, { linear: true });
   const roughnessMap = finish(cRough, { linear: true });
+  const alphaMap = finish(cAlpha, { linear: true });
   cache.set(`${baseKey}:map`, map);
   cache.set(`${baseKey}:bump`, bumpMap);
   cache.set(`${baseKey}:rough`, roughnessMap);
-  return { map, bumpMap, roughnessMap };
+  cache.set(`${baseKey}:alpha`, alphaMap);
+  return { map, bumpMap, roughnessMap, alphaMap };
 }
 
 /** Storybook painted full moon with soft maria craters. */

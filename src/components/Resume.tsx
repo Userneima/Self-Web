@@ -16,10 +16,12 @@ const socialContacts = contacts.filter((c) => !c.href.startsWith("mailto:"));
 function Section({
   title,
   count,
+  desktopOnlyCount = false,
   children,
 }: {
   title: string;
   count?: string;
+  desktopOnlyCount?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -28,7 +30,16 @@ function Section({
         <h2 className="font-serif-zh text-[23px] font-medium tracking-[0.01em] text-[#171512] sm:text-[26px]">
           {title}
         </h2>
-        {count && <span className="font-mono-ui text-[11px] text-[#a09483]">{count}</span>}
+        {count && (
+          <span
+            className={
+              "font-mono-ui text-[11px] text-[#a09483] " +
+              (desktopOnlyCount ? "hidden sm:inline [@media(hover:none)]:hidden" : "")
+            }
+          >
+            {count}
+          </span>
+        )}
       </div>
       <div className="mt-5">{children}</div>
     </section>
@@ -301,6 +312,7 @@ export default function Resume() {
         <Section
           title={t({ zh: "实习经历", en: "Experience" })}
           count={t({ zh: "悬停预览 · 点击展开", en: "Hover to preview · click to read" })}
+          desktopOnlyCount
         >
           <ul className="space-y-1">
             {experience.map((e) => (
