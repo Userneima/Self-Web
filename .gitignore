@@ -39,3 +39,6 @@ next-env.d.ts
 logo.png
 logo-black version.png
 .env*
+
+# local working material (logo drafts, notes)
+private/
