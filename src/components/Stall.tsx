@@ -185,14 +185,28 @@ export default function Stall() {
     <main className="relative flex h-[100svh] flex-col overflow-hidden bg-[#17131d] text-[#f2ede4]">
       <header className="relative z-20 flex items-center justify-between px-6 py-5 md:px-10">
         <span className="font-serif-zh text-sm tracking-[0.15em]">{t({ zh: "王愉超 · 章鱼烧", en: "Wang Yuchao · Takoyaki" })}</span>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-3">
+          {/* Sound toggle styled after lawted.tech: a dark translucent block with a speaker icon. */}
           <button
             onClick={toggleSound}
             aria-pressed={sound}
-            className="rounded-full border border-white/15 px-3 py-1 text-xs text-[#cfc8bc] transition-colors hover:border-white/40"
+            aria-label={sound ? t({ zh: "关闭声音", en: "Mute" }) : t({ zh: "打开声音", en: "Unmute" })}
+            className="flex items-center rounded-md bg-black/50 px-4 py-2 text-white transition-opacity hover:opacity-80"
           >
-            {t({ zh: "声音：", en: "Sound: " })}
-            {sound ? t({ zh: "开", en: "on" }) : t({ zh: "关", en: "off" })}
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor" />
+              {sound ? (
+                <>
+                  <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+                  <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+                </>
+              ) : (
+                <>
+                  <line x1="16" y1="9" x2="22" y2="15" />
+                  <line x1="22" y1="9" x2="16" y2="15" />
+                </>
+              )}
+            </svg>
           </button>
           <LangToggle className="border-white/15 text-[#cfc8bc] hover:border-white/40" />
         </div>
@@ -210,7 +224,7 @@ export default function Stall() {
         >
           <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
             <defs>
-              <radialGradient id="warm" cx="50%" cy="48%" r="50%">
+              <radialGradient id="warm" cx="50%" cy="50%" r="50%">
                 <stop offset="0%" stopColor="#ffae5a" stopOpacity="0.32" />
                 <stop offset="100%" stopColor="#ffae5a" stopOpacity="0" />
               </radialGradient>
@@ -339,8 +353,8 @@ export default function Stall() {
             <text x={600} y={94} textAnchor="middle" fontSize={34} fill="#3a2416" className="svg-serif" letterSpacing={6}>
               章鱼烧
             </text>
-            <text x={600} y={114} textAnchor="middle" fontSize={12} fill="#8a5a34" letterSpacing={2}>
-              {t({ zh: "王愉超的摊子 · 点我看简历", en: "WANG YUCHAO'S STALL · CLICK FOR RESUME" })}
+            <text x={600} y={114} textAnchor="middle" fontSize={12} fill="#8a5a34" letterSpacing={t({ zh: "2", en: "0.5" })}>
+              {t({ zh: "王愉超的摊子 · 点我看简历", en: "Yuchao's stall · click for resume" })}
             </text>
 
             {/* Curtain (noren) */}
