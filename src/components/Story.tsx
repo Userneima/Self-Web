@@ -91,7 +91,7 @@ export default function Story() {
     const el = storyRef.current;
     if (!el) return;
     const io = new IntersectionObserver(([e]) => setInStory(e.isIntersecting), {
-      rootMargin: "0px 0px -60% 0px",
+      rootMargin: "-60% 0px 0px 0px",
     });
     io.observe(el);
     return () => io.disconnect();
