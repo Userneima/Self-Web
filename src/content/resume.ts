@@ -9,6 +9,8 @@ export type Link = { label: T; href: string };
 
 export type Screenshot = { src: string; caption: T };
 
+export type DetailSection = { heading: T; body: T[]; image?: Screenshot; steps?: T[] };
+
 export type Entry = {
   slug: string; // detail page at /p/<slug>
   title: string;
@@ -17,7 +19,8 @@ export type Entry = {
   preview: T; // one or two sentences shown on hover
   tags: string[];
   links: Link[];
-  detail: { heading: T; body: T[]; image?: Screenshot }[];
+  detail: DetailSection[];
+  timeline?: { heading: T; stages: DetailSection[] };
   // Screenshot shown in the resume preview card and on the detail page.
   image?: Screenshot;
 };
@@ -138,66 +141,77 @@ export const projects: Entry[] = [
           },
         ],
       },
-      {
-        heading: { zh: "为什么做", en: "Why I built it" },
-        body: [
-          {
-            zh: "我经常看很长的课程录屏，想把一整节课讲过的知识点都记下来，过段时间还能拿笔记回来复习。我调研了一圈，看到的工具主要都在做视频摘要，我没找到能从头到尾梳理一节课、把知识点留全的，就干脆自己做了一个。",
-            en: "I watch a lot of long course recordings, and I wanted notes that covered the whole lesson so I could come back and study it later. The tools I looked at mostly made video summaries. I couldn't find one that captured all the points covered in a lesson, so I built one myself.",
-          },
-        ],
-      },
-      {
-        heading: { zh: "从线上版改到本地版", en: "Moving from the cloud to local processing" },
-        body: [
-          {
-            zh: "最早我想做成线上版，试了一圈才发现，主要成本在转录和视频存储。ElevenLabs、阿里云这些转录服务都要付费，录屏越长，转录成本越高。我手上的素材又有很多是本机存的大录屏，放到线上处理，还得先把文件传到服务器，光存这些长视频就要占不少空间。",
-            en: "I originally planned to run it in the cloud. In testing, the main costs turned out to be transcription and video storage. Services such as ElevenLabs and Alibaba Cloud charged for transcription, and longer recordings cost more. Much of my material was already on my computer as large screen recordings. To process them in the cloud, I'd have to upload those files and pay for the space they took up on a server.",
-          },
-          {
-            zh: "算下来，写笔记反倒没那么贵。我就把转录和视频处理搬回本机，长录屏可以留在原来的地方，也省下了按时长付的转录费。",
-            en: "Writing the notes turned out to be the cheaper part. I moved transcription and video processing onto my computer, where the recordings could stay where they were and I could avoid paying for transcription by the minute.",
-          },
-        ],
-      },
-      {
-        heading: { zh: "怎么减少笔记漏掉知识点", en: "How I reduced gaps in the notes" },
-        body: [
-          {
-            zh: "一开始，我把整份转录稿直接丢给 agent 写笔记。稿子一长，它就容易顾不过来，写出的笔记会漏掉课程里讲过的知识点。",
-            en: "At first, I handed the entire transcript to an agent and asked it to write notes. With long transcripts, it would lose track of parts of the lesson and leave points out.",
-          },
-          {
-            zh: "后来我先从转录稿里提取知识点，列成一份大纲，再把字幕分段交给 agent，逐段写笔记。把各段合成一份完整笔记后，再拿最初的大纲逐项对照，检查有没有漏掉的内容。",
-            en: "I started by extracting the points covered in the transcript into an outline. Then I split the captions into sections and had the agent write notes for each one. After combining them into a single set of notes, I checked it against the original outline to see what was missing.",
-          },
-        ],
-      },
-      {
-        heading: { zh: "按真实用户调方向", en: "Steering by real users" },
-        image: {
-          src: img("fluentflow-cut-review.webp"),
-          caption: {
-            zh: "在处理记录里展开剪辑报告，试听存疑片段，再决定要不要保留。",
-            en: "Open the cut report from the history, listen to a flagged clip, and decide whether to keep it.",
-          },
-        },
-        body: [
-          {
-            zh: "自己用久了，我也陆续补了些功能。看回放时，笔记会跟着视频进度往下滚。笔记里拿不准的地方，可以在手机上逐条核对。整理好的笔记可以一键导入飞书。",
-            en: "As I kept using it, I added features for the things I did most often. The notes scroll along with playback. I can review flagged passages in the notes on my phone and send the finished notes to Feishu in one click.",
-          },
-          {
-            zh: "我自己主要让 agent 操作，朋友的反馈却几乎都落在界面上。于是重整了处理记录页：只看一次的短视频单独收起，AI 剪辑的存疑提醒可以一键全关，学完的课按课程文件夹归档。",
-            en: "I mostly drive it through an agent, but nearly all my friends' feedback was about the interface. So I reworked the history page: one-off short videos fold away, the AI edit's warnings can be dismissed in one click, and finished courses file into folders.",
-          },
-          {
-            zh: "也修过表面正常、实际出错的问题：前端的默认参数覆盖了后端调好的模型设置，调参一直没生效；电脑睡眠让一段十几分钟的录音处理了一个多小时。",
-            en: "I also fixed bugs that looked fine on the surface: front-end defaults were overriding the tuned model settings, so tuning never took effect; and a sleeping laptop turned a fifteen-minute recording into an hour of processing.",
-          },
-        ],
-      },
     ],
+    timeline: {
+      heading: { zh: "FluentFlow 是怎么做出来的", en: "How FluentFlow took shape" },
+      stages: [
+        {
+          heading: { zh: "先把整节课记下来", en: "Notes for the whole lesson" },
+          body: [
+            {
+              zh: "我经常看很长的课程录屏，想把**一整节课讲过的知识点都记下来**，过段时间还能拿笔记回来复习。我调研了一圈，看到的工具主要都在做视频摘要，我没找到能从头到尾梳理一节课、把知识点留全的，就干脆自己做了一个。",
+              en: "I watch a lot of long course recordings, and I wanted **notes that covered the whole lesson** so I could come back and study it later. The tools I looked at mostly made video summaries. I couldn't find one that captured all the points covered in a lesson, so I built one myself.",
+            },
+          ],
+        },
+        {
+          heading: { zh: "从线上版改到本地版", en: "Moving from the cloud to local processing" },
+          body: [
+            {
+              zh: "最早我想做成线上版，试了一圈才发现，主要成本在**转录和视频存储**。ElevenLabs、阿里云这些转录服务都要付费，录屏越长，转录成本越高。我手上的素材又有很多是本机存的大录屏，放到线上处理，还得先把文件传到服务器，光存这些长视频就要占不少空间。",
+              en: "I originally planned to run it in the cloud. In testing, the main costs turned out to be **transcription and video storage**. Services such as ElevenLabs and Alibaba Cloud charged for transcription, and longer recordings cost more. Much of my material was already on my computer as large screen recordings. To process them in the cloud, I'd have to upload those files and pay for the space they took up on a server.",
+            },
+            {
+              zh: "算下来，写笔记反倒没那么贵。我就把转录和视频处理搬回本机，长录屏可以留在原来的地方，也省下了按时长付的转录费。",
+              en: "Writing the notes turned out to be the cheaper part. I moved transcription and video processing onto my computer, where the recordings could stay where they were and I could avoid paying for transcription by the minute.",
+            },
+          ],
+        },
+        {
+          heading: { zh: "整稿直写会漏，改成分段写", en: "Writing in sections to catch what gets missed" },
+          body: [
+            {
+              zh: "一开始，我把整份转录稿直接丢给 agent 写笔记。稿子一长，它就容易顾不过来，写出的笔记会漏掉课程里讲过的知识点。",
+              en: "At first, I handed the entire transcript to an agent and asked it to write notes. With long transcripts, it would lose track of parts of the lesson and leave points out.",
+            },
+            {
+              zh: "后来我先从转录稿里提取知识点，列成一份大纲，再把字幕分段交给 agent，逐段写笔记。把各段合成一份完整笔记后，再**拿最初的大纲逐项对照**，检查有没有漏掉的内容。",
+              en: "I started by extracting the points covered in the transcript into an outline. Then I split the captions into sections and had the agent write notes for each one. After combining them into a single set of notes, I **checked it against the original outline** to see what was missing.",
+            },
+          ],
+          steps: [
+            { zh: "列大纲", en: "Outline" },
+            { zh: "分段写", en: "Write by section" },
+            { zh: "合并", en: "Combine" },
+            { zh: "对照查漏", en: "Check for gaps" },
+          ],
+        },
+        {
+          heading: { zh: "边用边改，补上复习功能", en: "Adding study features through daily use" },
+          image: {
+            src: img("fluentflow-cut-review.webp"),
+            caption: {
+              zh: "在处理记录里展开剪辑报告，试听存疑片段，再决定要不要保留。",
+              en: "Open the cut report from the history, listen to a flagged clip, and decide whether to keep it.",
+            },
+          },
+          body: [
+            {
+              zh: "自己用久了，我也陆续补了些功能。看回放时，**笔记会跟着视频进度往下滚**。笔记里拿不准的地方，可以在手机上逐条核对。整理好的笔记可以一键导入飞书。",
+              en: "As I kept using it, I added features for the things I did most often. **The notes scroll along with playback.** I can review flagged passages in the notes on my phone and send the finished notes to Feishu in one click.",
+            },
+            {
+              zh: "我自己主要让 agent 操作，朋友的反馈却几乎都落在界面上。于是重整了处理记录页：只看一次的短视频单独收起，AI 剪辑的存疑提醒可以一键全关，学完的课按课程文件夹归档。",
+              en: "I mostly drive it through an agent, but nearly all my friends' feedback was about the interface. So I reworked the history page: one-off short videos fold away, the AI edit's warnings can be dismissed in one click, and finished courses file into folders.",
+            },
+            {
+              zh: "也修过表面正常、实际出错的问题：前端的默认参数覆盖了后端调好的模型设置，调参一直没生效；电脑睡眠让一段十几分钟的录音处理了一个多小时。",
+              en: "I also fixed bugs that looked fine on the surface: front-end defaults were overriding the tuned model settings, so tuning never took effect; and a sleeping laptop turned a fifteen-minute recording into an hour of processing.",
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     slug: "glimmer",

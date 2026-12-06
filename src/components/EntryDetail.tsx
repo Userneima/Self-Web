@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRef } from "react";
-import { allEntries, type Screenshot } from "@/content/resume";
+import { allEntries, type DetailSection, type Screenshot } from "@/content/resume";
 import { showStory } from "@/content/story";
 import { LangToggle, useLang, usePageTitle } from "@/lib/lang";
+import FluentFlowDemo from "./FluentFlowDemo";
 
 // Role split documented in resume.ts for agent-workspace (no invented facts).
 const multiModelSplit = [
@@ -135,16 +136,28 @@ export default function EntryDetail({ slug }: { slug: string }) {
                   {t(section.heading)}
                 </h2>
               </div>
-              <div className="mt-4 space-y-4">
-                {section.body.map((p, i) => (
-                  <p key={i} className="text-[15.5px] leading-[1.9] text-[#353029] sm:text-[16px]">
-                    {t(p)}
-                  </p>
-                ))}
-              </div>
-              {section.image && <ScreenshotFigure image={section.image} className="mt-6" lazy />}
+              <DetailSectionBody section={section} />
             </section>
           ))}
+          {entry.slug === "fluentflow" && <FluentFlowDemo />}
+          {entry.timeline && (
+            <section aria-labelledby="entry-timeline-heading">
+              <h2 id="entry-timeline-heading" className="font-serif-zh text-[26px] font-medium text-[#171512] sm:text-[30px]">
+                {t(entry.timeline.heading)}
+              </h2>
+              <ol role="list" className="ml-[5px] mt-6 space-y-8 border-l border-[#dac8ae] sm:space-y-10">
+                {entry.timeline.stages.map((stage) => (
+                  <li key={stage.heading.en} className="relative pl-5 sm:pl-7">
+                    <span aria-hidden className="absolute -left-[5px] top-[0.8em] size-[9px] rounded-full bg-[#a66b32] ring-4 ring-[#fcfaf5]" />
+                    <h3 className="font-serif-zh text-[20px] font-medium leading-snug text-[#2c2319] sm:text-[23px]">
+                      {t(stage.heading)}
+                    </h3>
+                    <DetailSectionBody section={stage} />
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
         </div>
 
         {/* Seamless next/previous navigation across all experience & project write-ups */}
@@ -182,6 +195,37 @@ export default function EntryDetail({ slug }: { slug: string }) {
         </footer>
       </main>
     </div>
+  );
+}
+
+function DetailSectionBody({ section }: { section: DetailSection }) {
+  const { t } = useLang();
+
+  return (
+    <>
+      <div className="mt-4 space-y-4">
+        {section.body.map((paragraph, index) => (
+          <p key={index} className="text-[15.5px] leading-[1.9] text-[#353029] sm:text-[16px]">
+            {t(paragraph).split("**").map((text, part) => part % 2 === 0 ? text : (
+              <strong key={part} className="font-medium text-[#2c2319] underline decoration-[#e6c499] decoration-[3px] underline-offset-[3px]">
+                {text}
+              </strong>
+            ))}
+          </p>
+        ))}
+      </div>
+      {section.steps && (
+        <ol className="mt-5 flex flex-wrap gap-x-2 gap-y-2 rounded-xl border border-[#e8d9c0] bg-[#f9f1e2] px-3 py-2.5 text-[13px] font-medium text-[#5d4125] sm:gap-x-3 sm:px-4">
+          {section.steps.map((step, index) => (
+            <li key={step.en} className="flex items-center gap-2 sm:gap-3">
+              {index > 0 && <span aria-hidden className="text-[#996a3d]">→</span>}
+              {t(step)}
+            </li>
+          ))}
+        </ol>
+      )}
+      {section.image && <ScreenshotFigure image={section.image} className="mt-6" lazy />}
+    </>
   );
 }
 
