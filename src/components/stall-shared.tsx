@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { projects } from "@/content/resume";
 import { LangToggle, useLang, type T } from "@/lib/lang";
+import { showStory } from "@/content/story";
 
 export const contactHref = "mailto:wyc1186164839@gmail.com";
 
@@ -13,7 +14,7 @@ export const menuItems: { label: T; href: string }[] = [
   { label: { zh: "简历", en: "Resume" }, href: "/resume" },
   { label: { zh: "我的故事", en: "My story" }, href: "/story" },
   { label: { zh: "联系我", en: "Contact" }, href: contactHref },
-];
+].filter((m) => showStory || m.href !== "/story");
 
 // Balls on the griddle: one per project, with a raw one at each end.
 export type BallData = {
@@ -157,10 +158,14 @@ export function StallFooter({ showMenuLinks = "md:hidden" }: { showMenuLinks?: s
         </Link>
         {/* On narrow screens the 3D menu board is hidden, so its other entries sit cleanly alongside. */}
         <div className={`flex items-center gap-4 text-[13px] text-[#d6cec1] ${showMenuLinks}`}>
-          <Link href="/story" className="link-draw py-1.5 hover:text-[#fff6e8]">
-            {t({ zh: "我的故事", en: "My story" })}
-          </Link>
-          <span aria-hidden className="text-white/20">·</span>
+          {showStory && (
+            <>
+              <Link href="/story" className="link-draw py-1.5 hover:text-[#fff6e8]">
+                {t({ zh: "我的故事", en: "My story" })}
+              </Link>
+              <span aria-hidden className="text-white/20">·</span>
+            </>
+          )}
           <a href={contactHref} className="link-draw py-1.5 hover:text-[#fff6e8]">
             {t({ zh: "联系我", en: "Contact" })}
           </a>

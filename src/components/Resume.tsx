@@ -4,7 +4,7 @@ import Link from "next/link";
 import { forwardRef, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, type MotionValue } from "framer-motion";
 import { education, experience, info, projects, skills, type Entry } from "@/content/resume";
-import { contacts } from "@/content/story";
+import { contacts, showStory } from "@/content/story";
 import { LangToggle, useLang, usePageTitle } from "@/lib/lang";
 
 // Editorial layout inspired by lawted.tech/resume: centred serif name, warm
@@ -220,9 +220,11 @@ export default function Resume() {
             {t({ zh: "← 回到摊子", en: "← Back to the stall" })}
           </Link>
           <div className="flex items-center gap-4 sm:gap-5">
-            <Link href="/story" className="link-draw text-[13.5px] text-[#5e5548] hover:text-[#171512]">
-              {t({ zh: "我的故事", en: "My story" })}
-            </Link>
+            {showStory && (
+              <Link href="/story" className="link-draw text-[13.5px] text-[#5e5548] hover:text-[#171512]">
+                {t({ zh: "我的故事", en: "My story" })}
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => window.print()}
@@ -371,9 +373,11 @@ export default function Resume() {
           <Link href="/" className="link-draw hover:text-[#171512]">
             {t({ zh: "← 回到摊子", en: "← Back to the stall" })}
           </Link>
-          <Link href="/story" className="link-draw text-[#a8621d] hover:text-[#7e4610]">
-            {t({ zh: "读一读我的故事 →", en: "Read my story →" })}
-          </Link>
+          {showStory && (
+            <Link href="/story" className="link-draw text-[#a8621d] hover:text-[#7e4610]">
+              {t({ zh: "读一读我的故事 →", en: "Read my story →" })}
+            </Link>
+          )}
         </footer>
       </motion.main>
 

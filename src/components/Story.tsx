@@ -10,7 +10,7 @@ import {
   useTransform,
 } from "framer-motion";
 import Link from "next/link";
-import { chapters, type Chapter, type Line } from "@/content/story";
+import { chapters, type Chapter, type Line } from "@/content/chapters";
 import { LangToggle, useLang, usePageTitle } from "@/lib/lang";
 
 type Item = Line & { chapter: Chapter; chapterIndex: number; first: boolean };

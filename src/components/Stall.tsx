@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { projects } from "@/content/resume";
+import { showStory } from "@/content/story";
 import { useLang, type T } from "@/lib/lang";
 import { BallLabel, StallFooter, StallHeader, contactHref, sizzle } from "@/components/stall-shared";
 
@@ -29,10 +30,12 @@ const balls: Ball[] = [
 ];
 
 const menu: { label: T; href: string; y: number }[] = [
-  { label: { zh: "简历", en: "Resume" }, href: "/resume", y: 548 },
-  { label: { zh: "我的故事", en: "My story" }, href: "/story", y: 584 },
-  { label: { zh: "联系我", en: "Contact" }, href: contactHref, y: 620 },
-];
+  { label: { zh: "简历", en: "Resume" }, href: "/resume" },
+  { label: { zh: "我的故事", en: "My story" }, href: "/story" },
+  { label: { zh: "联系我", en: "Contact" }, href: contactHref },
+]
+  .filter((m) => showStory || m.href !== "/story")
+  .map((m, i) => ({ ...m, y: 548 + i * 36 }));
 
 type Zoom = { x: number; y: number; href: string } | null;
 

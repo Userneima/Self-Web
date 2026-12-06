@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { allEntries } from "@/content/resume";
+import { showStory } from "@/content/story";
 import { LangToggle, useLang, usePageTitle } from "@/lib/lang";
 
 // Role split documented in resume.ts for agent-workspace (no invented facts).
@@ -53,9 +54,11 @@ export default function EntryDetail({ slug }: { slug: string }) {
             </Link>
           </nav>
           <div className="flex items-center gap-4">
-            <Link href="/story" className="link-draw hidden text-[13.5px] text-[#5e5548] hover:text-[#171512] sm:inline-block">
-              {t({ zh: "我的故事", en: "My story" })}
-            </Link>
+            {showStory && (
+              <Link href="/story" className="link-draw hidden text-[13.5px] text-[#5e5548] hover:text-[#171512] sm:inline-block">
+                {t({ zh: "我的故事", en: "My story" })}
+              </Link>
+            )}
             <LangToggle variant="light" />
           </div>
         </div>
