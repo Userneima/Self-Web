@@ -6,6 +6,18 @@ import * as THREE from "three";
 
 const cache = new Map<string, THREE.Texture>();
 
+// CanvasRenderingContext2D.roundRect only exists from Safari 16.4 / Chrome 99;
+// older browsers would throw while drawing textures, so trace the path by hand.
+function roundRectPath(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  const k = Math.min(r, w / 2, h / 2);
+  g.moveTo(x + k, y);
+  g.arcTo(x + w, y, x + w, y + h, k);
+  g.arcTo(x + w, y + h, x, y + h, k);
+  g.arcTo(x, y + h, x, y, k);
+  g.arcTo(x, y, x + w, y, k);
+  g.closePath();
+}
+
 function makeCanvas(w: number, h: number) {
   const c = document.createElement("canvas");
   c.width = w;
@@ -602,7 +614,7 @@ export function textTexture(opts: {
       // Soft chalk highlight pill & underline behind hovered menu row.
       g.fillStyle = "rgba(248,201,115,0.1)";
       g.beginPath();
-      g.roundRect(w * 0.14, l.y - l.size * 0.72, w * 0.72, l.size * 1.44, 18);
+      roundRectPath(g, w * 0.14, l.y - l.size * 0.72, w * 0.72, l.size * 1.44, 18);
       g.fill();
     }
     g.fillStyle = l.color;
@@ -735,7 +747,7 @@ export function groundPBR(center: string, edge: string) {
 
       g.fillStyle = v > 0 ? `rgba(255,210,162,${fade * 0.06})` : `rgba(8,4,14,${fade * 0.13})`;
       g.beginPath();
-      g.roundRect(x + 1, y + 1, tileW - 2, tileH - 2, 2.5);
+      roundRectPath(g, x + 1, y + 1, tileW - 2, tileH - 2, 2.5);
       g.fill();
 
       g.strokeStyle = `rgba(10,5,16,${fade * 0.25})`;

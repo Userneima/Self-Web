@@ -6,7 +6,7 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type * as THREE from "three";
 import Stall from "@/components/Stall";
@@ -22,6 +22,21 @@ import {
 import { useLang, usePageTitle } from "@/lib/lang";
 
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
+
+// If the 3D scene throws (old browser, GPU driver trouble, a missing canvas
+// API), swap to the 2D stall instead of showing Next's error page.
+class SceneBoundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onError();
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 function hasWebGL() {
   try {
@@ -143,7 +158,8 @@ export default function Stall3D() {
       {/* Full-bleed 3D stage behind the translucent header and footer. */}
       <div className="absolute inset-0">
         {webgl && (
-          <Scene
+          <SceneBoundary onError={() => setWebgl(false)}>
+            <Scene
             info={info}
             balls={balls}
             hover={hover}
@@ -163,6 +179,7 @@ export default function Stall3D() {
             }}
             onReady={handleSceneReady}
           />
+          </SceneBoundary>
         )}
 
         {/* Keyboard and screen-reader path: the same stall actions as plain buttons,

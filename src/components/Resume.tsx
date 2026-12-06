@@ -124,7 +124,7 @@ const PreviewCard = forwardRef<HTMLDivElement, { entry: Entry; x: MotionValue<nu
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.96 }}
         transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-        className="pointer-events-none fixed z-50 hidden w-[312px] rounded-2xl border border-[#e5dac6] bg-[#fffdf9]/98 p-4 shadow-[0_24px_52px_-16px_rgba(45,30,10,0.28)] backdrop-blur-md [@media(hover:hover)]:block"
+        className="pointer-events-none fixed z-50 hidden w-[312px] rounded-2xl border border-[#e5dac6] bg-[#fffdf9]/[0.98] p-4 shadow-[0_24px_52px_-16px_rgba(45,30,10,0.28)] backdrop-blur-md [@media(hover:hover)]:block"
       >
         {entry.image && (
           <div className="mb-3.5 overflow-hidden rounded-xl border border-[#ece4d5] bg-[#f7f2e8]">

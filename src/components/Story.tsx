@@ -175,7 +175,7 @@ export default function Story() {
 
       {/* Fixed UI bars sit outside the isolated story section so they stay cleanly above Works too. */}
       {(reduce || !inStory) && (
-        <header className="fixed left-0 right-0 top-0 z-40 border-b border-white/10 bg-[#0c0c0d]/88 backdrop-blur-md">
+        <header className="fixed left-0 right-0 top-0 z-40 border-b border-white/10 bg-[#0c0c0d]/[0.88] backdrop-blur-md">
           <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-3.5 sm:px-6 md:px-12">
             <Link href="/" className="link-draw text-[13.5px] text-[#f2ede4]">
               {t({ zh: "← 回到摊子", en: "← Back to the stall" })}

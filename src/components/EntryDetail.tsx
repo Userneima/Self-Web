@@ -125,7 +125,7 @@ export default function EntryDetail({ slug }: { slug: string }) {
                 alt={t(entry.image.caption)}
                 className="w-full rounded-xl border border-[#ebe3d4] transition-transform duration-300 group-hover:scale-[1.008]"
               />
-              <span className="print-hide pointer-events-none absolute bottom-4 right-4 rounded-full bg-[#171512]/72 px-2.5 py-1 text-[11px] text-[#f5efe6] opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100">
+              <span className="print-hide pointer-events-none absolute bottom-4 right-4 rounded-full bg-[#171512]/[0.72] px-2.5 py-1 text-[11px] text-[#f5efe6] opacity-0 backdrop-blur-sm transition-opacity duration-200 group-hover:opacity-100">
                 {t({ zh: "放大查看", en: "Expand" })}
               </span>
             </button>
@@ -225,7 +225,7 @@ export default function EntryDetail({ slug }: { slug: string }) {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={() => setZoomed(false)}
-            className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-black/82 p-4 backdrop-blur-sm sm:p-8"
+            className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-black/[0.82] p-4 backdrop-blur-sm sm:p-8"
           >
             <motion.div
               initial={reduce ? undefined : { scale: 0.96, opacity: 0 }}
