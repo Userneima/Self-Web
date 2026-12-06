@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useFrame, type ThreeEvent } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import { colors, menuBoard as M } from "../config";
@@ -10,9 +11,10 @@ import type { T } from "@/lib/lang";
 
 export type MenuItem = { label: T; href: string };
 
-// A crafted wooden A-frame chalkboard standing beside the stall, complete with
-// wood grain frame, brass hinges, chalk ledge with chalk sticks + felt eraser,
-// and clear warm-gold hover feedback on each menu line.
+// A wooden A-frame chalkboard beside the stall. The board itself only carries
+// the title; every menu entry is its own wooden tag hanging from a brass nail,
+// swaying a little so it reads as something you can touch. Pointing at a tag
+// shakes it, lifts it off the board and lights its edge.
 export default function MenuBoard({
   items,
   onSelect,
@@ -24,7 +26,6 @@ export default function MenuBoard({
   const [hover, setHover] = useState<number | null>(null);
   const aspect = M.width / M.height;
   const canvasH = 1024 / aspect;
-  const rowY = (i: number) => canvasH * (0.43 + i * 0.17);
 
   const legWood = useMemo(() => woodPBR(colors.wood, 3, [1, 1], 79), []);
   const frameWood = useMemo(() => woodPBR(colors.woodDark, 3, [1, 1], 83), []);
@@ -46,23 +47,12 @@ export default function MenuBoard({
             weight: 600,
             spacing: lang === "zh" ? 10 : 8,
           },
-          ...items.map((it, i) => ({
-            text: t(it.label),
-            size: lang === "zh" ? 96 : 84,
-            y: rowY(i),
-            color: hover === i ? colors.chalkHover : colors.chalkText,
-            weight: 500,
-            spacing: lang === "zh" ? 6 : 1,
-            highlight: hover === i,
-          })),
         ],
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, font, lang, items, hover],
+    [aspect, canvasH, t, font, lang],
   );
 
   const boardCenterY = M.legHeight - M.height / 2 - 0.14;
-  const rowLocalY = (i: number) => M.height / 2 - (rowY(i) / canvasH) * M.height;
 
   return (
     <group position={[M.x, 0, M.z]} rotation={[0, M.rotationY, 0]}>
@@ -137,29 +127,153 @@ export default function MenuBoard({
           </group>
         </group>
 
-        {/* Clickable invisible hit rows */}
         {items.map((it, i) => (
-          <mesh
+          <HangingTag
             key={it.href}
-            position={[0, rowLocalY(i), 0.035]}
-            visible={false}
-            onPointerOver={(e) => {
-              e.stopPropagation();
-              setHover(i);
-              document.body.style.cursor = "pointer";
-            }}
-            onPointerOut={() => {
-              setHover(null);
-              document.body.style.cursor = "";
-            }}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect(it.href, e.point.clone());
-            }}
-          >
-            <planeGeometry args={[M.width * 0.84, M.height * 0.155]} />
-          </mesh>
+            label={t(it.label)}
+            nailY={M.tag.firstNailY - i * M.tag.spacing}
+            phase={i * 1.9}
+            active={hover === i}
+            onOver={() => setHover(i)}
+            onOut={() => setHover((h) => (h === i ? null : h))}
+            onClick={(e) => onSelect(it.href, e.point.clone())}
+          />
         ))}
+      </group>
+    </group>
+  );
+}
+
+// One menu entry: a brass nail on the board, two strings, and a wooden tag
+// that swings from the nail. The pointer target stays still while the tag
+// moves, so the hover doesn't flicker as it swings.
+function HangingTag({
+  label,
+  nailY,
+  phase,
+  active,
+  onOver,
+  onOut,
+  onClick,
+}: {
+  label: string;
+  nailY: number;
+  phase: number;
+  active: boolean;
+  onOver: () => void;
+  onOut: () => void;
+  onClick: (e: ThreeEvent<MouseEvent>) => void;
+}) {
+  const { font, lang, reduce } = useScene();
+  const G = M.tag;
+  const swing = useRef<THREE.Group>(null);
+  const lift = useRef<THREE.Group>(null);
+  const edge = useRef<THREE.MeshStandardMaterial>(null);
+  const wiggleStart = useRef<number | null>(null);
+  const wasActive = useRef(false);
+
+  const face = useMemo(
+    () =>
+      textTexture({
+        aspect: G.width / G.height,
+        bg: colors.plate,
+        style: "plate",
+        font,
+        border: "rgba(90,55,25,0.55)",
+        lines: [{ text: `${label}  →`, size: lang === "zh" ? 150 : 128, y: 160, color: colors.plateText, weight: 700, spacing: lang === "zh" ? 8 : 2 }],
+      }),
+    [G.width, G.height, font, label, lang],
+  );
+
+  // Strings run from the nail to two points on the tag's top edge.
+  const strings = useMemo(() => {
+    return [-1, 1].map((sx) => {
+      const from = new THREE.Vector3(0, 0, 0);
+      const to = new THREE.Vector3(sx * G.width * 0.32, -G.drop, 0);
+      const mid = from.clone().add(to).multiplyScalar(0.5);
+      const len = from.distanceTo(to);
+      const angle = Math.atan2(to.x - from.x, -(to.y - from.y));
+      return { mid, len, angle };
+    });
+  }, [G.width, G.drop]);
+
+  useFrame(({ clock }, dt) => {
+    const now = clock.elapsedTime;
+    if (active && !wasActive.current) wiggleStart.current = now;
+    wasActive.current = active;
+
+    if (swing.current) {
+      let a = reduce ? 0 : Math.sin(now * 1.3 + phase) * THREE.MathUtils.degToRad(G.swayDeg);
+      if (!reduce && wiggleStart.current !== null) {
+        const t = now - wiggleStart.current;
+        a += Math.exp(-t * 4) * Math.sin(t * 16) * THREE.MathUtils.degToRad(G.wiggleDeg);
+        if (t > 1.5) wiggleStart.current = null;
+      }
+      swing.current.rotation.z = a;
+    }
+    if (lift.current) {
+      const k = Math.min(1, dt * (reduce ? 60 : 10));
+      lift.current.position.z += ((active ? G.hoverLift : 0) - lift.current.position.z) * k;
+      const s = active ? 1.06 : 1;
+      lift.current.scale.x += (s - lift.current.scale.x) * k;
+      lift.current.scale.y += (s - lift.current.scale.y) * k;
+    }
+    if (edge.current) {
+      const k = Math.min(1, dt * 8);
+      edge.current.emissiveIntensity += ((active ? 0.9 : 0) - edge.current.emissiveIntensity) * k;
+    }
+  });
+
+  const tagY = -G.drop - G.height / 2;
+
+  return (
+    <group position={[0, nailY, 0.03]}>
+      {/* Brass nail */}
+      <mesh position={[0, 0, 0.012]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.014, 0.014, 0.026, 12]} />
+        <meshStandardMaterial color={colors.brass} metalness={0.85} roughness={0.28} />
+      </mesh>
+
+      {/* Still pointer target covering the tag and its swing */}
+      <mesh
+        position={[0, tagY, 0.04]}
+        visible={false}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          onOver();
+          document.body.style.cursor = "pointer";
+        }}
+        onPointerOut={() => {
+          onOut();
+          document.body.style.cursor = "";
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick(e);
+        }}
+      >
+        <planeGeometry args={[G.width * 1.1, G.height + G.drop]} />
+      </mesh>
+
+      <group ref={swing}>
+        <group ref={lift}>
+          {strings.map((st, i) => (
+            <mesh key={i} position={[st.mid.x, st.mid.y, 0.016]} rotation={[0, 0, st.angle]}>
+              <cylinderGeometry args={[0.0035, 0.0035, st.len, 6]} />
+              <meshStandardMaterial color="#d9c7a3" roughness={0.9} />
+            </mesh>
+          ))}
+          <group position={[0, tagY, 0.02]}>
+            {/* Dark wood edge that glows warm when pointed at */}
+            <RoundedBox args={[G.width + 0.03, G.height + 0.03, 0.03]} radius={0.008} smoothness={2} castShadow>
+              <meshStandardMaterial ref={edge} color={colors.woodDark} roughness={0.7} emissive="#ffb35c" emissiveIntensity={0} />
+            </RoundedBox>
+            <mesh position={[0, 0, 0.016]}>
+              <planeGeometry args={[G.width, G.height]} />
+              <meshStandardMaterial map={face} roughness={0.82} />
+            </mesh>
+          </group>
+        </group>
       </group>
     </group>
   );
