@@ -253,7 +253,7 @@ export const sky = {
       minX: -4.65,
       maxX: 4.55,
       baseY: 3.05,
-      arcHeight: 1.72,
+      arcHeight: 1.5,
       arcPower: 0.65,
     },
     // Portrait mobile arc: stays cleanly between signboard top and header bar.
