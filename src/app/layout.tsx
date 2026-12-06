@@ -1,21 +1,32 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Noto_Serif_SC } from "next/font/google";
+import "lenis/dist/lenis.css";
 import "./globals.css";
 
+// Self-hosted at build time, so visitors in mainland China don't need Google Fonts.
+const serifZh = Noto_Serif_SC({
+  weight: ["500"],
+  preload: false,
+  display: "swap",
+  variable: "--font-serif-zh",
+});
+
 export const metadata: Metadata = {
-  title: "Wang Yuchao | Portfolio",
-  description: "Industrial Design @ ZJU / AIPM Learner - Vibe Coding Portfolio",
+  title: "王愉超 · 章鱼烧",
+  description: "你可以叫我王愉超，也可以叫我章鱼烧。浙大工业设计硕士，喜欢自己动手解决问题。",
+  openGraph: {
+    title: "王愉超 · 章鱼烧",
+    description: "你可以叫我王愉超，也可以叫我章鱼烧。",
+    type: "website",
+  },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = { themeColor: "#121212" };
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="dark">
-      <body className="antialiased min-h-screen bg-background text-primary">
-        {children}
-      </body>
+    <html lang="zh-CN" className={serifZh.variable}>
+      <body className="antialiased">{children}</body>
     </html>
   );
 }
