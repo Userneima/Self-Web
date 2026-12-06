@@ -20,7 +20,9 @@ export default {
         muted: "#666666",
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
+        sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
+        serif: ["var(--font-serif-en)", "var(--font-serif-zh)", "Songti SC", "Georgia", "serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       animation: {
         "gradient-x": "gradient-x 15s ease infinite",

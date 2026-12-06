@@ -16,48 +16,103 @@ export const menuItems: { label: T; href: string }[] = [
 ];
 
 // Balls on the griddle: one per project, with a raw one at each end.
-export type BallData = { slug?: string; title?: string; preview?: T };
+export type BallData = {
+  slug?: string;
+  title?: string;
+  role?: T;
+  preview?: T;
+  tags?: string[];
+};
+
 export const ballData: BallData[] = [
   {},
-  ...projects.map((p) => ({ slug: p.slug, title: p.title, preview: p.preview })),
+  ...projects.map((p) => ({
+    slug: p.slug,
+    title: p.title,
+    role: p.role,
+    preview: p.preview,
+    tags: p.tags,
+  })),
   {},
 ];
 
-// A short sizzle made from filtered noise, so no audio file is needed.
+// A warm short griddle sizzle made from band-passed crackle noise, so no audio file is needed.
 export function sizzle(ctx: AudioContext) {
-  const dur = 0.5;
-  const buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
+  if (ctx.state === "suspended") void ctx.resume();
+  const dur = 0.48;
+  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
   const data = buf.getChannelData(0);
   for (let i = 0; i < data.length; i++) {
-    const crackle = Math.random() < 0.02 ? 3 : 1;
-    data[i] = (Math.random() * 2 - 1) * crackle * (1 - i / data.length);
+    const env = Math.sin(Math.min(1, i / (ctx.sampleRate * 0.04)) * (Math.PI / 2)) * (1 - i / data.length);
+    const crackle = Math.random() < 0.025 ? 2.8 : 1;
+    data[i] = (Math.random() * 2 - 1) * crackle * env;
   }
   const src = ctx.createBufferSource();
   src.buffer = buf;
   const band = ctx.createBiquadFilter();
   band.type = "bandpass";
-  band.frequency.value = 3200;
-  band.Q.value = 0.7;
+  band.frequency.value = 3400;
+  band.Q.value = 0.75;
   const gain = ctx.createGain();
-  gain.gain.value = 0.18;
+  gain.gain.value = 0.16;
   src.connect(band).connect(gain).connect(ctx.destination);
   src.start();
 }
 
+/** Subtle wooden tap synthesized with Web Audio when sound is on. */
+export function woodTap(ctx: AudioContext) {
+  if (ctx.state === "suspended") void ctx.resume();
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = "triangle";
+  osc.frequency.setValueAtTime(520, now);
+  osc.frequency.exponentialRampToValueAtTime(190, now + 0.065);
+  gain.gain.setValueAtTime(0.08, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.08);
+}
+
 export function StallHeader({ sound, onToggleSound }: { sound: boolean; onToggleSound: () => void }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   return (
-    <header className="relative z-20 flex items-center justify-between px-6 py-5 md:px-10">
-      <span className="font-serif-zh text-sm tracking-[0.15em]">{t({ zh: "王愉超", en: "Wang Yuchao" })}</span>
-      <div className="flex items-center gap-3">
-        {/* Sound toggle styled after lawted.tech: a dark translucent block with a speaker icon. */}
+    <header className="relative z-20 flex items-center justify-between px-5 py-4 sm:px-6 sm:py-5 md:px-10">
+      <span
+        className={
+          "font-serif-zh text-[15px] text-[#f4ede2]/95 " +
+          (lang === "zh" ? "tracking-[0.18em]" : "tracking-[0.02em]")
+        }
+      >
+        {t({ zh: "王愉超", en: "Wang Yuchao" })}
+      </span>
+      <div className="flex items-center gap-2.5">
+        {/* Sound toggle styled after lawted.tech: a dark translucent block with a crisp speaker icon. */}
         <button
+          type="button"
           onClick={onToggleSound}
           aria-pressed={sound}
           aria-label={sound ? t({ zh: "关闭声音", en: "Mute" }) : t({ zh: "打开声音", en: "Unmute" })}
-          className="flex items-center rounded-md bg-black/50 px-4 py-2 text-white transition-opacity hover:opacity-80"
+          title={sound ? t({ zh: "声音已开", en: "Sound on" }) : t({ zh: "打开声音", en: "Enable sound" })}
+          className={
+            "flex h-8 items-center justify-center rounded-full border px-3 backdrop-blur-sm transition-all duration-200 " +
+            (sound
+              ? "border-[#e6b36c]/60 bg-[#2a1d14]/70 text-[#ffda9c]"
+              : "border-white/15 bg-black/35 text-[#e6dfd3] hover:border-white/35 hover:text-white")
+          }
         >
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
             <path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor" />
             {sound ? (
               <>
@@ -72,7 +127,7 @@ export function StallHeader({ sound, onToggleSound }: { sound: boolean; onToggle
             )}
           </svg>
         </button>
-        <LangToggle className="border-white/15 text-[#cfc8bc] hover:border-white/40" />
+        <LangToggle variant="dark" />
       </div>
     </header>
   );
@@ -81,38 +136,87 @@ export function StallHeader({ sound, onToggleSound }: { sound: boolean; onToggle
 export function StallFooter({ showMenuLinks = "md:hidden" }: { showMenuLinks?: string }) {
   const { t } = useLang();
   return (
-    <footer className="relative z-20 flex flex-col items-center gap-2 pb-[max(20px,env(safe-area-inset-bottom))] pt-3 text-center">
-      <p className="text-xs text-[#8a847a]">
-        <span className="[@media(hover:none)]:hidden">
-          {t({ zh: "鼠标放到铁板上看看，点招牌进简历", en: "Hover over the griddle, or click the sign for my resume" })}
+    <footer className="relative z-20 flex flex-col items-center gap-2.5 px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-2 text-center">
+      <p className="text-[12px] tracking-[0.02em] text-[#a59a8e]">
+        <span className="hidden md:inline">
+          {t({ zh: "悬停铁板上的作品，点招牌进简历", en: "Hover over the griddle, or click the sign for my resume" })}
         </span>
-        <span className="[@media(hover:hover)]:hidden">{t({ zh: "点铁板上的一颗看看", en: "Tap one on the griddle" })}</span>
+        <span className="md:hidden">
+          {t({ zh: "点铁板上的一颗看看，点招牌进简历", en: "Tap one on the griddle, or tap the sign for resume" })}
+        </span>
       </p>
-      <Link href="/resume" className="link-draw py-1 text-sm text-[#e7b46a]">
-        {t({ zh: "直接看简历 →", en: "Skip to resume →" })}
-      </Link>
-      {/* The menu board can fall outside narrow screens, so its entries repeat here. */}
-      <div className={`flex gap-5 text-xs text-[#cfc8bc] ${showMenuLinks}`}>
-        <Link href="/story" className="link-draw py-1">{t({ zh: "我的故事", en: "My story" })}</Link>
-        <a href={contactHref} className="link-draw py-1">{t({ zh: "联系我", en: "Contact" })}</a>
+      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5">
+        <Link
+          href="/resume"
+          className="inline-flex items-center gap-1.5 rounded-full border border-[#e6b36c]/35 bg-[#1f1520]/65 px-4 py-1.5 text-[13px] text-[#f2c37c] backdrop-blur-sm transition-all duration-200 hover:border-[#e6b36c]/75 hover:bg-[#2a1b24]/85 hover:text-[#ffe0ad]"
+        >
+          <span>{t({ zh: "直接看简历", en: "View resume" })}</span>
+          <span aria-hidden className="transition-transform duration-200 group-hover:translate-x-0.5">
+            →
+          </span>
+        </Link>
+        {/* On narrow screens the 3D menu board is hidden, so its other entries sit cleanly alongside. */}
+        <div className={`flex items-center gap-4 text-[13px] text-[#d6cec1] ${showMenuLinks}`}>
+          <Link href="/story" className="link-draw py-1.5 hover:text-[#fff6e8]">
+            {t({ zh: "我的故事", en: "My story" })}
+          </Link>
+          <span aria-hidden className="text-white/20">·</span>
+          <a href={contactHref} className="link-draw py-1.5 hover:text-[#fff6e8]">
+            {t({ zh: "联系我", en: "Contact" })}
+          </a>
+        </div>
       </div>
     </footer>
   );
 }
 
-/** The card above a hovered ball. */
+/** Tactile paper menu card anchored above the hovered/selected ball. */
 export function BallLabel({ ball, className = "" }: { ball: BallData; className?: string }) {
   const { t } = useLang();
   return (
-    <div className={`w-[min(260px,40vw)] rounded-xl bg-[#fdfcf9] px-4 py-3 text-[#1d1d1d] shadow-[0_14px_30px_-10px_rgba(0,0,0,0.6)] ${className}`}>
+    <div
+      className={
+        "w-[min(276px,80vw)] rounded-2xl border border-[#e5dac6] bg-[#fdfbf6]/95 px-4 py-3.5 text-left text-[#1d1915] shadow-[0_22px_45px_-14px_rgba(8,4,14,0.78)] backdrop-blur-md " +
+        className
+      }
+    >
       {ball.slug ? (
         <>
-          <p className="font-serif-zh text-base">{ball.title}</p>
-          <p className="mt-1 text-xs leading-relaxed text-[#555]">{ball.preview && t(ball.preview)}</p>
-          <p className="mt-2 text-[11px] text-[#c0782e]">{t({ zh: "点一下尝尝 →", en: "Click to taste →" })}</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-serif-zh text-[17px] font-medium leading-tight text-[#171310]">{ball.title}</p>
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#d48436]" aria-hidden />
+          </div>
+          {ball.preview && (
+            <p className="mt-1.5 text-[12.5px] leading-[1.6] text-[#575046]">{t(ball.preview)}</p>
+          )}
+          {ball.tags && ball.tags.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-1">
+              {ball.tags.slice(0, 4).map((tag) => (
+                <span
+                  key={tag}
+                  className="font-mono-ui rounded-full bg-[#f2eadc] px-2 py-0.5 text-[10.5px] text-[#7b5224]"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+          )}
+          <p className="mt-2.5 text-[11.5px] font-medium text-[#b5671e]">
+            <span className="[@media(hover:none)]:hidden">
+              {t({ zh: "点一下查看详情 →", en: "Click to view details →" })}
+            </span>
+            <span className="[@media(hover:hover)]:hidden">
+              {t({ zh: "再点一次打开 →", en: "Tap again to open →" })}
+            </span>
+          </p>
         </>
       ) : (
-        <p className="text-sm text-[#555]">{t({ zh: "还在烤，下一个作品。", en: "Still cooking. Next project." })}</p>
+        <div className="flex items-center gap-2.5 py-0.5">
+          <span className="h-2 w-2 shrink-0 rounded-full border border-[#c88d4c] bg-[#f4dfa8]" aria-hidden />
+          <p className="text-[13px] text-[#5a5146]">
+            {t({ zh: "还在烤，下一个作品。", en: "Still cooking. Next project." })}
+          </p>
+        </div>
       )}
     </div>
   );

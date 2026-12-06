@@ -1,176 +1,653 @@
-// Textures drawn on a canvas at runtime, so the scene needs no image files and
-// every colour still comes from config.ts. Results are cached by their inputs.
+// Procedural canvas PBR textures (albedo, bump, roughness, emissive), drawn at
+// runtime with deterministic noise so the scene needs no external image files
+// and every colour still comes from config.ts. Results are cached by inputs.
 
 import * as THREE from "three";
 
 const cache = new Map<string, THREE.Texture>();
 
-function canvas(w: number, h: number) {
+function makeCanvas(w: number, h: number) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
   return [c, c.getContext("2d")!] as const;
 }
 
-function finish(c: HTMLCanvasElement, repeat?: [number, number]) {
+function finish(
+  c: HTMLCanvasElement,
+  opts?: { repeat?: [number, number]; linear?: boolean; anisotropy?: number },
+) {
   const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  if (repeat) {
+  t.colorSpace = opts?.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+  t.anisotropy = opts?.anisotropy ?? 4;
+  if (opts?.repeat) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(...repeat);
+    t.repeat.set(...opts.repeat);
   }
+  t.needsUpdate = true;
   return t;
 }
 
-// Deterministic noise so the grain looks the same on every load.
+// Deterministic PRNG so textures look identical on every load.
 function rand(seed: number) {
-  let s = seed;
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
   return () => {
     s = (s * 16807) % 2147483647;
     return s / 2147483647;
   };
 }
 
-function shade(hex: string, amount: number) {
+function shiftColor(hex: string, dH: number, dS: number, dL: number) {
   const c = new THREE.Color(hex);
-  c.offsetHSL(0, 0, amount);
+  c.offsetHSL(dH, dS, dL);
   return `#${c.getHexString()}`;
 }
 
-/** Vertical planks with grain. `planks` = how many planks across the texture. */
-export function woodTexture(base: string, planks = 6, repeat: [number, number] = [1, 1], seed = 7) {
-  const key = `wood:${base}:${planks}:${repeat}:${seed}`;
-  if (cache.has(key)) return cache.get(key)!;
-  const [c, g] = canvas(512, 512);
+export type WoodMaps = {
+  map: THREE.Texture;
+  bumpMap: THREE.Texture;
+  roughnessMap: THREE.Texture;
+};
+
+/**
+ * Rich multi-plank cedar/hinoki wood PBR set: varied plank tone, organic wavy
+ * grain rings, subtle knots, beveled plank seams and subtle bottom weathering.
+ */
+export function woodPBR(
+  base: string,
+  planks = 6,
+  repeat: [number, number] = [1, 1],
+  seed = 7,
+  horizontal = false,
+): WoodMaps {
+  const baseKey = `woodPBR:${base}:${planks}:${repeat}:${seed}:${horizontal}`;
+  if (cache.has(`${baseKey}:map`)) {
+    return {
+      map: cache.get(`${baseKey}:map`)!,
+      bumpMap: cache.get(`${baseKey}:bump`)!,
+      roughnessMap: cache.get(`${baseKey}:rough`)!,
+    };
+  }
+
+  const size = 512;
+  const [cMap, g] = makeCanvas(size, size);
+  const [cBump, gb] = makeCanvas(size, size);
+  const [cRough, gr] = makeCanvas(size, size);
+
   const r = rand(seed);
-  const pw = 512 / planks;
-  for (let i = 0; i < planks; i++) {
-    g.fillStyle = shade(base, (r() - 0.5) * 0.08);
-    g.fillRect(i * pw, 0, pw, 512);
-    // grain lines
-    for (let k = 0; k < 14; k++) {
-      g.strokeStyle = shade(base, -0.06 - r() * 0.06);
-      g.globalAlpha = 0.25 + r() * 0.3;
-      g.lineWidth = 1 + r() * 1.5;
-      const x = i * pw + r() * pw;
-      g.beginPath();
-      g.moveTo(x, 0);
-      for (let y = 0; y <= 512; y += 32) g.lineTo(x + Math.sin(y / 60 + k) * 3 * r(), y);
-      g.stroke();
+  const pw = size / planks;
+
+  // Base neutral fills for bump (mid-high) and roughness (moderately matte wood).
+  gb.fillStyle = "#b8b8b8";
+  gb.fillRect(0, 0, size, size);
+  gr.fillStyle = "#c8c8c8";
+  gr.fillRect(0, 0, size, size);
+
+  const drawPlanks = (
+    ctx: CanvasRenderingContext2D,
+    bCtx: CanvasRenderingContext2D,
+    rCtx: CanvasRenderingContext2D,
+  ) => {
+    for (let i = 0; i < planks; i++) {
+      const x0 = i * pw;
+      const hueDrift = (r() - 0.5) * 0.025;
+      const satDrift = (r() - 0.5) * 0.08;
+      const litDrift = (r() - 0.5) * 0.11;
+      const plankBase = shiftColor(base, hueDrift, satDrift, litDrift);
+
+      // Subtle gradient across each plank width to emulate curved wood face.
+      const faceGrad = ctx.createLinearGradient(x0, 0, x0 + pw, 0);
+      faceGrad.addColorStop(0, shiftColor(plankBase, 0, 0, -0.04));
+      faceGrad.addColorStop(0.16, shiftColor(plankBase, 0, 0, 0.025));
+      faceGrad.addColorStop(0.84, plankBase);
+      faceGrad.addColorStop(1, shiftColor(plankBase, 0, 0, -0.05));
+      ctx.fillStyle = faceGrad;
+      ctx.fillRect(x0, 0, pw, size);
+
+      // Slight roughness variation per plank (hand-planed timber).
+      const plankRough = Math.round(182 + (r() - 0.5) * 32);
+      rCtx.fillStyle = `rgb(${plankRough},${plankRough},${plankRough})`;
+      rCtx.fillRect(x0, 0, pw, size);
+
+      // Fine long fiber streaks.
+      const fibers = 26;
+      for (let k = 0; k < fibers; k++) {
+        const fx = x0 + 3 + r() * (pw - 6);
+        const dark = r() > 0.28;
+        ctx.strokeStyle = shiftColor(plankBase, 0, dark ? 0.03 : -0.02, dark ? -0.055 - r() * 0.055 : 0.03 + r() * 0.03);
+        ctx.globalAlpha = 0.18 + r() * 0.28;
+        ctx.lineWidth = 0.7 + r() * 1.8;
+
+        const freq = 0.008 + r() * 0.012;
+        const amp = 1.2 + r() * 3.2;
+        const phase = r() * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(fx, 0);
+        for (let y = 0; y <= size; y += 24) {
+          ctx.lineTo(fx + Math.sin(y * freq + phase) * amp, y);
+        }
+        ctx.stroke();
+
+        // Subtle matching fiber relief on bump map.
+        bCtx.strokeStyle = dark ? "rgba(75,75,75,0.22)" : "rgba(230,230,230,0.16)";
+        bCtx.lineWidth = ctx.lineWidth;
+        bCtx.beginPath();
+        bCtx.moveTo(fx, 0);
+        for (let y = 0; y <= size; y += 24) {
+          bCtx.lineTo(fx + Math.sin(y * freq + phase) * amp, y);
+        }
+        bCtx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // Occasional subtle wood knot (not every plank).
+      if (r() < 0.42) {
+        const kx = x0 + pw * (0.25 + r() * 0.5);
+        const ky = 50 + r() * (size - 100);
+        const kr = 4 + r() * 6;
+        for (let ring = 3; ring >= 1; ring--) {
+          ctx.strokeStyle = shiftColor(plankBase, 0, 0.04, -0.09);
+          ctx.globalAlpha = 0.25;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.ellipse(kx, ky, kr * ring * 0.55, kr * ring * 1.25, (r() - 0.5) * 0.2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = shiftColor(plankBase, 0, 0.03, -0.16);
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.ellipse(kx, ky, kr * 0.45, kr * 0.85, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        bCtx.fillStyle = "rgba(55,55,55,0.45)";
+        bCtx.beginPath();
+        bCtx.ellipse(kx, ky, kr * 0.45, kr * 0.85, 0, 0, Math.PI * 2);
+        bCtx.fill();
+      }
+
+      // Soft V-groove plank seam + bevel highlight.
+      ctx.fillStyle = shiftColor(base, 0, 0.02, -0.24);
+      ctx.fillRect(x0, 0, 2.4, size);
+      ctx.fillStyle = "rgba(255,232,196,0.09)";
+      ctx.fillRect(x0 + 2.4, 0, 1.5, size);
+
+      bCtx.fillStyle = "#141414";
+      bCtx.fillRect(x0, 0, 3.2, size);
+      bCtx.fillStyle = "#e0e0e0";
+      bCtx.fillRect(x0 + 3.2, 0, 2, size);
+
+      rCtx.fillStyle = "#ffffff";
+      rCtx.fillRect(x0, 0, 3.5, size);
     }
-    g.globalAlpha = 1;
-    // seam between planks
-    g.fillStyle = shade(base, -0.22);
-    g.fillRect(i * pw, 0, 2.5, 512);
+  };
+
+  if (horizontal) {
+    g.save();
+    gb.save();
+    gr.save();
+    g.translate(size / 2, size / 2);
+    gb.translate(size / 2, size / 2);
+    gr.translate(size / 2, size / 2);
+    g.rotate(Math.PI / 2);
+    gb.rotate(Math.PI / 2);
+    gr.rotate(Math.PI / 2);
+    g.translate(-size / 2, -size / 2);
+    gb.translate(-size / 2, -size / 2);
+    gr.translate(-size / 2, -size / 2);
+    drawPlanks(g, gb, gr);
+    g.restore();
+    gb.restore();
+    gr.restore();
+  } else {
+    drawPlanks(g, gb, gr);
+    // Subtle warm darkening near the very bottom of vertical wall/cabinet planks.
+    const wear = g.createLinearGradient(0, size * 0.78, 0, size);
+    wear.addColorStop(0, "rgba(20,10,5,0)");
+    wear.addColorStop(1, "rgba(20,10,5,0.18)");
+    g.fillStyle = wear;
+    g.fillRect(0, size * 0.78, size, size * 0.22);
   }
-  const t = finish(c, repeat);
-  cache.set(key, t);
-  return t;
+
+  const map = finish(cMap, { repeat });
+  const bumpMap = finish(cBump, { repeat, linear: true });
+  const roughnessMap = finish(cRough, { repeat, linear: true });
+
+  cache.set(`${baseKey}:map`, map);
+  cache.set(`${baseKey}:bump`, bumpMap);
+  cache.set(`${baseKey}:rough`, roughnessMap);
+  return { map, bumpMap, roughnessMap };
 }
 
-/** Horizontal rows of shingles for the roof. */
-export function shingleTexture(base: string, rows: number) {
-  const key = `shingle:${base}:${rows}`;
+/** Smoked Japanese ibushi-kawara ceramic tile patina (subtle slate variation, NOT bricks). */
+export function kawaraTileTexture(base: string, seed = 31) {
+  const key = `kawara:${base}:${seed}`;
   if (cache.has(key)) return cache.get(key)!;
-  const [c, g] = canvas(512, 512);
-  const r = rand(11);
-  const rh = 512 / rows;
-  for (let row = 0; row < rows; row++) {
-    const offset = row % 2 ? 0 : 32;
-    for (let x = -64; x < 512; x += 64) {
-      g.fillStyle = shade(base, (r() - 0.5) * 0.1);
-      g.fillRect(x + offset, row * rh, 62, rh - 3);
-    }
-    g.fillStyle = shade(base, -0.25);
-    g.fillRect(0, row * rh + rh - 3, 512, 3);
+  const [c, g] = makeCanvas(256, 256);
+  const r = rand(seed);
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, shiftColor(base, 0, 0, 0.045));
+  grad.addColorStop(0.65, base);
+  grad.addColorStop(1, shiftColor(base, 0, 0, -0.05));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+
+  // Fine kiln mineral grain & subtle brushed glaze streaks.
+  for (let i = 0; i < 650; i++) {
+    g.fillStyle = r() > 0.5 ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.045)";
+    g.fillRect(r() * 256, r() * 256, 1 + r() * 3, 1 + r() * 3);
   }
-  const t = finish(c, [3, 1]);
+  for (let i = 0; i < 24; i++) {
+    g.strokeStyle = r() > 0.5 ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.04)";
+    g.lineWidth = 1 + r() * 2;
+    const x = r() * 256;
+    g.beginPath();
+    g.moveTo(x, 0);
+    g.lineTo(x + (r() - 0.5) * 6, 256);
+    g.stroke();
+  }
+  const t = finish(c, { repeat: [2, 2] });
   cache.set(key, t);
   return t;
 }
 
-export type TextLine = { text: string; size: number; y: number; color: string; weight?: number; spacing?: number };
+/** Seasoned cast-iron griddle surface: micro-pebbled metal + warm oil sheen variation. */
+export function castIronPBR(base: string) {
+  const baseKey = `castIron:${base}`;
+  if (cache.has(`${baseKey}:map`)) {
+    return {
+      map: cache.get(`${baseKey}:map`)!,
+      bumpMap: cache.get(`${baseKey}:bump`)!,
+      roughnessMap: cache.get(`${baseKey}:rough`)!,
+    };
+  }
+  const size = 256;
+  const [cMap, g] = makeCanvas(size, size);
+  const [cBump, gb] = makeCanvas(size, size);
+  const [cRough, gr] = makeCanvas(size, size);
+  const r = rand(47);
 
-/** A sign face: background colour plus centred lines. Sizes and y are in canvas pixels of a 1024-wide canvas. */
+  g.fillStyle = base;
+  g.fillRect(0, 0, size, size);
+  gb.fillStyle = "#808080";
+  gb.fillRect(0, 0, size, size);
+  // Centre is slightly smoother/oilier (darker roughness); edges slightly drier.
+  const oilGrad = gr.createRadialGradient(128, 128, 24, 128, 128, 160);
+  oilGrad.addColorStop(0, "#686868");
+  oilGrad.addColorStop(1, "#a6a6a6");
+  gr.fillStyle = oilGrad;
+  gr.fillRect(0, 0, size, size);
+
+  for (let i = 0; i < 2400; i++) {
+    const x = r() * size;
+    const y = r() * size;
+    const w = 1 + r() * 2;
+    const bright = r() > 0.5;
+    g.fillStyle = bright ? "rgba(255,244,230,0.035)" : "rgba(0,0,0,0.06)";
+    g.fillRect(x, y, w, w);
+    gb.fillStyle = bright ? "rgba(220,220,220,0.3)" : "rgba(35,35,35,0.35)";
+    gb.fillRect(x, y, w, w);
+  }
+
+  const map = finish(cMap, { repeat: [2, 1] });
+  const bumpMap = finish(cBump, { repeat: [2, 1], linear: true });
+  const roughnessMap = finish(cRough, { repeat: [2, 1], linear: true });
+  cache.set(`${baseKey}:map`, map);
+  cache.set(`${baseKey}:bump`, bumpMap);
+  cache.set(`${baseKey}:rough`, roughnessMap);
+  return { map, bumpMap, roughnessMap };
+}
+
+/** Toasted takoyaki batter crust: golden mottled browning or pale raw batter. */
+export function batterTexture(base: string, cooked: boolean) {
+  const key = `batter:${base}:${cooked}`;
+  if (cache.has(key)) return cache.get(key)!;
+  const [c, g] = makeCanvas(256, 256);
+  const r = rand(cooked ? 53 : 59);
+
+  // Warmer toasted colour towards bottom where it touched the hot iron.
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, shiftColor(base, 0, 0, cooked ? 0.05 : 0.04));
+  grad.addColorStop(0.55, base);
+  grad.addColorStop(1, shiftColor(base, -0.01, 0.06, cooked ? -0.14 : -0.05));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+
+  // Crispy Maillard spots & tiny batter pores.
+  const spots = cooked ? 420 : 180;
+  for (let i = 0; i < spots; i++) {
+    const x = r() * 256;
+    const y = r() * 256;
+    const rad = 1.5 + r() * (cooked ? 6.5 : 4);
+    g.fillStyle =
+      r() > 0.35
+        ? shiftColor(base, -0.01, 0.05, cooked ? -0.12 : -0.04)
+        : shiftColor(base, 0.01, -0.04, 0.07);
+    g.globalAlpha = cooked ? 0.14 + r() * 0.16 : 0.08 + r() * 0.1;
+    g.beginPath();
+    g.arc(x, y, rad, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+  const t = finish(c);
+  cache.set(key, t);
+  return t;
+}
+
+/**
+ * Top-down planar projection sauce cap for a finished takoyaki ball: glossy dark
+ * sauce with crisp parallel creamy mayo zigzags and vibrant green aonori flecks.
+ */
+export function sauceCapTexture(sauce: string, mayo: string, aonori: string) {
+  const key = `sauceCap:${sauce}:${mayo}:${aonori}`;
+  if (cache.has(key)) return cache.get(key)!;
+  const size = 512;
+  const [c, g] = makeCanvas(size, size);
+  const r = rand(71);
+
+  // Rich glossy radial sauce depth (slightly darker at edges, warm chestnut centre).
+  const grad = g.createRadialGradient(256, 256, 20, 256, 256, 256);
+  grad.addColorStop(0, shiftColor(sauce, 0.005, 0.06, 0.05));
+  grad.addColorStop(0.75, sauce);
+  grad.addColorStop(1, shiftColor(sauce, 0, 0, -0.08));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
+
+  // Subtle sauce brush glaze.
+  for (let i = 0; i < 60; i++) {
+    g.fillStyle = r() > 0.5 ? "rgba(255,210,160,0.03)" : "rgba(0,0,0,0.04)";
+    g.beginPath();
+    g.arc(r() * size, r() * size, 12 + r() * 34, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // Crisp parallel kewpie mayo zigzag drizzled diagonally across the dome!
+  g.save();
+  g.translate(256, 256);
+  g.rotate(-0.28);
+  g.translate(-256, -256);
+
+  // Soft warm shadow under mayo ribbon for 3D relief.
+  const drawMayo = (offsetY: number, color: string, width: number) => {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    g.beginPath();
+    const rows = 5;
+    for (let i = 0; i < rows; i++) {
+      const y = 112 + i * 72 + offsetY;
+      const xStart = i % 2 === 0 ? 52 : 460;
+      const xEnd = i % 2 === 0 ? 460 : 52;
+      if (i === 0) g.moveTo(xStart, y);
+      else g.quadraticCurveTo(i % 2 === 0 ? 18 : 494, y - 36, xStart, y);
+      g.quadraticCurveTo(256, y + (i % 2 === 0 ? 14 : -14), xEnd, y);
+    }
+    g.stroke();
+  };
+
+  drawMayo(4, "rgba(38,14,4,0.42)", 22);
+  drawMayo(0, mayo, 18);
+  drawMayo(-3, "rgba(255,255,255,0.5)", 6);
+  g.restore();
+
+  // Vibrant green aonori (seaweed) flakes clustered over the top centre.
+  for (let i = 0; i < 190; i++) {
+    const angle = r() * Math.PI * 2;
+    const dist = Math.sqrt(r()) * 195;
+    const x = 256 + Math.cos(angle) * dist;
+    const y = 256 + Math.sin(angle) * dist;
+    g.save();
+    g.translate(x, y);
+    g.rotate(r() * Math.PI);
+    g.fillStyle = r() > 0.35 ? aonori : shiftColor(aonori, 0.02, 0.05, 0.1);
+    g.fillRect(-4, -2, 6 + r() * 5, 3 + r() * 3);
+    g.restore();
+  }
+
+  const t = finish(c);
+  cache.set(key, t);
+  return t;
+}
+
+/** Washi lantern paper: warm golden-amber glowing core fading to vermilion caps + fine bamboo ribs. */
+export function lanternPaperTextures(outer: string, core: string) {
+  const baseKey = `lanternPaper:${outer}:${core}`;
+  if (cache.has(`${baseKey}:map`)) {
+    return {
+      map: cache.get(`${baseKey}:map`)!,
+      emissiveMap: cache.get(`${baseKey}:emissive`)!,
+    };
+  }
+  const [cMap, g] = makeCanvas(256, 256);
+  const [cEmit, ge] = makeCanvas(256, 256);
+  const r = rand(83);
+
+  // Diffuse vertical warmth gradient.
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, shiftColor(outer, -0.01, 0.05, -0.14));
+  grad.addColorStop(0.24, outer);
+  grad.addColorStop(0.5, shiftColor(core, -0.03, 0.05, -0.08));
+  grad.addColorStop(0.76, outer);
+  grad.addColorStop(1, shiftColor(outer, -0.01, 0.05, -0.16));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+
+  // Emissive map: glowing warm incandescent heart in the middle, dim near caps.
+  const eGrad = ge.createLinearGradient(0, 0, 0, 256);
+  eGrad.addColorStop(0, "#240802");
+  eGrad.addColorStop(0.22, "#c84618");
+  eGrad.addColorStop(0.5, core);
+  eGrad.addColorStop(0.78, "#c84618");
+  eGrad.addColorStop(1, "#240802");
+  ge.fillStyle = eGrad;
+  ge.fillRect(0, 0, 256, 256);
+
+  // Fine washi paper fibers.
+  for (let i = 0; i < 480; i++) {
+    const x = r() * 256;
+    const y = r() * 256;
+    const w = 4 + r() * 14;
+    g.fillStyle = r() > 0.5 ? "rgba(255,240,210,0.06)" : "rgba(80,20,5,0.05)";
+    g.fillRect(x, y, w, 1.2);
+    ge.fillStyle = r() > 0.5 ? "rgba(255,235,190,0.05)" : "rgba(60,15,0,0.06)";
+    ge.fillRect(x, y, w, 1.2);
+  }
+
+  // Subtle bamboo coil crease bands.
+  for (let row = 1; row < 8; row++) {
+    const y = (row / 8) * 256;
+    g.fillStyle = "rgba(85,22,8,0.22)";
+    g.fillRect(0, y - 1, 256, 2);
+    ge.fillStyle = "rgba(35,8,2,0.34)";
+    ge.fillRect(0, y - 1, 256, 2.2);
+  }
+
+  const map = finish(cMap);
+  const emissiveMap = finish(cEmit);
+  cache.set(`${baseKey}:map`, map);
+  cache.set(`${baseKey}:emissive`, emissiveMap);
+  return { map, emissiveMap };
+}
+
+/** Indigo aizome linen texture for the noren panels (zero text, authentic weave & hem). */
+export function norenFabricTexture(base: string, hem: string) {
+  const key = `noren:${base}:${hem}`;
+  if (cache.has(key)) return cache.get(key)!;
+  const [c, g] = makeCanvas(256, 256);
+  const r = rand(97);
+
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, shiftColor(base, 0, 0, -0.05));
+  grad.addColorStop(0.5, base);
+  grad.addColorStop(1, shiftColor(base, 0, 0, 0.03));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+
+  // Horizontal & vertical slub cotton weave.
+  for (let y = 0; y < 256; y += 3) {
+    g.fillStyle = r() > 0.5 ? "rgba(255,255,255,0.025)" : "rgba(0,0,0,0.045)";
+    g.fillRect(0, y, 256, 1.2);
+  }
+  for (let x = 0; x < 256; x += 4) {
+    g.fillStyle = r() > 0.5 ? "rgba(255,255,255,0.02)" : "rgba(0,0,0,0.035)";
+    g.fillRect(x, 0, 1, 256);
+  }
+
+  // Subtle stitched bottom hem band.
+  g.fillStyle = hem;
+  g.fillRect(0, 236, 256, 20);
+  g.strokeStyle = "rgba(235,228,210,0.14)";
+  g.setLineDash([5, 4]);
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.moveTo(0, 237);
+  g.lineTo(256, 237);
+  g.stroke();
+
+  const t = finish(c);
+  cache.set(key, t);
+  return t;
+}
+
+export type TextLine = {
+  text: string;
+  size: number;
+  y: number;
+  color: string;
+  weight?: number;
+  spacing?: number;
+  highlight?: boolean;
+};
+
+/**
+ * Hand-crafted sign or chalkboard face. Sizes and y are in canvas pixels of a
+ * 1024-wide canvas. Supports warm washi/wood patina (`style: "plate"`) or
+ * wiped slate chalkboard (`style: "chalk"`).
+ */
 export function textTexture(opts: {
   aspect: number; // width / height
   bg: string;
   lines: TextLine[];
   font: string;
+  style?: "plate" | "chalk";
   border?: string;
   dashedRuleY?: number;
 }) {
-  const key = `text:${JSON.stringify(opts)}`;
+  const key = `text2:${JSON.stringify(opts)}`;
   if (cache.has(key)) return cache.get(key)!;
   const w = 1024;
   const h = Math.round(w / opts.aspect);
-  const [c, g] = canvas(w, h);
+  const [c, g] = makeCanvas(w, h);
+  const r = rand(opts.style === "chalk" ? 109 : 103);
+
   g.fillStyle = opts.bg;
   g.fillRect(0, 0, w, h);
-  // faint paper/chalk texture
-  const r = rand(3);
-  for (let i = 0; i < 900; i++) {
-    g.fillStyle = r() > 0.5 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.035)";
-    g.fillRect(r() * w, r() * h, 2 + r() * 3, 2 + r() * 3);
+
+  if (opts.style === "chalk") {
+    // Soft wiped chalk dust smudges for authentic slate blackboard feel.
+    for (let i = 0; i < 28; i++) {
+      const cx = r() * w;
+      const cy = r() * h;
+      const rad = 70 + r() * 160;
+      const smudge = g.createRadialGradient(cx, cy, 4, cx, cy, rad);
+      smudge.addColorStop(0, "rgba(240,245,238,0.032)");
+      smudge.addColorStop(1, "rgba(240,245,238,0)");
+      g.fillStyle = smudge;
+      g.fillRect(0, 0, w, h);
+    }
+    // Fine slate grain.
+    for (let i = 0; i < 1400; i++) {
+      g.fillStyle = r() > 0.5 ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.05)";
+      g.fillRect(r() * w, r() * h, 2, 2);
+    }
+    // Subtle dark edge vignette.
+    const vig = g.createRadialGradient(w / 2, h / 2, w * 0.25, w / 2, h / 2, w * 0.85);
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(0,0,0,0.28)");
+    g.fillStyle = vig;
+    g.fillRect(0, 0, w, h);
+  } else {
+    // Warm aged hinoki/washi paper cream board with subtle horizontal grain & soft edge patina.
+    for (let y = 0; y < h; y += 5) {
+      g.fillStyle = r() > 0.5 ? "rgba(130,85,40,0.028)" : "rgba(255,250,240,0.03)";
+      g.fillRect(0, y, w, 2 + r() * 2);
+    }
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = r() > 0.5 ? "rgba(255,255,255,0.04)" : "rgba(100,60,25,0.035)";
+      g.fillRect(r() * w, r() * h, 2 + r() * 3, 2 + r() * 2);
+    }
+    const vig = g.createRadialGradient(w / 2, h / 2, w * 0.22, w / 2, h / 2, w * 0.72);
+    vig.addColorStop(0, "rgba(255,248,232,0.08)");
+    vig.addColorStop(1, "rgba(105,65,25,0.16)");
+    g.fillStyle = vig;
+    g.fillRect(0, 0, w, h);
   }
+
   if (opts.border) {
     g.strokeStyle = opts.border;
-    g.lineWidth = 6;
-    g.strokeRect(14, 14, w - 28, h - 28);
+    g.lineWidth = 3;
+    g.strokeRect(22, 22, w - 44, h - 44);
+    g.globalAlpha = 0.4;
+    g.lineWidth = 1.5;
+    g.strokeRect(32, 32, w - 64, h - 64);
+    g.globalAlpha = 1;
   }
+
   g.textAlign = "center";
   g.textBaseline = "middle";
   for (const l of opts.lines) {
+    if (l.highlight && opts.style === "chalk") {
+      // Soft chalk highlight pill & underline behind hovered menu row.
+      g.fillStyle = "rgba(248,201,115,0.1)";
+      g.beginPath();
+      g.roundRect(w * 0.14, l.y - l.size * 0.72, w * 0.72, l.size * 1.44, 18);
+      g.fill();
+    }
     g.fillStyle = l.color;
     g.font = `${l.weight ?? 600} ${l.size}px ${opts.font}`;
-    if ("letterSpacing" in g) (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${l.spacing ?? 0}px`;
+    if ("letterSpacing" in g) {
+      (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${l.spacing ?? 0}px`;
+    }
     g.fillText(l.text, w / 2, l.y);
+
+    if (l.highlight && opts.style === "chalk") {
+      const m = g.measureText(l.text);
+      const half = Math.min(w * 0.32, m.width * 0.56);
+      g.strokeStyle = l.color;
+      g.lineWidth = 4;
+      g.beginPath();
+      g.moveTo(w / 2 - half, l.y + l.size * 0.62);
+      g.lineTo(w / 2 + half, l.y + l.size * 0.62);
+      g.stroke();
+    }
   }
+
   if (opts.dashedRuleY) {
-    g.strokeStyle = "rgba(242,237,228,0.45)";
+    g.strokeStyle = "rgba(242,237,228,0.4)";
     g.setLineDash([14, 12]);
     g.lineWidth = 3;
     g.beginPath();
-    g.moveTo(w * 0.18, opts.dashedRuleY);
-    g.lineTo(w * 0.82, opts.dashedRuleY);
+    g.moveTo(w * 0.16, opts.dashedRuleY);
+    g.lineTo(w * 0.84, opts.dashedRuleY);
     g.stroke();
+    g.setLineDash([]);
   }
+
   const t = finish(c);
   cache.set(key, t);
   return t;
 }
 
-/** Sauce cap for a finished takoyaki: brown with a mayo zigzag and seaweed flecks. */
-export function sauceTexture(sauce: string, mayo: string, aonori: string) {
-  const key = `sauce:${sauce}:${mayo}:${aonori}`;
+/** Soft round glow sprite used for lantern halos and the moon corona. */
+export function glowTexture(color: string, innerColor?: string) {
+  const key = `glow2:${color}:${innerColor ?? ""}`;
   if (cache.has(key)) return cache.get(key)!;
-  const [c, g] = canvas(512, 256);
-  g.fillStyle = sauce;
-  g.fillRect(0, 0, 512, 256);
-  g.strokeStyle = mayo;
-  g.lineWidth = 9;
-  g.lineJoin = "round";
-  g.beginPath();
-  for (let i = 0; i <= 16; i++) g.lineTo(i * 32, i % 2 ? 40 : 110);
-  g.stroke();
-  const r = rand(5);
-  for (let i = 0; i < 120; i++) {
-    g.fillStyle = aonori;
-    g.fillRect(r() * 512, r() * 140, 3, 3);
-  }
-  const t = finish(c);
-  cache.set(key, t);
-  return t;
-}
-
-/** Soft round blob used for lantern glow, steam and the moon halo. */
-export function glowTexture(color: string) {
-  const key = `glow:${color}`;
-  if (cache.has(key)) return cache.get(key)!;
-  const [c, g] = canvas(128, 128);
+  const [c, g] = makeCanvas(128, 128);
   const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, color);
+  grad.addColorStop(0, innerColor ?? color);
+  grad.addColorStop(0.35, color);
   grad.addColorStop(1, "rgba(0,0,0,0)");
   g.fillStyle = grad;
   g.fillRect(0, 0, 128, 128);
@@ -179,16 +656,126 @@ export function glowTexture(color: string) {
   return t;
 }
 
-/** Ground that fades from a warm pool under the stall to the sky colour. */
-export function groundTexture(center: string, edge: string) {
-  const key = `ground:${center}:${edge}`;
+/** Soft multi-lobe wispy puff for rising griddle steam. */
+export function steamTexture() {
+  const key = "steamPuff";
   if (cache.has(key)) return cache.get(key)!;
-  const [c, g] = canvas(512, 512);
-  const grad = g.createRadialGradient(256, 256, 0, 256, 256, 256);
+  const [c, g] = makeCanvas(128, 128);
+  const blobs = [
+    [64, 66, 46, 0.24],
+    [52, 54, 34, 0.2],
+    [76, 56, 32, 0.18],
+    [62, 42, 28, 0.16],
+  ];
+  for (const [bx, by, br, alpha] of blobs) {
+    const grad = g.createRadialGradient(bx, by, 2, bx, by, br);
+    grad.addColorStop(0, `rgba(255,248,236,${alpha})`);
+    grad.addColorStop(0.55, `rgba(255,244,230,${alpha * 0.45})`);
+    grad.addColorStop(1, "rgba(255,244,230,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+  }
+  const t = finish(c);
+  cache.set(key, t);
+  return t;
+}
+
+/** Warm lit Japanese alley flagstone ground fading seamlessly into the twilight horizon. */
+export function groundPBR(center: string, edge: string) {
+  const baseKey = `groundPBR:${center}:${edge}`;
+  if (cache.has(`${baseKey}:map`)) {
+    return {
+      map: cache.get(`${baseKey}:map`)!,
+      bumpMap: cache.get(`${baseKey}:bump`)!,
+      roughnessMap: cache.get(`${baseKey}:rough`)!,
+    };
+  }
+  const size = 1024;
+  const [cMap, g] = makeCanvas(size, size);
+  const [cBump, gb] = makeCanvas(size, size);
+  const [cRough, gr] = makeCanvas(size, size);
+  const r = rand(127);
+
+  // Base radial falloff from warm stall light pool to night horizon colour.
+  const grad = g.createRadialGradient(512, 512, 10, 512, 512, 500);
   grad.addColorStop(0, center);
+  grad.addColorStop(0.24, shiftColor(center, 0, -0.04, -0.04));
+  grad.addColorStop(0.55, edge);
   grad.addColorStop(1, edge);
   g.fillStyle = grad;
-  g.fillRect(0, 0, 512, 512);
+  g.fillRect(0, 0, size, size);
+
+  gb.fillStyle = "#909090";
+  gb.fillRect(0, 0, size, size);
+  gr.fillStyle = "#d8d8d8";
+  gr.fillRect(0, 0, size, size);
+
+  // Subtle stone flagstones concentrated around the centre (stall footprint).
+  const tile = 32;
+  for (let row = 8; row < 24; row++) {
+    for (let col = 8; col < 24; col++) {
+      const x = col * tile + (row % 2 ? tile * 0.5 : 0);
+      const y = row * tile;
+      const dist = Math.hypot(x + tile / 2 - 512, y + tile / 2 - 512);
+      if (dist > 260) continue;
+      const fade = Math.max(0, 1 - dist / 260);
+      const v = (r() - 0.5) * 0.08;
+      g.fillStyle = v > 0 ? `rgba(255,212,165,${fade * 0.055})` : `rgba(10,5,15,${fade * 0.14})`;
+      g.beginPath();
+      g.roundRect(x + 2, y + 2, tile - 4, tile - 4, 4);
+      g.fill();
+
+      g.strokeStyle = `rgba(12,6,18,${fade * 0.25})`;
+      g.lineWidth = 2;
+      g.stroke();
+
+      gb.fillStyle = `rgba(190,190,190,${fade * 0.35})`;
+      gb.fillRect(x + 2, y + 2, tile - 4, tile - 4);
+      gb.strokeStyle = `rgba(40,40,40,${fade * 0.5})`;
+      gb.lineWidth = 2.5;
+      gb.strokeRect(x + 1, y + 1, tile - 2, tile - 2);
+
+      // Slight night-dew / damp stone sheen variance on selected stones.
+      const sheen = Math.round(170 + r() * 65);
+      gr.fillStyle = `rgb(${sheen},${sheen},${sheen})`;
+      gr.fillRect(x + 2, y + 2, tile - 4, tile - 4);
+    }
+  }
+
+  const map = finish(cMap);
+  const bumpMap = finish(cBump, { linear: true });
+  const roughnessMap = finish(cRough, { linear: true });
+  cache.set(`${baseKey}:map`, map);
+  cache.set(`${baseKey}:bump`, bumpMap);
+  cache.set(`${baseKey}:rough`, roughnessMap);
+  return { map, bumpMap, roughnessMap };
+}
+
+/** Storybook painted full moon with soft maria craters. */
+export function moonTexture(base: string) {
+  const key = `moon:${base}`;
+  if (cache.has(key)) return cache.get(key)!;
+  const [c, g] = makeCanvas(256, 256);
+  const r = rand(149);
+  const grad = g.createRadialGradient(110, 100, 10, 128, 128, 128);
+  grad.addColorStop(0, "#fff9e4");
+  grad.addColorStop(0.7, base);
+  grad.addColorStop(1, shiftColor(base, 0, 0.05, -0.1));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 18; i++) {
+    const cx = 30 + r() * 196;
+    const cy = 30 + r() * 196;
+    const rad = 10 + r() * 28;
+    const cr = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    cr.addColorStop(0, "rgba(185,155,105,0.22)");
+    cr.addColorStop(1, "rgba(185,155,105,0)");
+    g.fillStyle = cr;
+    g.beginPath();
+    g.arc(cx, cy, rad, 0, Math.PI * 2);
+    g.fill();
+  }
   const t = finish(c);
   cache.set(key, t);
   return t;

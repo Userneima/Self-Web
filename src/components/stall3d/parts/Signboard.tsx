@@ -2,47 +2,74 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
+import { RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import { colors, ridgeY, signboard as S } from "../config";
 import { useScene } from "../context";
-import { textTexture } from "../textures";
+import { textTexture, woodPBR } from "../textures";
 
-// The signboard on the roof ridge. Clicking it opens the resume.
+// The signboard perched above the roof ridge, lit gently by a miniature hooded
+// brass sign lamp. Clicking it pushes the camera in and opens the resume.
 export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) => void }) {
   const { t, font, lang, reduce } = useScene();
   const [hover, setHover] = useState(false);
   const group = useRef<THREE.Group>(null);
+  const faceMat = useRef<THREE.MeshStandardMaterial>(null);
   const y = ridgeY + S.y;
 
+  const frameWood = useMemo(() => woodPBR(colors.woodDark, 3, [1.5, 1], 73, true), []);
   const face = useMemo(
     () =>
       textTexture({
         aspect: S.width / S.height,
         bg: colors.plate,
+        style: "plate",
+        border: colors.plateBorder,
         font,
         lines: [
-          { text: t(S.title), size: lang === "zh" ? 150 : 120, y: 130, color: colors.plateText, weight: 700, spacing: lang === "zh" ? 18 : 4 },
-          { text: t(S.subtitle), size: lang === "zh" ? 44 : 40, y: 262, color: colors.plateText, weight: 500, spacing: 2 },
+          {
+            text: t(S.title),
+            size: lang === "zh" ? 142 : 124,
+            y: 132,
+            color: colors.plateText,
+            weight: 600,
+            spacing: lang === "zh" ? 20 : 2,
+          },
+          {
+            text: t(S.subtitle),
+            size: lang === "zh" ? 40 : 37,
+            y: 256,
+            color: colors.plateSubText,
+            weight: 500,
+            spacing: lang === "zh" ? 2 : 0.5,
+          },
         ],
       }),
     [t, font, lang],
   );
 
   useFrame((_, dt) => {
-    if (!group.current) return;
-    const k = hover && !reduce ? 1.04 : 1;
-    group.current.scale.lerp(new THREE.Vector3(k, k, k), Math.min(1, dt * 10));
+    const step = Math.min(1, dt * 10);
+    if (group.current) {
+      const k = hover && !reduce ? 1.045 : 1;
+      group.current.scale.lerp(new THREE.Vector3(k, k, k), step);
+    }
+    if (faceMat.current) {
+      const targetEmit = hover ? 0.34 : 0.18;
+      faceMat.current.emissiveIntensity += (targetEmit - faceMat.current.emissiveIntensity) * step;
+    }
   });
 
   return (
     <group position={[0, y, S.z]}>
-      {/* Two short legs down to the ridge. */}
-      {[-0.45, 0.45].map((x) => (
-        <mesh key={x} position={[x, -S.height / 2 - 0.08, -0.03]}>
-          <boxGeometry args={[0.07, 0.24, 0.05]} />
-          <meshStandardMaterial color={colors.woodDark} />
+      {/* Two timber mounting posts anchored down onto the ridge */}
+      {[-0.48, 0.48].map((x) => (
+        <mesh key={x} position={[x, -S.height / 2 - 0.1, -0.025]} castShadow>
+          <boxGeometry args={[0.075, 0.28, 0.055]} />
+          <meshStandardMaterial map={frameWood.map} roughness={0.78} />
         </mesh>
       ))}
+
       <group
         ref={group}
         onClick={(e) => {
@@ -59,16 +86,59 @@ export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) =>
           document.body.style.cursor = "";
         }}
       >
-        {/* Frame */}
-        <mesh castShadow>
-          <boxGeometry args={[S.width + S.frame * 2, S.height + S.frame * 2, 0.07]} />
-          <meshStandardMaterial color={colors.woodDark} roughness={0.7} />
-        </mesh>
-        {/* Face */}
-        <mesh position={[0, 0, 0.037]}>
+        {/* Chamfered walnut signboard frame */}
+        <RoundedBox args={[S.width + S.frame * 2, S.height + S.frame * 2, 0.08]} radius={0.015} smoothness={3} castShadow receiveShadow>
+          <meshStandardMaterial map={frameWood.map} bumpMap={frameWood.bumpMap} bumpScale={0.008} roughness={0.72} />
+        </RoundedBox>
+
+        {/* Corner dark-iron L-plates */}
+        {[-1, 1].flatMap((sx) =>
+          [-1, 1].map((sy) => (
+            <mesh
+              key={`c${sx}${sy}`}
+              position={[sx * (S.width / 2 + S.frame * 0.55), sy * (S.height / 2 + S.frame * 0.55), 0.042]}
+            >
+              <boxGeometry args={[0.06, 0.06, 0.008]} />
+              <meshStandardMaterial color={colors.metal} metalness={0.7} roughness={0.38} />
+            </mesh>
+          )),
+        )}
+
+        {/* Warm cream sign face */}
+        <mesh position={[0, 0, 0.042]}>
           <planeGeometry args={[S.width, S.height]} />
-          <meshStandardMaterial map={face} roughness={0.8} emissive="#ffffff" emissiveMap={face} emissiveIntensity={0.08} />
+          <meshStandardMaterial
+            ref={faceMat}
+            map={face}
+            roughness={0.74}
+            emissive="#ffe2b0"
+            emissiveMap={face}
+            emissiveIntensity={0.18}
+          />
         </mesh>
+
+        {/* Small hooded gooseneck brass lamp perched above the signboard */}
+        <group position={[0, S.height / 2 + S.frame, 0.04]}>
+          <mesh position={[0, 0.045, 0.055]} rotation={[0.45, 0, 0]}>
+            <cylinderGeometry args={[0.009, 0.009, 0.16, 8]} />
+            <meshStandardMaterial color={colors.metal} metalness={0.75} roughness={0.35} />
+          </mesh>
+          <mesh position={[0, 0.065, 0.14]} rotation={[0.35, 0, 0]}>
+            <coneGeometry args={[0.072, 0.045, 18, 1, true]} />
+            <meshStandardMaterial color={colors.brass} metalness={0.72} roughness={0.32} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh position={[0, 0.045, 0.14]}>
+            <sphereGeometry args={[0.02, 12, 10]} />
+            <meshStandardMaterial color="#fff7e2" emissive="#ffd180" emissiveIntensity={2.0} />
+          </mesh>
+          <pointLight
+            position={[0, -0.02, 0.2]}
+            color="#ffd18c"
+            intensity={hover ? S.lampIntensity * 1.45 : S.lampIntensity}
+            distance={2.1}
+            decay={1.8}
+          />
+        </group>
       </group>
     </group>
   );

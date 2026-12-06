@@ -17,14 +17,14 @@ const H = 800;
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
 // Balls on the griddle. Projects get toppings; the two ends are still raw batter.
-type Ball = { x: number; slug?: string; title?: string; preview?: T };
+type Ball = { x: number; slug?: string; title?: string; preview?: T; tags?: string[] };
 const BALL_Y = 424;
 const BALL_R = 24;
 const GAP = 62;
 const first = 600 - ((projects.length + 1) / 2) * GAP;
 const balls: Ball[] = [
   { x: first },
-  ...projects.map((p, i) => ({ x: first + (i + 1) * GAP, slug: p.slug, title: p.title, preview: p.preview })),
+  ...projects.map((p, i) => ({ x: first + (i + 1) * GAP, slug: p.slug, title: p.title, preview: p.preview, tags: p.tags })),
   { x: first + (projects.length + 1) * GAP },
 ];
 
@@ -169,7 +169,7 @@ export default function Stall() {
   const hovered = hover !== null ? balls[hover] : null;
 
   return (
-    <main className="relative flex h-[100svh] flex-col overflow-hidden bg-[#17131d] text-[#f2ede4]">
+    <main className="relative flex h-[100svh] flex-col overflow-hidden bg-[#141020] text-[#f2ede4]">
       <StallHeader sound={sound} onToggleSound={toggleSound} />
 
       <div className="relative flex-1">
@@ -404,7 +404,7 @@ export default function Stall() {
       <AnimatePresence>
         {zoom && (
           <motion.div
-            className="pointer-events-none fixed inset-0 z-50 bg-[#fdfcf9]"
+            className="pointer-events-none fixed inset-0 z-50 bg-[#fcfaf5]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.4, delay: 0.45 }}

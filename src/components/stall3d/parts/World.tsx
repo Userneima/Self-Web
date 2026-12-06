@@ -1,35 +1,49 @@
 "use client";
 
-// Everything around the stall: ground, moon, stars and the steam rising off
-// the griddle.
+// Everything around the stall: stone-paved ground, painted moon, two-tone
+// twinkling stars, wispy griddle steam and subtle warm night motes.
 
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { colors, counterTop, griddle, sky, steam } from "../config";
+import { colors, counterTop, griddle, lanterns, sky, steam } from "../config";
 import { useScene } from "../context";
-import { glowTexture, groundTexture } from "../textures";
+import { glowTexture, groundPBR, moonTexture, steamTexture } from "../textures";
 
 export function Ground() {
-  const tex = useMemo(() => groundTexture("#4a2c3c", colors.sky), []);
+  const maps = useMemo(() => groundPBR(colors.groundCenter, colors.groundEdge), []);
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-      <circleGeometry args={[40, 64]} />
-      <meshStandardMaterial map={tex} roughness={1} />
+      <circleGeometry args={[42, 72]} />
+      <meshStandardMaterial
+        map={maps.map}
+        bumpMap={maps.bumpMap}
+        bumpScale={0.018}
+        roughnessMap={maps.roughnessMap}
+        roughness={0.94}
+        metalness={0.06}
+      />
     </mesh>
   );
 }
 
-export function Moon() {
-  const halo = useMemo(() => glowTexture("rgba(246,226,168,0.35)"), []);
+export function Moon({ narrow = false }: { narrow?: boolean }) {
+  const surface = useMemo(() => moonTexture(colors.moon), []);
+  const innerHalo = useMemo(() => glowTexture("rgba(252,232,175,0.28)", "rgba(255,244,210,0.45)"), []);
+  const outerHalo = useMemo(() => glowTexture("rgba(182,204,255,0.12)"), []);
+  const pos = narrow ? sky.moon.narrowPosition : sky.moon.position;
+
   return (
-    <group position={sky.moon.position}>
-      <mesh>
-        <sphereGeometry args={[sky.moon.radius, 32, 24]} />
-        <meshBasicMaterial color={colors.moon} toneMapped={false} />
+    <group position={pos}>
+      <mesh rotation={[0.2, -0.4, 0]}>
+        <sphereGeometry args={[sky.moon.radius, 36, 28]} />
+        <meshBasicMaterial map={surface} toneMapped={false} />
       </mesh>
-      <sprite scale={[sky.moon.radius * 7, sky.moon.radius * 7, 1]}>
-        <spriteMaterial map={halo} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
+      <sprite scale={[sky.moon.radius * 5.2, sky.moon.radius * 5.2, 1]}>
+        <spriteMaterial map={innerHalo} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
+      </sprite>
+      <sprite scale={[sky.moon.radius * 10.5, sky.moon.radius * 10.5, 1]}>
+        <spriteMaterial map={outerHalo} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
       </sprite>
     </group>
   );
@@ -37,57 +51,136 @@ export function Moon() {
 
 export function Stars() {
   const { reduce } = useScene();
-  const mat = useRef<THREE.PointsMaterial>(null);
-  const geo = useMemo(() => {
+  const matA = useRef<THREE.PointsMaterial>(null);
+  const matB = useRef<THREE.PointsMaterial>(null);
+
+  const [geoA, geoB] = useMemo(() => {
     let s = 42;
-    const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    const pts = new Float32Array(sky.stars * 3);
-    for (let i = 0; i < sky.stars; i++) {
-      pts[i * 3] = (rand() - 0.5) * 30;
-      pts[i * 3 + 1] = 2.5 + rand() * 9;
-      pts[i * 3 + 2] = -8 - rand() * 6;
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.BufferAttribute(pts, 3));
-    return g;
+    const rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const half = Math.floor(sky.stars / 2);
+    const makeLayer = (count: number) => {
+      const pts = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        pts[i * 3] = (rand() - 0.5) * 32;
+        pts[i * 3 + 1] = 2.6 + rand() * 9.5;
+        pts[i * 3 + 2] = -8.5 - rand() * 7;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(pts, 3));
+      return g;
+    };
+    return [makeLayer(half), makeLayer(sky.stars - half)];
   }, []);
+
   useFrame(({ clock }) => {
-    if (mat.current && !reduce) mat.current.opacity = 0.6 + Math.sin(clock.elapsedTime * 0.8) * 0.2;
+    if (reduce) return;
+    const t = clock.elapsedTime;
+    if (matA.current) matA.current.opacity = 0.58 + Math.sin(t * 0.85) * 0.22;
+    if (matB.current) matB.current.opacity = 0.52 + Math.sin(t * 1.15 + 2.1) * 0.25;
   });
+
   return (
-    <points geometry={geo}>
-      <pointsMaterial ref={mat} color="#ffffff" size={0.05} sizeAttenuation transparent opacity={0.7} />
-    </points>
+    <>
+      <points geometry={geoA}>
+        <pointsMaterial ref={matA} color="#fff4dc" size={0.055} sizeAttenuation transparent opacity={0.72} />
+      </points>
+      <points geometry={geoB}>
+        <pointsMaterial ref={matB} color="#cbd9ff" size={0.04} sizeAttenuation transparent opacity={0.62} />
+      </points>
+    </>
   );
 }
 
 export function Steam() {
   const { reduce } = useScene();
-  const tex = useMemo(() => glowTexture("rgba(255,255,255,0.4)"), []);
+  const tex = useMemo(() => steamTexture(), []);
   const puffs = useRef<THREE.Sprite[]>([]);
   const seeds = useMemo(
-    () => Array.from({ length: steam.puffs }, (_, i) => ({ x: (i / (steam.puffs - 1) - 0.5) * griddle.width * 0.7, offset: i * 0.37 })),
+    () =>
+      Array.from({ length: steam.puffs }, (_, i) => ({
+        x: (i / (steam.puffs - 1) - 0.5) * griddle.width * 0.68,
+        z: griddle.z + ((i % 3) - 1) * 0.1,
+        offset: (i * 0.31) % 1,
+        speed: 0.26 + (i % 3) * 0.04,
+      })),
     [],
   );
-  const base = counterTop + griddle.height + 0.1;
+  const base = counterTop + griddle.height + 0.11;
 
   useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
     seeds.forEach((s, i) => {
       const p = puffs.current[i];
       if (!p) return;
-      const life = reduce ? 0.4 : (clock.elapsedTime * 0.35 + s.offset) % 1;
-      p.position.set(s.x + Math.sin(life * 6 + i) * 0.06, base + life * steam.height, griddle.z);
-      const size = 0.25 + life * 0.5;
-      p.scale.set(size, size, 1);
-      (p.material as THREE.SpriteMaterial).opacity = Math.sin(life * Math.PI) * 0.8;
+      const life = reduce ? 0.42 : (t * s.speed + s.offset) % 1;
+      const driftX = Math.sin(life * 5.2 + i * 1.4) * 0.075 + life * 0.04;
+      p.position.set(s.x + driftX, base + life * steam.height, s.z);
+      const size = 0.24 + life * 0.56;
+      p.scale.set(size, size * 1.12, 1);
+      const mat = p.material as THREE.SpriteMaterial;
+      mat.opacity = Math.sin(life * Math.PI) * 0.62;
+      mat.rotation = (i % 2 ? 1 : -1) * life * 0.45;
     });
   });
 
   return (
     <>
       {seeds.map((s, i) => (
-        <sprite key={s.x} ref={(el) => void (el && (puffs.current[i] = el))}>
+        <sprite key={i} ref={(el) => void (el && (puffs.current[i] = el))}>
           <spriteMaterial map={tex} transparent depthWrite={false} />
+        </sprite>
+      ))}
+    </>
+  );
+}
+
+/** Gentle warm night motes drifting around the lanterns and upper stall. */
+export function NightEmbers() {
+  const { reduce } = useScene();
+  const tex = useMemo(() => glowTexture("rgba(255,196,120,0.65)", "rgba(255,238,195,0.95)"), []);
+  const refs = useRef<THREE.Sprite[]>([]);
+  const seeds = useMemo(() => {
+    let s = 311;
+    const rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    return Array.from({ length: sky.embers }, (_, i) => {
+      const anchor = lanterns.positions[i % lanterns.positions.length];
+      return {
+        ax: anchor[0] + (rand() - 0.5) * 1.4,
+        ay: anchor[1] - 0.35 + rand() * 0.9,
+        az: anchor[2] + (rand() - 0.5) * 0.8,
+        ampX: 0.08 + rand() * 0.14,
+        ampY: 0.12 + rand() * 0.2,
+        speed: 0.35 + rand() * 0.4,
+        phase: rand() * Math.PI * 2,
+        size: 0.028 + rand() * 0.025,
+      };
+    });
+  }, []);
+
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    seeds.forEach((s, i) => {
+      const sp = refs.current[i];
+      if (!sp) return;
+      if (reduce) {
+        sp.position.set(s.ax, s.ay, s.az);
+        (sp.material as THREE.SpriteMaterial).opacity = 0.35;
+        return;
+      }
+      sp.position.set(
+        s.ax + Math.sin(t * s.speed + s.phase) * s.ampX,
+        s.ay + Math.cos(t * s.speed * 0.8 + s.phase) * s.ampY,
+        s.az + Math.sin(t * s.speed * 0.6 + s.phase * 1.7) * 0.06,
+      );
+      (sp.material as THREE.SpriteMaterial).opacity = 0.22 + (0.5 + 0.5 * Math.sin(t * 1.4 + s.phase)) * 0.42;
+    });
+  });
+
+  return (
+    <>
+      {seeds.map((s, i) => (
+        <sprite key={i} ref={(el) => void (el && (refs.current[i] = el))} scale={[s.size, s.size, 1]}>
+          <spriteMaterial map={tex} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
         </sprite>
       ))}
     </>

@@ -48,15 +48,39 @@ export function useLang() {
   return { lang, setLang, t };
 }
 
-export function LangToggle({ className = "" }: { className?: string }) {
+/** Keeps the browser tab title aligned with the active language. */
+export function usePageTitle(title: T) {
+  const { lang } = useLang();
+  useEffect(() => {
+    document.title = title[lang];
+  }, [lang, title]);
+}
+
+export function LangToggle({
+  variant = "dark",
+  className = "",
+}: {
+  variant?: "dark" | "light";
+  className?: string;
+}) {
   const { lang, setLang } = useLang();
+  const isLight = variant === "light";
   return (
     <button
+      type="button"
       onClick={() => setLang(lang === "zh" ? "en" : "zh")}
       aria-label={lang === "zh" ? "Switch to English" : "切换到中文"}
-      className={"rounded-full border px-3 py-1 text-xs transition-colors " + className}
+      className={
+        "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium tracking-[0.04em] transition-all duration-200 " +
+        (isLight
+          ? "border-[#dfd6c6] bg-[#faf6ee]/80 text-[#5c5346] hover:border-[#bba98c] hover:text-[#171512] "
+          : "border-white/15 bg-black/30 text-[#d8d0c3] backdrop-blur-sm hover:border-[#e6b36c]/60 hover:text-[#fff6e8] ") +
+        className
+      }
     >
-      {lang === "zh" ? "EN" : "中文"}
+      <span className={lang === "zh" ? (isLight ? "text-[#171512]" : "text-[#fff6e8]") : "opacity-45"}>中</span>
+      <span aria-hidden className="opacity-30">/</span>
+      <span className={lang === "en" ? (isLight ? "text-[#171512]" : "text-[#fff6e8]") : "opacity-45"}>EN</span>
     </button>
   );
 }

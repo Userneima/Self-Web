@@ -6,12 +6,20 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type * as THREE from "three";
 import Stall from "@/components/Stall";
-import { BallLabel, StallFooter, StallHeader, ballData, menuItems, sizzle } from "@/components/stall-shared";
-import { useLang } from "@/lib/lang";
+import {
+  BallLabel,
+  StallFooter,
+  StallHeader,
+  ballData,
+  menuItems,
+  sizzle,
+  woodTap,
+} from "@/components/stall-shared";
+import { useLang, usePageTitle } from "@/lib/lang";
 
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
 
@@ -29,6 +37,7 @@ export default function Stall3D() {
   const { lang, t } = useLang();
   const reduce = Boolean(useReducedMotion());
   const [webgl, setWebgl] = useState<boolean | null>(null);
+  const [sceneReady, setSceneReady] = useState(false);
   const [font, setFont] = useState("serif");
   const [hover, setHover] = useState<number | null>(null);
   const [zoomTo, setZoomTo] = useState<THREE.Vector3 | null>(null);
@@ -39,23 +48,32 @@ export default function Stall3D() {
   const armed = useRef<number | null>(null);
   const fontProbe = useRef<HTMLSpanElement>(null);
 
+  usePageTitle({ zh: "王愉超", en: "Wang Yuchao" });
+
   useEffect(() => setWebgl(hasWebGL()), []);
   useEffect(() => () => void (timer.current && window.clearTimeout(timer.current)), []);
 
-  // Sign text is drawn onto canvases, so wait for the page serif to load the
-  // glyphs we need, then redraw with it.
+  // Sign & chalkboard text is drawn onto canvases, so wait for both the Latin
+  // and Chinese serif fonts to load the glyphs we need, then redraw crisply.
   useEffect(() => {
     const el = fontProbe.current;
     if (!el) return;
     const family = getComputedStyle(el).fontFamily;
-    const sample = "章鱼烧王愉超的摊子点我看简历现烤作品每一颗都是自己做今日菜单我故事联系Takoyaki";
-    Promise.all([document.fonts.load(`700 64px ${family}`, sample), document.fonts.load(`500 64px ${family}`, sample)])
+    const sampleZh = "章鱼烧王愉超的摊子点我看简历现烤作品每一颗都是自己做今日菜单我故事联系";
+    const sampleEn = "Takoyaki Yuchao's stall click for resume Fresh projects Every one made by me MENU Resume My story Contact";
+    Promise.all([
+      document.fonts.load(`600 64px ${family}`, sampleZh),
+      document.fonts.load(`500 64px ${family}`, sampleZh),
+      document.fonts.load(`600 64px ${family}`, sampleEn),
+      document.fonts.load(`500 64px ${family}`, sampleEn),
+    ])
       .catch(() => undefined)
       .then(() => setFont(family));
   }, [webgl]);
 
   const balls = useMemo(() => ballData.map((b) => ({ done: Boolean(b.slug), label: b.title ?? "" })), []);
   const info = useMemo(() => ({ lang, t, font, reduce }), [lang, t, font, reduce]);
+  const handleSceneReady = useCallback(() => setSceneReady(true), []);
 
   function hoverBall(i: number | null) {
     if (i !== null && i !== hover && sound && audio.current && ballData[i].slug) sizzle(audio.current);
@@ -63,6 +81,7 @@ export default function Stall3D() {
   }
 
   function go(href: string, at: THREE.Vector3 | null) {
+    if (sound && audio.current) woodTap(audio.current);
     if (href.startsWith("mailto:")) {
       window.location.href = href;
       return;
@@ -100,14 +119,28 @@ export default function Stall3D() {
   if (webgl === false) return <Stall />;
 
   return (
-    <main className="relative flex h-[100svh] flex-col overflow-hidden bg-[#1b1020] text-[#f2ede4]">
+    <main className="relative flex h-[100svh] flex-col overflow-hidden bg-[#141020] text-[#f2ede4]">
+      {/* Subtle twilight glow behind the canvas while WebGL boots. */}
+      <div
+        aria-hidden
+        className={
+          "pointer-events-none absolute inset-0 transition-opacity duration-700 " +
+          (sceneReady ? "opacity-0" : "opacity-100")
+        }
+        style={{
+          background:
+            "radial-gradient(ellipse 55% 42% at 50% 52%, rgba(232,126,56,0.16), rgba(20,16,32,0) 72%)",
+        }}
+      />
+
       <span ref={fontProbe} aria-hidden className="font-serif-zh pointer-events-none absolute opacity-0">
-        字
+        字A
       </span>
       <StallHeader sound={sound} onToggleSound={toggleSound} />
 
       <div className="flex-1" />
-      {/* The canvas fills the whole screen behind the header and footer. */}
+
+      {/* Full-bleed 3D stage behind the translucent header and footer. */}
       <div className="absolute inset-0">
         {webgl && (
           <Scene
@@ -118,7 +151,7 @@ export default function Stall3D() {
             menu={menuItems}
             zoomTo={zoomTo}
             onHover={(i) => {
-              // A real mouse hover; touch taps go through tapBall instead.
+              // Real mouse hover; touch taps go through tapBall instead.
               if (window.matchMedia("(hover: hover)").matches) hoverBall(i);
             }}
             onBall={(i, at) => tapBall(i, at)}
@@ -128,21 +161,30 @@ export default function Stall3D() {
               armed.current = null;
               setHover(null);
             }}
+            onReady={handleSceneReady}
           />
         )}
 
-        {/* Keyboard and screen-reader path: the same actions as plain buttons,
-            shown only while one of them has focus. */}
-        <nav aria-label={t({ zh: "摊子上能点的东西", en: "Things on the stall" })} className="absolute bottom-20 left-1/2 flex -translate-x-1/2 gap-2">
-          <button className="sr-only rounded bg-black/70 px-3 py-1 text-sm focus-visible:not-sr-only" onClick={() => go("/resume", null)}>
+        {/* Keyboard and screen-reader path: the same stall actions as plain buttons,
+            shown cleanly above the footer whenever focused via keyboard. */}
+        <nav
+          aria-label={t({ zh: "摊子上能点的东西", en: "Things on the stall" })}
+          className="absolute bottom-24 left-1/2 z-30 flex -translate-x-1/2 flex-wrap justify-center gap-2"
+        >
+          <button
+            type="button"
+            className="sr-only rounded-full border border-[#e6b36c]/60 bg-[#18121f]/90 px-3.5 py-1.5 text-xs text-[#fff4e0] backdrop-blur-md focus-visible:not-sr-only"
+            onClick={() => go("/resume", null)}
+          >
             {t({ zh: "招牌：看简历", en: "Signboard: open resume" })}
           </button>
           {ballData.map(
             (b, i) =>
               b.slug && (
                 <button
+                  type="button"
                   key={b.slug}
-                  className="sr-only rounded bg-black/70 px-3 py-1 text-sm focus-visible:not-sr-only"
+                  className="sr-only rounded-full border border-[#e6b36c]/60 bg-[#18121f]/90 px-3.5 py-1.5 text-xs text-[#fff4e0] backdrop-blur-md focus-visible:not-sr-only"
                   onFocus={() => setHover(i)}
                   onBlur={() => setHover(null)}
                   onClick={() => go(`/p/${b.slug}`, null)}
@@ -152,7 +194,12 @@ export default function Stall3D() {
               ),
           )}
           {menuItems.map((m) => (
-            <button key={m.href} className="sr-only rounded bg-black/70 px-3 py-1 text-sm focus-visible:not-sr-only" onClick={() => go(m.href, null)}>
+            <button
+              type="button"
+              key={m.href}
+              className="sr-only rounded-full border border-[#e6b36c]/60 bg-[#18121f]/90 px-3.5 py-1.5 text-xs text-[#fff4e0] backdrop-blur-md focus-visible:not-sr-only"
+              onClick={() => go(m.href, null)}
+            >
               {t(m.label)}
             </button>
           ))}
@@ -161,11 +208,11 @@ export default function Stall3D() {
 
       <StallFooter />
 
-      {/* Fade to the resume's paper colour at the end of the push-in. */}
+      {/* Fade gently into the destination page's warm paper tone at the end of the camera push-in. */}
       <AnimatePresence>
         {zoomTo && (
           <motion.div
-            className="pointer-events-none fixed inset-0 z-50 bg-[#fdfcf9]"
+            className="pointer-events-none fixed inset-0 z-50 bg-[#fcfaf5]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.4, delay: 0.45 }}
