@@ -16,12 +16,14 @@ export type Entry = {
   tags: string[];
   links: Link[];
   detail: { heading: T; body: T[] }[];
+  // Screenshot shown in the resume preview card and on the detail page.
+  image?: { src: string; caption: T };
 };
 
 const GITHUB: T = { zh: "GitHub", en: "GitHub" };
-const OPEN: T = { zh: "打开", en: "Open" };
 const NOW = (start: string): T => ({ zh: `${start} — 至今`, en: `${start} — now` });
 const same = (s: string): T => ({ zh: s, en: s });
+const img = (file: string) => `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/${file}`;
 
 export const info: { label: T; value: T; href?: string }[] = [
   { label: { zh: "方向", en: "Focus" }, value: { zh: "AI 产品经理", en: "AI product manager" } },
@@ -36,6 +38,7 @@ export const info: { label: T; value: T; href?: string }[] = [
 export const experience: Entry[] = [
   {
     slug: "skardi",
+    image: { src: img("skardi.png"), caption: { zh: "Skardi 官网首页", en: "Skardi's homepage" } },
     title: "Skardi",
     role: { zh: "产品实习生 · 开源和开发者增长", en: "Product intern · open source and developer growth" },
     time: NOW("2026.07"),
@@ -59,8 +62,8 @@ export const experience: Entry[] = [
         heading: { zh: "我做了什么", en: "What I did" },
         body: [
           {
-            zh: "每日简报：Cloud 每天替用户写工作摘要和待办，初版只会罗列查询。我查出问题出在取数，不在提示词，用对照实验定下改法，再建了一套标注场景的评测来验收。",
-            en: "Daily brief: Cloud writes each user a daily summary and to-do list, and the first version only listed queries. I traced the problem to what data reached the model, not the prompt, picked the fix with a controlled comparison, and built a labelled evaluation set to check it.",
+            zh: "每日简报：Cloud 每天替用户写工作摘要和待办。我负责让它写得有用：先查清问题出在给模型的数据还是提示词，用对照实验定下改法，再建了一套标注场景的评测来验收。",
+            en: "Daily brief: Cloud writes each user a daily summary and to-do list. My job was to make it useful: work out whether problems came from the data reaching the model or from the prompt, pick the fix with a controlled comparison, and build a labelled evaluation set to check it.",
           },
           {
             zh: "定位：整理竞品和参照样本，提出主打省上下文、防 Agent 改坏数据，成为团队对外表述的边界。",
@@ -107,6 +110,7 @@ export const education: { title: T; role: T; sub: T; time: T }[] = [
 export const projects: Entry[] = [
   {
     slug: "fluentflow",
+    image: { src: img("fluentflow.png"), caption: { zh: "FluentFlow 首页：贴一条视频链接就开始", en: "FluentFlow's home screen: paste a video link to start" } },
     title: "FluentFlow",
     role: { zh: "独立开发 · 开源", en: "Solo build · open source" },
     time: NOW("2026.03"),
@@ -152,6 +156,7 @@ export const projects: Entry[] = [
   },
   {
     slug: "glimmer",
+    image: { src: img("glimmer.png"), caption: { zh: "Glimmer 的日记界面（截图里是示例内容）", en: "Glimmer's diary view (sample content)" } },
     title: "Glimmer",
     role: { zh: "独立开发", en: "Solo build" },
     time: NOW("2026.01"),
@@ -161,7 +166,6 @@ export const projects: Entry[] = [
     },
     tags: ["React", "TypeScript", "Supabase", "Desktop"],
     links: [
-      { label: OPEN, href: "https://glimmer-diary.vercel.app/" },
       { label: GITHUB, href: "https://github.com/Userneima/Glimmer" },
     ],
     detail: [

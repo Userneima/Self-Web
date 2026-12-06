@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { projects } from "@/content/resume";
 import { LangToggle, useLang, type T } from "@/lib/lang";
@@ -28,10 +28,12 @@ const balls: Ball[] = [
   { x: first + (projects.length + 1) * GAP },
 ];
 
+const contactHref = "mailto:wyc1186164839@gmail.com";
+
 const menu: { label: T; href: string; y: number }[] = [
   { label: { zh: "简历", en: "Resume" }, href: "/resume", y: 548 },
   { label: { zh: "我的故事", en: "My story" }, href: "/story", y: 584 },
-  { label: { zh: "联系我", en: "Contact" }, href: "mailto:wyc1186164839@gmail.com", y: 620 },
+  { label: { zh: "联系我", en: "Contact" }, href: contactHref, y: 620 },
 ];
 
 type Zoom = { x: number; y: number; href: string } | null;
@@ -138,6 +140,15 @@ export default function Stall() {
   const [zoom, setZoom] = useState<Zoom>(null);
   const [sound, setSound] = useState(false);
   const audio = useRef<AudioContext | null>(null);
+  const timer = useRef<number | null>(null);
+  // Which ball a touch tap has already opened the label for. Kept apart from
+  // `hover` because Chromium fires mouseenter/focus before click on a tap,
+  // which would otherwise make the first tap look like the second.
+  const armed = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (timer.current) window.clearTimeout(timer.current);
+  }, []);
 
   function enter(i: number) {
     setHover(i);
@@ -153,16 +164,18 @@ export default function Stall() {
       router.push(href);
       return;
     }
+    if (timer.current) window.clearTimeout(timer.current);
     setZoom({ x, y, href });
     router.prefetch(href);
-    window.setTimeout(() => router.push(href), 850);
+    timer.current = window.setTimeout(() => router.push(href), 850);
   }
 
   // On touch screens the first tap shows the label, the second opens the project.
   function tapBall(i: number) {
     const b = balls[i];
     const touch = window.matchMedia("(hover: none)").matches;
-    if (!b.slug || (touch && hover !== i)) {
+    if (!b.slug || (touch && armed.current !== i)) {
+      armed.current = i;
       setHover(i);
       return;
     }
@@ -389,7 +402,10 @@ export default function Stall() {
               onMouseEnter={() => enter(i)}
               onMouseLeave={() => setHover(null)}
               onFocus={() => setHover(i)}
-              onBlur={() => setHover(null)}
+              onBlur={() => {
+                setHover(null);
+                armed.current = null;
+              }}
               onClick={() => tapBall(i)}
               aria-label={b.title ? t({ zh: `章鱼烧：${b.title}`, en: `Takoyaki: ${b.title}` }) : t({ zh: "还在烤的章鱼烧", en: "Takoyaki still cooking" })}
               className="absolute rounded-full"
@@ -450,6 +466,11 @@ export default function Stall() {
         <Link href="/resume" className="link-draw py-1 text-sm text-[#e7b46a]">
           {t({ zh: "直接看简历 →", en: "Skip to resume →" })}
         </Link>
+        {/* The menu board falls outside narrow screens, so its entries repeat here. */}
+        <div className="flex gap-5 text-xs text-[#cfc8bc] md:hidden">
+          <Link href="/story" className="link-draw py-1">{t({ zh: "我的故事", en: "My story" })}</Link>
+          <a href={contactHref} className="link-draw py-1">{t({ zh: "联系我", en: "Contact" })}</a>
+        </div>
       </footer>
 
       {/* Fade to the resume's paper colour at the end of the push-in. */}

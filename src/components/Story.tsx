@@ -115,7 +115,7 @@ export default function Story() {
       <div aria-hidden className="grain pointer-events-none fixed inset-0 -z-10" />
 
       {reduce && (
-        <div className="flex justify-between px-6 pt-6">
+        <div className="sticky top-0 z-40 flex items-center justify-between bg-black/85 px-6 py-4">
           <Link href="/" className="link-draw text-sm text-[#f2ede4]">
             {lang === "zh" ? "← 回到摊子" : "← Back to the stall"}
           </Link>

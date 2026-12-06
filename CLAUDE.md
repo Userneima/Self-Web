@@ -13,4 +13,8 @@
 - 技术：Next.js 静态导出（`output: "export"`），字体用 next/font 自托管，别换成 Google Fonts 外链（国内打不开）。
 - 设计参考：lawted.tech，拆解在 `~/Projects/my-ai-memory/memory/topics/个人网站-参考-lawted.md`。只学做法，不照搬代码、文案、素材。
 - 验证：`npm run build` 后用 `npx serve out` 看 `out/`（python 的 http.server 扛不住上百个字体分片请求，页面会不 hydrate）。手机宽度用浏览器设备模拟看。
-- 还没做：作品截图放进预览卡、3D 场景、域名、真机和 Safari 上看一遍。`.github/workflows/deploy.yml` 是旧的 GitHub Pages 部署，还在跑。
+- 中英双语：文案写成 `{zh, en}`，`useLang()` 取当前语言，右上角按钮切换，存在 localStorage 的 `lang`。新加文案两种都写。
+- 章鱼烧这个词只留在招牌和铁板上的章鱼烧（作品）上，简历只留副标题一处（2026-12-05 他定，嫌出现太多次）。视觉改动按他说的做，没说清改哪几处先问。
+- 作品配图在 `public/images/`，`resume.ts` 里每条的 `image` 字段，简历预览卡和详情页都显示；图片地址经 `img()` 加 GitHub Pages 的路径前缀。截图不能露出私人内容：Glimmer 线上版只有内部登录页，配图是本机不连云端起的空实例里写的示例日记；FluentFlow 只用文档里的空首页图，其他文档图带真实记录。Agent workspace 还没配图。
+- 手机上菜单板在屏幕外，「我的故事」「联系我」在底部重复了一份；触屏点章鱼烧第一下出标签、第二下才进（Chromium 点一下会先触发鼠标进入，所以用单独的 `armed` 记）。
+- 还没做：Agent workspace 配图、3D 场景、域名、真机和 Safari 上看一遍、AI 心路历程和工具介绍两个新板块。`.github/workflows/deploy.yml` 是旧的 GitHub Pages 部署，还在跑。

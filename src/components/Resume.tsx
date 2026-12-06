@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { forwardRef, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValue, useSpring, type MotionValue } from "framer-motion";
 import { education, experience, info, projects, skills, type Entry } from "@/content/resume";
 import { LangToggle, useLang } from "@/lib/lang";
@@ -57,10 +57,12 @@ function EntryRow({
   );
 }
 
-function PreviewCard({ entry, x, y }: { entry: Entry; x: MotionValue<number>; y: MotionValue<number> }) {
+const PreviewCard = forwardRef<HTMLDivElement, { entry: Entry; x: MotionValue<number>; y: MotionValue<number> }>(
+  function PreviewCard({ entry, x, y }, ref) {
   const { t } = useLang();
   return (
     <motion.div
+      ref={ref}
       style={{ left: x, top: y }}
       initial={{ opacity: 0, scale: 0.96 }}
       animate={{ opacity: 1, scale: 1 }}
@@ -68,6 +70,14 @@ function PreviewCard({ entry, x, y }: { entry: Entry; x: MotionValue<number>; y:
       transition={{ duration: 0.18 }}
       className="pointer-events-none fixed z-50 hidden w-[300px] rounded-xl border border-[#e8e1d4] bg-white p-5 shadow-[0_18px_40px_-12px_rgba(60,40,10,0.25)] [@media(hover:hover)]:block"
     >
+      {entry.image && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={entry.image.src}
+          alt=""
+          className="mb-4 aspect-[16/10] w-full rounded-md border border-[#eee6d8] object-cover object-left-top"
+        />
+      )}
       <p className="font-serif-zh text-lg text-[#111]">{entry.title}</p>
       <p className="mt-2 text-sm leading-relaxed text-[#555]">{t(entry.preview)}</p>
       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -80,7 +90,8 @@ function PreviewCard({ entry, x, y }: { entry: Entry; x: MotionValue<number>; y:
       <p className="mt-4 text-xs text-[#c0782e]">{t({ zh: "点一下看详细 →", en: "Click for details →" })}</p>
     </motion.div>
   );
-}
+  },
+);
 
 export default function Resume() {
   const { t } = useLang();
@@ -89,12 +100,14 @@ export default function Resume() {
   const my = useMotionValue(0);
   const x = useSpring(mx, { stiffness: 500, damping: 40 });
   const y = useSpring(my, { stiffness: 500, damping: 40 });
+  const card = useRef<HTMLDivElement>(null);
 
   function onMove(e: React.MouseEvent) {
     // Keep the card inside the window.
     const w = 300;
     const nx = e.clientX + 24 + w > window.innerWidth ? e.clientX - w - 24 : e.clientX + 24;
-    const ny = Math.min(e.clientY + 16, window.innerHeight - 220);
+    const h = card.current?.offsetHeight ?? 380;
+    const ny = Math.max(12, Math.min(e.clientY + 16, window.innerHeight - h - 12));
     mx.set(nx);
     my.set(ny);
   }
@@ -174,7 +187,7 @@ export default function Resume() {
         </Section>
       </main>
 
-      <AnimatePresence>{hovered && <PreviewCard key={hovered.slug} entry={hovered} x={x} y={y} />}</AnimatePresence>
+      <AnimatePresence>{hovered && <PreviewCard ref={card} key={hovered.slug} entry={hovered} x={x} y={y} />}</AnimatePresence>
     </div>
   );
 }

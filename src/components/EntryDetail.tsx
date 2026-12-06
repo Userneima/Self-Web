@@ -38,6 +38,17 @@ export default function EntryDetail({ slug }: { slug: string }) {
             ))}
           </div>
         )}
+        {entry.image && (
+          <figure className="mt-10">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={entry.image.src}
+              alt={t(entry.image.caption)}
+              className="w-full rounded-lg border border-[#eee6d8] shadow-[0_18px_40px_-20px_rgba(60,40,10,0.3)]"
+            />
+            <figcaption className="mt-3 text-center text-sm text-[#888]">{t(entry.image.caption)}</figcaption>
+          </figure>
+        )}
         {entry.detail.map((d) => (
           <section key={d.heading.en} className="mt-14">
             <h2 className="font-serif-zh text-[24px]">{t(d.heading)}</h2>

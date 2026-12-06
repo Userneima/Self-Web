@@ -103,7 +103,7 @@ export const chapters: Chapter[] = [
   },
 ];
 
-export type Work = { name: string; zh: string; en: string; links: { label: string; href: string }[] };
+export type Work = { name: string; zh: string; en: string; links: { label: string; labelEn?: string; href: string }[] };
 
 export const works: Work[] = [
   {
@@ -117,15 +117,14 @@ export const works: Work[] = [
     zh: "我每天在用的日记应用，本地优先，可选云同步。",
     en: "The diary app I use every day. Local first, with optional sync.",
     links: [
-      { label: "打开", href: "https://glimmer-diary.vercel.app/" },
       { label: "GitHub", href: "https://github.com/Userneima/Glimmer" },
     ],
   },
 ];
 
-export const contacts = [
-  { label: "邮箱", href: "mailto:wyc1186164839@gmail.com" },
+export const contacts: { label: string; labelEn?: string; href: string }[] = [
+  { label: "邮箱", labelEn: "Email", href: "mailto:wyc1186164839@gmail.com" },
   { label: "GitHub", href: "https://github.com/Userneima" },
-  { label: "小红书", href: "https://www.xiaohongshu.com/user/profile/611a5a3f0000000001003361" },
+  { label: "小红书", labelEn: "Xiaohongshu", href: "https://www.xiaohongshu.com/user/profile/611a5a3f0000000001003361" },
   { label: "LinkedIn", href: "https://www.linkedin.com/in/%E6%84%89%E8%B6%85-%E7%8E%8B-0041073a2/" },
 ];
