@@ -87,7 +87,9 @@ export function StallHeader({
 }) {
   const { t } = useLang();
   return (
-    <header className="relative z-20 flex items-center justify-between px-5 py-4 sm:px-6 sm:py-5 md:px-10">
+    <header className="pointer-events-none relative z-20 flex items-center justify-between px-5 py-4 sm:px-6 sm:py-5 md:px-10">
+      {/* pointer-events-none: the bar spans the full width over the 3D sky, and the
+          Sun/Moon peak sits under it; only the controls themselves take clicks. */}
       {/* Logo in place of the name; the name stays for screen readers and search. */}
       <span className="flex items-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -100,7 +102,7 @@ export function StallHeader({
         />
         <span className="sr-only">{t({ zh: "王愉超", en: "Wang Yuchao" })}</span>
       </span>
-      <div className="flex items-center gap-2.5">
+      <div className="pointer-events-auto flex items-center gap-2.5">
         {/* Sound toggle styled after lawted.tech: a translucent block with a crisp speaker icon. */}
         <button
           type="button"

@@ -187,7 +187,8 @@ export default function Lantern({ position, phase = 0 }: { position: [number, nu
             distance={L.light.distance}
             decay={1.65}
           />
-          <sprite ref={haloRef} scale={[1.55, 1.55, 1]}>
+          {/* raycast off: the 1.55m halo reaches over the noren and would steal its clicks. */}
+          <sprite ref={haloRef} raycast={() => null} scale={[1.55, 1.55, 1]}>
             <spriteMaterial
               ref={haloMat}
               map={glow}

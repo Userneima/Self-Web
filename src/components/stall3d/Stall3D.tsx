@@ -283,7 +283,9 @@ export default function Stall3D() {
         </nav>
       </div>
 
-      <StallFooter isDay={isDay} />
+      {/* The 3D menu board is hidden below aspect 0.8 (config camera.narrowAspect),
+          e.g. a portrait iPad at >=768px, so the footer links must show there too. */}
+      <StallFooter isDay={isDay} showMenuLinks="md:hidden [@media(max-aspect-ratio:4/5)]:!flex" />
 
       {/* Fade gently into the destination page's warm paper tone at the end of the camera push-in. */}
       <AnimatePresence>

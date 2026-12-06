@@ -5,7 +5,7 @@
 // night stars, wispy griddle steam, and gentle night motes.
 
 import { useMemo, useRef, useState } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { colors, counterTop, griddle, lanterns, sky, steam } from "../config";
 import { useScene } from "../context";
@@ -18,6 +18,10 @@ import {
   sunTexture,
 } from "../textures";
 import { getGoldenFactor } from "../timeOfDay";
+
+// Glow sprites are far larger than the body they surround; letting them catch
+// raycasts made clicks on the roof or empty sky toggle day/night.
+const noRaycast = () => null;
 
 /** Compute the 3D position of the Sun or Moon along the time-of-day arc. */
 export function celestialPosition(progress: number, narrow: boolean): [number, number, number] {
@@ -116,7 +120,28 @@ export function CelestialBody({
   const pos = celestialPosition(celestialProgress, narrow);
   const radius = narrow ? sky.celestial.radiusNarrow : sky.celestial.radius;
 
+  // The arcs are tuned for a desktop and a phone; on in-between shapes (a portrait
+  // iPad is ~0.75) the camera shows less sky above the stall and the peak left the
+  // screen. Each frame, pull the body down just enough that its top edge stays
+  // a margin below the viewport top.
+  const { camera, size } = useThree();
+  const placeRef = useRef<THREE.Group>(null);
+  const probe = useRef(new THREE.Vector3());
+
   useFrame(({ clock }, dt) => {
+    if (placeRef.current) {
+      const marginNdc = (2 * sky.celestial.topMarginPx) / size.height;
+      const top = radius * 1.25;
+      let y = pos[1];
+      for (let i = 0; i < 24; i++) {
+        probe.current.set(pos[0], y + top, pos[2]).project(camera);
+        if (probe.current.y <= 1 - marginNdc) break;
+        y -= 0.05;
+      }
+      // Compare against the live position: a re-render resets it to the unclamped pos.
+      const p = placeRef.current.position;
+      if (p.y !== y || p.x !== pos[0]) p.set(pos[0], y, pos[2]);
+    }
     const step = Math.min(1, dt * 10);
     if (orbRef.current) {
       const k = hover ? 1.12 : 1;
@@ -128,7 +153,7 @@ export function CelestialBody({
   });
 
   return (
-    <group position={pos}>
+    <group ref={placeRef} position={pos}>
       <group
         ref={orbRef}
         onPointerOver={(e) => {
@@ -181,7 +206,7 @@ export function CelestialBody({
         )}
 
         {/* Inner & outer soft atmospheric halos */}
-        <sprite scale={[radius * (isDay ? 3.8 : 5.2), radius * (isDay ? 3.8 : 5.2), 1]}>
+        <sprite raycast={noRaycast} scale={[radius * (isDay ? 3.8 : 5.2), radius * (isDay ? 3.8 : 5.2), 1]}>
           <spriteMaterial
             map={isDay ? sunInnerHalo : moonInnerHalo}
             transparent
@@ -191,7 +216,7 @@ export function CelestialBody({
             blending={isDay ? THREE.NormalBlending : THREE.AdditiveBlending}
           />
         </sprite>
-        <sprite scale={[radius * (isDay ? 6.6 : 10.5), radius * (isDay ? 6.6 : 10.5), 1]}>
+        <sprite raycast={noRaycast} scale={[radius * (isDay ? 6.6 : 10.5), radius * (isDay ? 6.6 : 10.5), 1]}>
           <spriteMaterial
             map={isDay ? sunOuterHalo : moonOuterHalo}
             transparent

@@ -157,8 +157,11 @@ export default function Stall() {
   const isDay = mode === "day";
   const celestialProgress = useMemo(() => getCelestialProgress(realHours, mode), [realHours, mode]);
   // Arc in SVG 1200x800 viewBox: left low (140, 175) -> center high (600, 26) -> right low (1060, 175)
-  const celX = 140 + 920 * celestialProgress;
-  const celY = 175 - 122 * Math.pow(Math.sin(celestialProgress * Math.PI), 0.7);
+  // x stays within 300..900 so a 390px phone (which shows ~275..925 of the 720px-min
+  // stage) never crops it; the top is flat at y=8 for x≈426..774 so the body clears
+  // the signboard (470..730 x 50..124) instead of sitting inside it and its button.
+  const celX = 300 + 600 * celestialProgress;
+  const celY = 95 - 87 * Math.pow(Math.min(1, Math.sin(celestialProgress * Math.PI) / 0.6), 0.7);
 
   const toggleDayNight = useCallback(() => {
     setMode((prev) => {

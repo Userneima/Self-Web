@@ -200,7 +200,7 @@ export default function Body() {
           />
         </mesh>
         {!isDay && (
-          <sprite position={[0, -0.02, 0]} scale={[0.55, 0.55, 1]}>
+          <sprite raycast={() => null} position={[0, -0.02, 0]} scale={[0.55, 0.55, 1]}>
             <spriteMaterial map={bulbHalo} transparent depthWrite={false} blending={2} />
           </sprite>
         )}

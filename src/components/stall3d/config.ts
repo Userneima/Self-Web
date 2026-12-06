@@ -253,6 +253,8 @@ export const sky = {
     radius: 0.28,
     radiusNarrow: 0.32,
     hitScale: 1.9,
+    // Min gap between the Sun/Moon top edge and the viewport top (World.tsx clamps).
+    topMarginPx: 14,
     // Desktop arc: left low (p=0) -> cleanly above signboard (p=0.5) -> right low (p=1).
     wide: {
       minX: -4.65,
