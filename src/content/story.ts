@@ -9,6 +9,7 @@ export type Chapter = {
   label: string; // shown in the top bar
   labelEn: string;
   bg: string; // background colour while this chapter is on screen
+  glow: string; // subtle radial atmosphere tint behind the grain
   lines: Line[];
 };
 
@@ -17,7 +18,8 @@ export const chapters: Chapter[] = [
     id: "hello",
     label: "你好",
     labelEn: "Hello",
-    bg: "#121212",
+    bg: "#121214",
+    glow: "rgba(217, 163, 91, 0.08)",
     lines: [
       { zh: "你可以叫我王愉超，也可以叫我章鱼烧。", en: "You can call me Wang Yuchao, or Takoyaki." },
       { zh: "2003 年，我出生在浙江温州的农村。", en: "I was born in 2003, in a village in Wenzhou, Zhejiang." },
@@ -28,7 +30,8 @@ export const chapters: Chapter[] = [
     id: "childhood",
     label: "童年",
     labelEn: "Childhood",
-    bg: "#2a2017",
+    bg: "#261d14",
+    glow: "rgba(235, 166, 86, 0.14)",
     lines: [
       { zh: "小时候父母在外打工。", en: "My parents worked away from home when I was little." },
       { zh: "我跟着爷爷奶奶、老师和邻居，辗转在不同的环境里长大。", en: "I grew up moving between grandparents, teachers and neighbours." },
@@ -44,7 +47,8 @@ export const chapters: Chapter[] = [
     id: "middle-school",
     label: "初中",
     labelEn: "Middle school",
-    bg: "#121417",
+    bg: "#111317",
+    glow: "rgba(130, 146, 178, 0.08)",
     lines: [
       { zh: "初中那几年，家里和学校两头都很难。", en: "In middle school, things were hard at home and at school." },
       { zh: "那是我最痛苦的一段时间。", en: "It was the most painful stretch of my life." },
@@ -56,7 +60,8 @@ export const chapters: Chapter[] = [
     id: "high-school",
     label: "高中",
     labelEn: "High school",
-    bg: "#17202a",
+    bg: "#151e29",
+    glow: "rgba(116, 162, 214, 0.11)",
     lines: [
       { zh: "上高中以后，我意识到一定要好好读书，改变自己的命运。", en: "In high school I realised studying was how I'd change my life." },
       { zh: "没人教我怎么学，我就自己试了很多学习方法，用实践去检验。", en: "Nobody taught me how to study, so I tried method after method and tested them." },
@@ -69,7 +74,8 @@ export const chapters: Chapter[] = [
     id: "university",
     label: "大学",
     labelEn: "University",
-    bg: "#1c241e",
+    bg: "#19221b",
+    glow: "rgba(124, 186, 138, 0.11)",
     lines: [
       { zh: "我不喜欢背诵，更喜欢用逻辑分析去处理事情。", en: "I don't like memorising. I'd rather reason things through." },
       { zh: "工业设计是我自己选的，我喜欢画画，也喜欢做设计和逻辑分析。", en: "I chose industrial design myself: I like drawing, designing and working things out." },
@@ -83,7 +89,8 @@ export const chapters: Chapter[] = [
     id: "ai",
     label: "现在",
     labelEn: "Now",
-    bg: "#0f1e24",
+    bg: "#0e1c22",
+    glow: "rgba(96, 188, 206, 0.12)",
     lines: [
       { zh: "以前我想法很多，执行一直跟不上。", en: "I always had more ideas than I could build." },
       { zh: "2026 年寒假，我第一次用 agent 自己写了一个日记软件。", en: "In the winter break of 2026, I built my own diary app with an AI agent." },
@@ -96,29 +103,43 @@ export const chapters: Chapter[] = [
     id: "end",
     label: "",
     labelEn: "",
-    bg: "#0c0c0c",
+    bg: "#0c0c0d",
+    glow: "rgba(217, 163, 91, 0.08)",
     lines: [
       { zh: "你生活的每一个阶段，都需要一个不同的你。", en: "Every stage of your life needs a different you." },
     ],
   },
 ];
 
-export type Work = { name: string; zh: string; en: string; links: { label: string; labelEn?: string; href: string }[] };
+export type Work = {
+  slug: string;
+  name: string;
+  zh: string;
+  en: string;
+  links: { label: string; labelEn?: string; href: string }[];
+};
 
 export const works: Work[] = [
   {
+    slug: "fluentflow",
     name: "FluentFlow",
     zh: "把看长视频课的学习流程交给 agent：转写、写笔记、存进飞书。",
     en: "Hands the work of studying long video courses to an agent: transcript, notes, filed in Feishu.",
     links: [{ label: "GitHub", href: "https://github.com/Userneima/fluentflow-local" }],
   },
   {
+    slug: "glimmer",
     name: "Glimmer",
     zh: "我每天在用的日记应用，本地优先，可选云同步。",
     en: "The diary app I use every day. Local first, with optional sync.",
-    links: [
-      { label: "GitHub", href: "https://github.com/Userneima/Glimmer" },
-    ],
+    links: [{ label: "GitHub", href: "https://github.com/Userneima/Glimmer" }],
+  },
+  {
+    slug: "agent-workspace",
+    name: "Agent workspace",
+    zh: "每天同时用 Claude Code 和 Codex 推进多个项目，规则、skill 和自动检查放在一个仓库里，靠测来决定留下哪些。",
+    en: "I run several projects a day across Claude Code and Codex. Rules, skills and checks live in one shared repo, and testing decides which rules stay.",
+    links: [],
   },
 ];
 
