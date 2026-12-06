@@ -3,12 +3,14 @@
 import { useMemo } from "react";
 import { RoundedBox } from "@react-three/drei";
 import { body, colors, counterTop, front, postTop } from "../config";
+import { useScene } from "../context";
 import { glowTexture, woodPBR } from "../textures";
 
 // The wooden stall structure: planked counter box, beveled hinoki countertop,
 // dark cedar posts & beams, slatted sides, back shelf with stall props, and a
 // warm overhead interior bulb illuminating the griddle from under the roof.
 export default function Body() {
+  const { isDay } = useScene();
   const { width: W, depth: D, lift, height, top, postSize: P } = body;
 
   const frontWood = useMemo(() => woodPBR(colors.wood, 7, [W / (7 * body.plankWidth), 1], 7), [W]);
@@ -187,22 +189,24 @@ export default function Body() {
           <coneGeometry args={[0.16, 0.075, 24, 1, true]} />
           <meshStandardMaterial color="#24302c" roughness={0.35} metalness={0.45} side={2} />
         </mesh>
-        {/* Glowing filament bulb */}
+        {/* Glowing filament bulb (dimmed naturally in daytime) */}
         <mesh position={[0, -0.015, 0]}>
           <sphereGeometry args={[0.042, 16, 12]} />
           <meshStandardMaterial
             color="#fff6e0"
             emissive={colors.bulbGlow}
-            emissiveIntensity={2.2}
+            emissiveIntensity={isDay ? 0.18 : 2.2}
             roughness={0.2}
           />
         </mesh>
-        <sprite position={[0, -0.02, 0]} scale={[0.55, 0.55, 1]}>
-          <spriteMaterial map={bulbHalo} transparent depthWrite={false} blending={2} />
-        </sprite>
+        {!isDay && (
+          <sprite position={[0, -0.02, 0]} scale={[0.55, 0.55, 1]}>
+            <spriteMaterial map={bulbHalo} transparent depthWrite={false} blending={2} />
+          </sprite>
+        )}
         <pointLight
           color={colors.bulbGlow}
-          intensity={body.interiorBulb.intensity}
+          intensity={isDay ? body.interiorBulb.dayIntensity : body.interiorBulb.intensity}
           distance={body.interiorBulb.distance}
           decay={1.7}
         />
@@ -315,7 +319,7 @@ function CounterProps({ y }: { y: number }) {
 
       {/* Neatly folded indigo counter cloth on the left of the griddle */}
       <RoundedBox args={[0.24, 0.026, 0.3]} radius={0.01} smoothness={3} position={[-1.16, 0.013, 0.14]} rotation={[0, 0.12, 0]} castShadow receiveShadow>
-        <meshStandardMaterial color={colors.noren} roughness={0.95} />
+        <meshStandardMaterial color={colors.norenPattern} roughness={0.95} />
       </RoundedBox>
     </group>
   );

@@ -8,21 +8,23 @@ import { colors, ridgeY, signboard as S } from "../config";
 import { useScene } from "../context";
 import { textTexture, woodPBR } from "../textures";
 
-// The signboard perched above the roof ridge, lit gently by a miniature hooded
-// brass sign lamp. Clicking it pushes the camera in and opens the resume.
+// The signboard perched above the roof ridge, lit gently at night by a miniature
+// hooded brass sign lamp. Clicking it pushes the camera in and opens the resume.
 export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) => void }) {
-  const { t, font, lang, reduce } = useScene();
+  const { t, font, lang, reduce, isDay } = useScene();
   const [hover, setHover] = useState(false);
   const group = useRef<THREE.Group>(null);
   const faceMat = useRef<THREE.MeshStandardMaterial>(null);
   const scaleTarget = useRef(new THREE.Vector3(1, 1, 1));
   const y = ridgeY + S.y;
+  const aspect = S.width / S.height;
+  const canvasH = Math.round(1024 / aspect);
 
   const frameWood = useMemo(() => woodPBR(colors.woodDark, 3, [1.5, 1], 73, true), []);
   const face = useMemo(
     () =>
       textTexture({
-        aspect: S.width / S.height,
+        aspect,
         bg: colors.plate,
         style: "plate",
         border: colors.plateBorder,
@@ -30,23 +32,15 @@ export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) =>
         lines: [
           {
             text: t(S.title),
-            size: lang === "zh" ? 142 : 124,
-            y: 132,
+            size: lang === "zh" ? 174 : 148,
+            y: Math.round(canvasH * 0.51),
             color: colors.plateText,
             weight: 600,
-            spacing: lang === "zh" ? 20 : 2,
-          },
-          {
-            text: t(S.subtitle),
-            size: lang === "zh" ? 44 : 40,
-            y: 258,
-            color: colors.plateSubText,
-            weight: 600,
-            spacing: lang === "zh" ? 2 : 0.5,
+            spacing: lang === "zh" ? 28 : 4,
           },
         ],
       }),
-    [t, font, lang],
+    [aspect, canvasH, t, font, lang],
   );
 
   useFrame((_, dt) => {
@@ -56,10 +50,14 @@ export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) =>
       group.current.scale.lerp(scaleTarget.current.set(k, k, k), step);
     }
     if (faceMat.current) {
-      const targetEmit = hover ? 0.34 : 0.18;
+      const baseEmit = isDay ? 0.02 : 0.18;
+      const hoverEmit = isDay ? 0.12 : 0.34;
+      const targetEmit = hover ? hoverEmit : baseEmit;
       faceMat.current.emissiveIntensity += (targetEmit - faceMat.current.emissiveIntensity) * step;
     }
   });
+
+  const baseLamp = isDay ? S.dayLampIntensity : S.lampIntensity;
 
   return (
     <group position={[0, y, S.z]}>
@@ -114,7 +112,7 @@ export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) =>
             roughness={0.74}
             emissive="#ffe2b0"
             emissiveMap={face}
-            emissiveIntensity={0.18}
+            emissiveIntensity={isDay ? 0.02 : 0.18}
           />
         </mesh>
 
@@ -130,15 +128,21 @@ export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) =>
           </mesh>
           <mesh position={[0, 0.045, 0.14]}>
             <sphereGeometry args={[0.02, 12, 10]} />
-            <meshStandardMaterial color="#fff7e2" emissive="#ffd180" emissiveIntensity={2.0} />
+            <meshStandardMaterial
+              color="#fff7e2"
+              emissive="#ffd180"
+              emissiveIntensity={isDay ? 0.12 : 2.0}
+            />
           </mesh>
-          <pointLight
-            position={[0, -0.02, 0.2]}
-            color="#ffd18c"
-            intensity={hover ? S.lampIntensity * 1.45 : S.lampIntensity}
-            distance={2.1}
-            decay={1.8}
-          />
+          {baseLamp > 0 && (
+            <pointLight
+              position={[0, -0.02, 0.2]}
+              color="#ffd18c"
+              intensity={hover ? baseLamp * 1.45 : baseLamp}
+              distance={2.1}
+              decay={1.8}
+            />
+          )}
         </group>
       </group>
     </group>

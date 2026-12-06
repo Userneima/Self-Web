@@ -76,7 +76,15 @@ export function woodTap(ctx: AudioContext) {
   osc.stop(now + 0.08);
 }
 
-export function StallHeader({ sound, onToggleSound }: { sound: boolean; onToggleSound: () => void }) {
+export function StallHeader({
+  sound,
+  onToggleSound,
+  isDay = false,
+}: {
+  sound: boolean;
+  onToggleSound: () => void;
+  isDay?: boolean;
+}) {
   const { t } = useLang();
   return (
     <header className="relative z-20 flex items-center justify-between px-5 py-4 sm:px-6 sm:py-5 md:px-10">
@@ -93,7 +101,7 @@ export function StallHeader({ sound, onToggleSound }: { sound: boolean; onToggle
         <span className="sr-only">{t({ zh: "王愉超", en: "Wang Yuchao" })}</span>
       </span>
       <div className="flex items-center gap-2.5">
-        {/* Sound toggle styled after lawted.tech: a dark translucent block with a crisp speaker icon. */}
+        {/* Sound toggle styled after lawted.tech: a translucent block with a crisp speaker icon. */}
         <button
           type="button"
           onClick={onToggleSound}
@@ -102,9 +110,13 @@ export function StallHeader({ sound, onToggleSound }: { sound: boolean; onToggle
           title={sound ? t({ zh: "声音已开", en: "Sound on" }) : t({ zh: "打开声音", en: "Enable sound" })}
           className={
             "flex h-8 items-center justify-center rounded-full border px-3 backdrop-blur-sm transition-all duration-200 " +
-            (sound
-              ? "border-[#e6b36c]/60 bg-[#2a1d14]/70 text-[#ffda9c]"
-              : "border-white/15 bg-black/35 text-[#e6dfd3] hover:border-white/35 hover:text-white")
+            (isDay
+              ? sound
+                ? "border-[#b8732a]/60 bg-[#fff5e2]/85 text-[#8a4d12]"
+                : "border-[#5a4834]/20 bg-[#fffaf0]/75 text-[#4a3c2d] hover:border-[#5a4834]/45 hover:text-[#1f1812]"
+              : sound
+                ? "border-[#e6b36c]/60 bg-[#2a1d14]/70 text-[#ffda9c]"
+                : "border-white/15 bg-black/35 text-[#e6dfd3] hover:border-white/35 hover:text-white")
           }
         >
           <svg
@@ -132,17 +144,23 @@ export function StallHeader({ sound, onToggleSound }: { sound: boolean; onToggle
             )}
           </svg>
         </button>
-        <LangToggle variant="dark" />
+        <LangToggle variant={isDay ? "light" : "dark"} />
       </div>
     </header>
   );
 }
 
-export function StallFooter({ showMenuLinks = "md:hidden" }: { showMenuLinks?: string }) {
+export function StallFooter({
+  showMenuLinks = "md:hidden",
+  isDay = false,
+}: {
+  showMenuLinks?: string;
+  isDay?: boolean;
+}) {
   const { t } = useLang();
   return (
     <footer className="relative z-20 flex flex-col items-center gap-2.5 px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-2 text-center">
-      <p className="text-[12px] tracking-[0.02em] text-[#a59a8e]">
+      <p className={"text-[12px] tracking-[0.02em] " + (isDay ? "text-[#4a3e32]" : "text-[#a59a8e]")}>
         <span className="hidden md:inline">
           {t({ zh: "悬停铁板上的作品，点招牌进简历", en: "Hover over the griddle, or click the sign for my resume" })}
         </span>
@@ -153,7 +171,12 @@ export function StallFooter({ showMenuLinks = "md:hidden" }: { showMenuLinks?: s
       <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5">
         <Link
           href="/resume"
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#e6b36c]/35 bg-[#1f1520]/65 px-4 py-1.5 text-[13px] text-[#f2c37c] backdrop-blur-sm transition-all duration-200 hover:border-[#e6b36c]/75 hover:bg-[#2a1b24]/85 hover:text-[#ffe0ad]"
+          className={
+            "inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-[13px] backdrop-blur-sm transition-all duration-200 " +
+            (isDay
+              ? "border-[#8c5a28]/45 bg-[#fff8ea]/85 text-[#5c3614] hover:border-[#8c5a28]/80 hover:bg-[#fffaf0] hover:text-[#2e1a08]"
+              : "border-[#e6b36c]/35 bg-[#1f1520]/65 text-[#f2c37c] hover:border-[#e6b36c]/75 hover:bg-[#2a1b24]/85 hover:text-[#ffe0ad]")
+          }
         >
           <span>{t({ zh: "直接看简历", en: "View resume" })}</span>
           <span aria-hidden className="transition-transform duration-200 group-hover:translate-x-0.5">
@@ -161,16 +184,18 @@ export function StallFooter({ showMenuLinks = "md:hidden" }: { showMenuLinks?: s
           </span>
         </Link>
         {/* On narrow screens the 3D menu board is hidden, so its other entries sit cleanly alongside. */}
-        <div className={`flex items-center gap-4 text-[13px] text-[#d6cec1] ${showMenuLinks}`}>
+        <div
+          className={`flex items-center gap-4 text-[13px] ${isDay ? "text-[#3f3328]" : "text-[#d6cec1]"} ${showMenuLinks}`}
+        >
           {showStory && (
             <>
-              <Link href="/story" className="link-draw py-1.5 hover:text-[#fff6e8]">
+              <Link href="/story" className={`link-draw py-1.5 ${isDay ? "hover:text-[#1c140e]" : "hover:text-[#fff6e8]"}`}>
                 {t({ zh: "我的故事", en: "My story" })}
               </Link>
-              <span aria-hidden className="text-white/20">·</span>
+              <span aria-hidden className={isDay ? "text-black/20" : "text-white/20"}>·</span>
             </>
           )}
-          <a href={contactHref} className="link-draw py-1.5 hover:text-[#fff6e8]">
+          <a href={contactHref} className={`link-draw py-1.5 ${isDay ? "hover:text-[#1c140e]" : "hover:text-[#fff6e8]"}`}>
             {t({ zh: "联系我", en: "Contact" })}
           </a>
         </div>

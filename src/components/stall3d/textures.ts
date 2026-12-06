@@ -483,40 +483,186 @@ export function lanternPaperTextures(outer: string, core: string) {
   return { map, emissiveMap };
 }
 
-/** Indigo aizome linen texture for the noren panels (zero text, authentic weave & hem). */
-export function norenFabricTexture(base: string, hem: string) {
-  const key = `noren:${base}:${hem}`;
+/** Bright warm patterned linen texture for the noren panels (zero text, seigaiha waves + geometric crest). */
+export function norenFabricTexture(
+  base: string,
+  pattern: string,
+  accent: string,
+  gold: string,
+  hem: string,
+  variant = 0,
+) {
+  const key = `noren2:${base}:${pattern}:${accent}:${gold}:${hem}:${variant}`;
   if (cache.has(key)) return cache.get(key)!;
-  const [c, g] = makeCanvas(256, 256);
-  const r = rand(97);
+  const w = 512;
+  const h = 264;
+  const [c, g] = makeCanvas(w, h);
+  const r = rand(97 + variant * 17);
 
-  const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, shiftColor(base, 0, 0, -0.05));
-  grad.addColorStop(0.5, base);
-  grad.addColorStop(1, shiftColor(base, 0, 0, 0.03));
+  // Warm sunlit woven linen base with gentle top-to-bottom natural gradient.
+  const grad = g.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, shiftColor(base, 0, 0, -0.025));
+  grad.addColorStop(0.55, base);
+  grad.addColorStop(1, shiftColor(base, 0, 0.02, 0.03));
   g.fillStyle = grad;
-  g.fillRect(0, 0, 256, 256);
+  g.fillRect(0, 0, w, h);
 
-  // Horizontal & vertical slub cotton weave.
-  for (let y = 0; y < 256; y += 3) {
-    g.fillStyle = r() > 0.5 ? "rgba(255,255,255,0.025)" : "rgba(0,0,0,0.045)";
-    g.fillRect(0, y, 256, 1.2);
+  // Subtle woven linen slub grain.
+  for (let y = 0; y < h; y += 3) {
+    g.fillStyle = r() > 0.5 ? "rgba(255,255,255,0.08)" : "rgba(120,85,45,0.045)";
+    g.fillRect(0, y, w, 1.2);
   }
-  for (let x = 0; x < 256; x += 4) {
-    g.fillStyle = r() > 0.5 ? "rgba(255,255,255,0.02)" : "rgba(0,0,0,0.035)";
-    g.fillRect(x, 0, 1, 256);
+  for (let x = 0; x < w; x += 4) {
+    g.fillStyle = r() > 0.5 ? "rgba(255,255,255,0.06)" : "rgba(120,85,45,0.035)";
+    g.fillRect(x, 0, 1, h);
   }
 
-  // Subtle stitched bottom hem band.
-  g.fillStyle = hem;
-  g.fillRect(0, 236, 256, 20);
-  g.strokeStyle = "rgba(235,228,210,0.14)";
-  g.setLineDash([5, 4]);
-  g.lineWidth = 1.5;
+  // Subtle top border stripe echoing traditional Japanese yatai noren trim.
+  g.fillStyle = pattern;
+  g.globalAlpha = 0.85;
+  g.fillRect(0, 0, w, 10);
+  g.fillStyle = gold;
+  g.globalAlpha = 0.65;
+  g.fillRect(0, 14, w, 3);
+  g.globalAlpha = 1;
+
+  // Classic Japanese seigaiha (concentric ocean wave scallops) along the lower third.
+  const waveTop = 152;
+  const waveR = 30;
+  g.save();
   g.beginPath();
-  g.moveTo(0, 237);
-  g.lineTo(256, 237);
+  g.rect(0, waveTop - 16, w, h - waveTop + 16);
+  g.clip();
+  for (let row = 0; row < 5; row++) {
+    const cy = waveTop + row * (waveR * 0.68);
+    const offset = row % 2 === 0 ? 0 : waveR;
+    for (let cx = -waveR + offset; cx <= w + waveR; cx += waveR * 2) {
+      // Filled scallop base
+      g.fillStyle = base;
+      g.beginPath();
+      g.arc(cx, cy, waveR, Math.PI, 0, false);
+      g.closePath();
+      g.fill();
+
+      // Concentric indigo-teal wave rings
+      const rings = [waveR, waveR * 0.76, waveR * 0.52, waveR * 0.28];
+      rings.forEach((rad, idx) => {
+        g.strokeStyle = idx === 0 ? pattern : idx === 2 ? shiftColor(pattern, 0, 0.04, 0.08) : pattern;
+        g.lineWidth = idx === 0 ? 4.8 : 3.4;
+        g.beginPath();
+        g.arc(cx, cy, rad, Math.PI, 0, false);
+        g.stroke();
+      });
+    }
+  }
+  g.restore();
+
+  // Thin crisp dividing accent rule right above the wave border.
+  g.strokeStyle = gold;
+  g.globalAlpha = 0.55;
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(24, 134);
+  g.lineTo(w - 24, 134);
   g.stroke();
+  g.globalAlpha = 1;
+
+  // Centered geometric Japanese mon-style crest (strictly zero text).
+  const cx = w / 2;
+  const cy = 74;
+  g.save();
+  // Outer double ring
+  g.strokeStyle = pattern;
+  g.lineWidth = 4.5;
+  g.beginPath();
+  g.arc(cx, cy, 42, 0, Math.PI * 2);
+  g.stroke();
+
+  g.strokeStyle = accent;
+  g.lineWidth = 2.6;
+  g.beginPath();
+  g.arc(cx, cy, 33, 0, Math.PI * 2);
+  g.stroke();
+
+  if (variant === 1) {
+    // Center panel: warm coral rising-sun / takoyaki-orb medallion with scalloped gold petals.
+    g.fillStyle = accent;
+    g.beginPath();
+    g.arc(cx, cy, 18, 0, Math.PI * 2);
+    g.fill();
+
+    g.strokeStyle = base;
+    g.lineWidth = 3.2;
+    g.lineCap = "round";
+    g.beginPath();
+    g.moveTo(cx - 10, cy - 3);
+    g.quadraticCurveTo(cx - 5, cy - 10, cx, cy - 3);
+    g.quadraticCurveTo(cx + 5, cy + 4, cx + 10, cy - 3);
+    g.stroke();
+
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      g.fillStyle = gold;
+      g.beginPath();
+      g.arc(cx + Math.cos(a) * 26, cy + Math.sin(a) * 26, 2.8, 0, Math.PI * 2);
+      g.fill();
+    }
+  } else {
+    // Side panels: stylized three-crest ocean wave swirls & pearl dots.
+    g.strokeStyle = pattern;
+    g.lineWidth = 3.2;
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2 - Math.PI / 2;
+      const px = cx + Math.cos(a) * 12;
+      const py = cy + Math.sin(a) * 12;
+      g.beginPath();
+      g.arc(px, py, 9.5, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.fillStyle = accent;
+    g.beginPath();
+    g.arc(cx, cy, 7, 0, Math.PI * 2);
+    g.fill();
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      g.fillStyle = gold;
+      g.beginPath();
+      g.arc(cx + Math.cos(a) * 26, cy + Math.sin(a) * 26, 2.4, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+
+  // Flanking delicate diamond knots left and right of the crest.
+  for (const sx of [-1, 1]) {
+    const dx = cx + sx * 124;
+    g.strokeStyle = pattern;
+    g.lineWidth = 2.6;
+    g.beginPath();
+    g.moveTo(dx, cy - 11);
+    g.lineTo(dx + 11, cy);
+    g.lineTo(dx, cy + 11);
+    g.lineTo(dx - 11, cy);
+    g.closePath();
+    g.stroke();
+
+    g.fillStyle = accent;
+    g.beginPath();
+    g.arc(dx, cy, 3.6, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.restore();
+
+  // Crisp stitched indigo bottom hem band.
+  g.fillStyle = hem;
+  g.fillRect(0, h - 18, w, 18);
+  g.strokeStyle = "rgba(244,230,200,0.42)";
+  g.setLineDash([7, 5]);
+  g.lineWidth = 1.8;
+  g.beginPath();
+  g.moveTo(0, h - 16);
+  g.lineTo(w, h - 16);
+  g.stroke();
+  g.setLineDash([]);
 
   const t = finish(c);
   cache.set(key, t);
@@ -652,15 +798,15 @@ export function textTexture(opts: {
   return t;
 }
 
-/** Soft round glow sprite used for lantern halos and the moon corona. */
-export function glowTexture(color: string, innerColor?: string) {
-  const key = `glow2:${color}:${innerColor ?? ""}`;
+/** Soft round glow sprite used for lantern halos and the moon/sun corona. */
+export function glowTexture(color: string, innerColor?: string, fadeColor = "rgba(0,0,0,0)") {
+  const key = `glow3:${color}:${innerColor ?? ""}:${fadeColor}`;
   if (cache.has(key)) return cache.get(key)!;
   const [c, g] = makeCanvas(128, 128);
   const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
   grad.addColorStop(0, innerColor ?? color);
   grad.addColorStop(0.35, color);
-  grad.addColorStop(1, "rgba(0,0,0,0)");
+  grad.addColorStop(1, fadeColor);
   g.fillStyle = grad;
   g.fillRect(0, 0, 128, 128);
   const t = finish(c);
@@ -692,9 +838,9 @@ export function steamTexture() {
   return t;
 }
 
-/** High-resolution night-alley flagstone paving pad with smooth radial alpha fade into the horizon. */
-export function groundPBR(center: string, edge: string) {
-  const baseKey = `groundPBR3:${center}:${edge}`;
+/** High-resolution flagstone paving pad with smooth radial alpha fade into the horizon. */
+export function groundPBR(center: string, edge: string, isDay = false) {
+  const baseKey = `groundPBR4:${center}:${edge}:${isDay ? "day" : "night"}`;
   if (cache.has(`${baseKey}:map`)) {
     return {
       map: cache.get(`${baseKey}:map`)!,
@@ -710,9 +856,9 @@ export function groundPBR(center: string, edge: string) {
   const [cAlpha, ga] = makeCanvas(size, size);
   const r = rand(127);
 
-  // Base warm twilight glow beneath the stall fading to the horizon colour.
+  // Base warm glow beneath the stall fading to the horizon colour.
   const grad = g.createRadialGradient(256, 256, 8, 256, 256, 256);
-  grad.addColorStop(0, shiftColor(center, 0, 0.04, 0.03));
+  grad.addColorStop(0, shiftColor(center, 0, isDay ? 0.02 : 0.04, 0.03));
   grad.addColorStop(0.38, center);
   grad.addColorStop(0.75, edge);
   grad.addColorStop(1, edge);
@@ -721,7 +867,7 @@ export function groundPBR(center: string, edge: string) {
 
   gb.fillStyle = "#8c8c8c";
   gb.fillRect(0, 0, size, size);
-  gr.fillStyle = "#d8d8d8";
+  gr.fillStyle = isDay ? "#e4e4e4" : "#d8d8d8";
   gr.fillRect(0, 0, size, size);
 
   // Smooth radial alpha feather so the stone pad melts seamlessly into the far ground with zero edge.
@@ -745,12 +891,16 @@ export function groundPBR(center: string, edge: string) {
       const fade = Math.pow(Math.max(0, 1 - dist / 235), 1.35);
       const v = (r() - 0.5) * 0.1;
 
-      g.fillStyle = v > 0 ? `rgba(255,210,162,${fade * 0.06})` : `rgba(8,4,14,${fade * 0.13})`;
+      if (isDay) {
+        g.fillStyle = v > 0 ? `rgba(255,248,232,${fade * 0.2})` : `rgba(98,78,56,${fade * 0.16})`;
+      } else {
+        g.fillStyle = v > 0 ? `rgba(255,210,162,${fade * 0.06})` : `rgba(8,4,14,${fade * 0.13})`;
+      }
       g.beginPath();
       roundRectPath(g, x + 1, y + 1, tileW - 2, tileH - 2, 2.5);
       g.fill();
 
-      g.strokeStyle = `rgba(10,5,16,${fade * 0.25})`;
+      g.strokeStyle = isDay ? `rgba(96,78,60,${fade * 0.38})` : `rgba(10,5,16,${fade * 0.25})`;
       g.lineWidth = 1;
       g.stroke();
 
@@ -760,7 +910,7 @@ export function groundPBR(center: string, edge: string) {
       gb.lineWidth = 1.2;
       gb.strokeRect(x + 0.5, y + 0.5, tileW - 1, tileH - 1);
 
-      const sheen = Math.round(165 + r() * 70);
+      const sheen = Math.round((isDay ? 190 : 165) + r() * 55);
       gr.fillStyle = `rgb(${sheen},${sheen},${sheen})`;
       gr.fillRect(x + 1, y + 1, tileW - 2, tileH - 2);
     }
@@ -805,4 +955,124 @@ export function moonTexture(base: string) {
   const t = finish(c);
   cache.set(key, t);
   return t;
+}
+
+/** Radiant warm daytime sun texture with luminous pale core and amber-gold rim. */
+export function sunTexture(core: string, base: string, rim: string) {
+  const key = `sun:${core}:${base}:${rim}`;
+  if (cache.has(key)) return cache.get(key)!;
+  const [c, g] = makeCanvas(256, 256);
+  const grad = g.createRadialGradient(118, 112, 12, 128, 128, 128);
+  grad.addColorStop(0, core);
+  grad.addColorStop(0.55, base);
+  grad.addColorStop(1, rim);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  const t = finish(c);
+  cache.set(key, t);
+  return t;
+}
+
+/** Smooth atmospheric sky-dome vertical gradient for daytime and night skies. */
+export function skyDomeTexture(zenith: string, mid: string, horizon: string) {
+  const key = `skyDome:${zenith}:${mid}:${horizon}`;
+  if (cache.has(key)) return cache.get(key)!;
+  const [c, g] = makeCanvas(32, 256);
+  const grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, zenith);
+  grad.addColorStop(0.32, mid);
+  grad.addColorStop(0.54, horizon);
+  grad.addColorStop(1, horizon);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 32, 256);
+  const t = finish(c);
+  cache.set(key, t);
+  return t;
+}
+
+/**
+ * Equirectangular takoyaki-head texture for the Octopus Chef echoing logo.png:
+ * warm golden-orange batter base, glossy dark-brown scalloped sauce cap dripping
+ * over the crown, and a separate roughness map so the sauce shines while batter stays soft.
+ */
+export function octopusHeadTextures(head: string, sauce: string, outline: string) {
+  const baseKey = `octoHead:${head}:${sauce}:${outline}`;
+  if (cache.has(`${baseKey}:map`)) {
+    return {
+      map: cache.get(`${baseKey}:map`)!,
+      roughnessMap: cache.get(`${baseKey}:rough`)!,
+    };
+  }
+  const w = 512;
+  const h = 256;
+  const [cMap, g] = makeCanvas(w, h);
+  const [cRough, gr] = makeCanvas(w, h);
+  const r = rand(211);
+
+  // Warm orange-golden takoyaki batter gradient
+  const baseGrad = g.createLinearGradient(0, 0, 0, h);
+  baseGrad.addColorStop(0, shiftColor(head, 0, 0.02, 0.04));
+  baseGrad.addColorStop(0.65, head);
+  baseGrad.addColorStop(1, shiftColor(head, -0.01, 0.04, -0.08));
+  g.fillStyle = baseGrad;
+  g.fillRect(0, 0, w, h);
+
+  // Subtle baked takoyaki mottling (soft & storybook, never noisy)
+  for (let i = 0; i < 160; i++) {
+    g.fillStyle = r() > 0.5 ? "rgba(255,236,196,0.08)" : "rgba(155,75,20,0.06)";
+    g.beginPath();
+    g.arc(r() * w, h * 0.42 + r() * h * 0.58, 3 + r() * 9, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // Matte batter base roughness, glossy sauce cap roughness
+  gr.fillStyle = "#b8b8b8";
+  gr.fillRect(0, 0, w, h);
+
+  // Scalloped wavy takoyaki sauce drip covering the top ~42% of the head,
+  // with a deeper signature central drip right above the face (u = 0.5).
+  const dripPath = (ctx: CanvasRenderingContext2D, yShift: number) => {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w, 0);
+    for (let x = w; x >= 0; x -= 4) {
+      const u = x / w; // 0.5 is dead-center front (+z)
+      const wave =
+        Math.sin(u * Math.PI * 10) * 11 +
+        Math.cos(u * Math.PI * 6 + 0.6) * 5;
+      // Signature front drip slightly left of center just like logo.png
+      const frontDrip = Math.exp(-Math.pow((u - 0.47) / 0.065, 2)) * 22;
+      const sideDrip = Math.exp(-Math.pow((u - 0.57) / 0.05, 2)) * 10;
+      const y = h * 0.39 + wave + frontDrip + sideDrip + yShift;
+      ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  };
+
+  // Soft cocoa rim shadow underneath the sauce edge for crisp logo readability
+  dripPath(g, 5);
+  g.fillStyle = outline;
+  g.globalAlpha = 0.42;
+  g.fill();
+  g.globalAlpha = 1;
+
+  // Main rich glossy takoyaki sauce cap
+  dripPath(g, 0);
+  const sauceGrad = g.createLinearGradient(0, 0, 0, h * 0.52);
+  sauceGrad.addColorStop(0, shiftColor(sauce, 0.004, 0.05, 0.04));
+  sauceGrad.addColorStop(0.7, sauce);
+  sauceGrad.addColorStop(1, shiftColor(sauce, 0, 0.02, -0.05));
+  g.fillStyle = sauceGrad;
+  g.fill();
+
+  // Glossy-satin roughness on the sauce region (avoids blowing out white glare over mayo)
+  dripPath(gr, 0);
+  gr.fillStyle = "#5c5c5c";
+  gr.fill();
+
+  const map = finish(cMap);
+  const roughnessMap = finish(cRough, { linear: true });
+  cache.set(`${baseKey}:map`, map);
+  cache.set(`${baseKey}:rough`, roughnessMap);
+  return { map, roughnessMap };
 }

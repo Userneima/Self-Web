@@ -7,11 +7,25 @@ import { body, colors, front, noren as N, postTop } from "../config";
 import { useScene } from "../context";
 import { norenFabricTexture, woodPBR } from "../textures";
 
-// Three indigo aizome linen panels hanging from a wooden rod via cloth loops
-// (chichi). Zero characters on the fabric; the lower hem ripples in the breeze.
+// Three bright warm-linen noren panels with traditional Japanese seigaiha waves
+// and geometric crests (zero text), softly uplit at night so they read crisply,
+// rippling gently in the breeze and fluttering briskly when tapped.
 export default function Noren() {
-  const { reduce } = useScene();
-  const fabric = useMemo(() => norenFabricTexture(colors.noren, colors.norenHem), []);
+  const { reduce, isDay } = useScene();
+  const fabrics = useMemo(
+    () =>
+      [0, 1, 2].map((variant) =>
+        norenFabricTexture(
+          colors.noren,
+          colors.norenPattern,
+          colors.norenAccent,
+          colors.norenGold,
+          colors.norenHem,
+          variant,
+        ),
+      ),
+    [],
+  );
   const rodWood = useMemo(() => woodPBR(colors.wood, 2, [2, 1], 67, true), []);
 
   const total = N.count * N.panelWidth + (N.count - 1) * N.gap;
@@ -36,7 +50,14 @@ export default function Noren() {
       {/* Panels suspended below the rod */}
       <group position={[0, -N.panelHeight / 2 - 0.02, 0]}>
         {xs.map((x, i) => (
-          <Panel key={x} x={x} phase={i * 1.35} still={reduce} fabric={fabric} />
+          <Panel
+            key={x}
+            x={x}
+            phase={i * 1.35}
+            still={reduce}
+            isDay={isDay}
+            fabric={fabrics[i]}
+          />
         ))}
       </group>
     </group>
@@ -47,30 +68,49 @@ function Panel({
   x,
   phase,
   still,
+  isDay,
   fabric,
 }: {
   x: number;
   phase: number;
   still: boolean;
+  isDay: boolean;
   fabric: THREE.Texture;
 }) {
-  const geo = useMemo(() => new THREE.PlaneGeometry(N.panelWidth, N.panelHeight, 14, 10), []);
+  const geo = useMemo(() => new THREE.PlaneGeometry(N.panelWidth, N.panelHeight, 10, 6), []);
   const base = useMemo(() => Float32Array.from(geo.attributes.position.array), [geo]);
   const mesh = useRef<THREE.Mesh>(null);
+  const clickStart = useRef<number | null>(null);
+  const clockRef = useRef(0);
 
   useFrame(({ clock }) => {
-    if (still) return;
-    const pos = geo.attributes.position as THREE.BufferAttribute;
     const time = clock.elapsedTime;
+    clockRef.current = time;
+
+    let kick = 0;
+    if (clickStart.current !== null) {
+      const dt = time - clickStart.current;
+      if (dt > 2.2) {
+        clickStart.current = null;
+      } else {
+        kick = Math.exp(-dt * N.clickDecay) * Math.sin(dt * 11) * (still ? N.clickKick * 0.35 : N.clickKick);
+      }
+    }
+
+    if (still && kick === 0) return;
+
+    const pos = geo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
       const bx = base[i * 3];
       const by = base[i * 3 + 1];
       // 0 at the top edge, 1 at the bottom: only the lower cloth sways.
       const free = (N.panelHeight / 2 - by) / N.panelHeight;
-      const wave =
-        Math.sin(time * 1.45 + phase + bx * 3.8) * N.sway +
-        Math.sin(time * 2.3 + phase * 1.4 - bx * 2.1) * (N.sway * 0.25);
-      pos.setZ(i, wave * free * free);
+      const idleWave = still
+        ? 0
+        : Math.sin(time * 1.45 + phase + bx * 3.8) * N.sway +
+          Math.sin(time * 2.3 + phase * 1.4 - bx * 2.1) * (N.sway * 0.25);
+      const tapWave = kick * Math.cos(bx * 2.4);
+      pos.setZ(i, (idleWave + tapWave) * free * free);
     }
     pos.needsUpdate = true;
     geo.computeVertexNormals();
@@ -87,8 +127,30 @@ function Panel({
           <meshStandardMaterial color={colors.norenLoop} roughness={0.92} />
         </mesh>
       ))}
-      <mesh ref={mesh} geometry={geo} receiveShadow>
-        <meshStandardMaterial map={fabric} roughness={0.94} side={THREE.DoubleSide} />
+      <mesh
+        ref={mesh}
+        geometry={geo}
+        receiveShadow
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          document.body.style.cursor = "pointer";
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = "";
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          clickStart.current = clockRef.current;
+        }}
+      >
+        <meshStandardMaterial
+          map={fabric}
+          emissive={colors.norenGlowNight}
+          emissiveMap={fabric}
+          emissiveIntensity={isDay ? N.emissiveDay : N.emissiveNight}
+          roughness={0.88}
+          side={THREE.DoubleSide}
+        />
       </mesh>
     </group>
   );

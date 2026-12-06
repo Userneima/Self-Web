@@ -4,7 +4,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
-import { colors, counterTop, griddle as G, takoyaki as K } from "../config";
+import { colors, counterTop, griddle as G, octopusChef as O, takoyaki as K } from "../config";
 import { useScene } from "../context";
 import { batterTexture, castIronPBR, sauceCapTexture } from "../textures";
 
@@ -124,7 +124,13 @@ export default function Griddle({
       ))}
 
       {xsBack.map((x, i) => (
-        <Ball key={`b${x}`} position={[x, surface, backZ]} done={false} seed={i + 1} />
+        <Ball
+          key={`b${x}`}
+          position={[x, surface, backZ]}
+          done={false}
+          seed={i + 1}
+          flippedByChef={i === G.flipBallIndex}
+        />
       ))}
       {balls.map((b, i) => {
         const at = ballPosition(i, balls.length);
@@ -150,6 +156,7 @@ function Ball({
   done,
   seed,
   active = false,
+  flippedByChef = false,
   onOver,
   onOut,
   onClick,
@@ -158,6 +165,7 @@ function Ball({
   done: boolean;
   seed: number;
   active?: boolean;
+  flippedByChef?: boolean;
   onOver?: () => void;
   onOut?: () => void;
   onClick?: () => void;
@@ -176,15 +184,29 @@ function Ball({
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
     if (lift.current) {
-      const k = Math.min(1, dt * (reduce ? 60 : 9.5));
-      const targetY = active ? K.hoverLift : 0;
-      const s = active ? K.hoverScale : 1;
-      lift.current.position.y += (targetY - lift.current.position.y) * k;
-      lift.current.scale.lerp(scaleTarget.current.set(s, s, s), k);
-      const targetRotY = active && !reduce ? Math.sin(t * 2.4) * 0.22 : (seed % 3 - 1) * 0.14;
-      const targetRotX = active && !reduce ? 0.14 : 0;
-      lift.current.rotation.y += (targetRotY - lift.current.rotation.y) * k;
-      lift.current.rotation.x += (targetRotX - lift.current.rotation.x) * k;
+      if (flippedByChef && !reduce) {
+        const flipPhase = (t % O.flipCycleSeconds) / O.flipCycleSeconds;
+        if (flipPhase > 0.5 && flipPhase < 0.86) {
+          const u = (flipPhase - 0.5) / 0.36;
+          lift.current.position.y = Math.sin(u * Math.PI) * 0.042;
+          lift.current.rotation.z = u * Math.PI;
+          lift.current.rotation.x = Math.sin(u * Math.PI) * 0.45;
+        } else {
+          lift.current.position.y = 0;
+          lift.current.rotation.z = 0;
+          lift.current.rotation.x = 0;
+        }
+      } else {
+        const k = Math.min(1, dt * (reduce ? 60 : 9.5));
+        const targetY = active ? K.hoverLift : 0;
+        const s = active ? K.hoverScale : 1;
+        lift.current.position.y += (targetY - lift.current.position.y) * k;
+        lift.current.scale.lerp(scaleTarget.current.set(s, s, s), k);
+        const targetRotY = active && !reduce ? Math.sin(t * 2.4) * 0.22 : (seed % 3 - 1) * 0.14;
+        const targetRotX = active && !reduce ? 0.14 : 0;
+        lift.current.rotation.y += (targetRotY - lift.current.rotation.y) * k;
+        lift.current.rotation.x += (targetRotX - lift.current.rotation.x) * k;
+      }
     }
     // Gentle curling dance of katsuobushi bonito flakes in the heat.
     if (flakesRef.current && !reduce) {
@@ -239,8 +261,8 @@ function Ball({
       >
         {/* Generous invisible hit sphere, outside the lifting group so it never moves */}
         {interactive && (
-          <mesh position={[0, r * 0.68, 0]} visible={false}>
-            <sphereGeometry args={[r * 1.55, 8, 8]} />
+          <mesh position={[0, r * 0.56, 0]} visible={false}>
+            <sphereGeometry args={[r * 1.3, 8, 8]} />
           </mesh>
         )}
         <group ref={lift}>

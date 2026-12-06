@@ -1,24 +1,26 @@
 "use client";
 
-// Puts the parts together: camera, procedural IBL environment, lights, the
-// stall and its surroundings. The page (Stall3D.tsx) owns state and navigation;
-// this file only draws and reports hovers and clicks.
+// Puts the parts together: camera, procedural IBL environment, day/night lights,
+// the stall, the Octopus Chef, and its surroundings. The page (Stall3D.tsx)
+// owns state and navigation; this file only draws and reports hovers and clicks.
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Environment, Html, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
 import { camera as C, colors, lanterns, lights } from "./config";
 import { SceneCtx, type SceneInfo } from "./context";
+import { getGoldenFactor } from "./timeOfDay";
 import Body from "./parts/Body";
 import Roof from "./parts/Roof";
 import Signboard from "./parts/Signboard";
 import Noren from "./parts/Noren";
 import Lantern from "./parts/Lantern";
 import Griddle, { ballPosition, type BallInfo } from "./parts/Griddle";
+import OctopusChef from "./parts/OctopusChef";
 import MenuBoard, { type MenuItem } from "./parts/MenuBoard";
 import { FrontPlate, Stools, Wheel } from "./parts/Props";
-import { Ground, Moon, NightEmbers, Stars, Steam } from "./parts/World";
+import { CelestialBody, DayClouds, Ground, NightEmbers, SkyDome, Stars, Steam } from "./parts/World";
 
 export type SceneProps = {
   info: SceneInfo;
@@ -31,11 +33,15 @@ export type SceneProps = {
   onBall: (i: number, at: THREE.Vector3) => void;
   onSign: (at: THREE.Vector3) => void;
   onMenu: (href: string, at: THREE.Vector3) => void;
+  onToggleDayNight: () => void;
   onMiss: () => void;
   onReady?: () => void;
 };
 
 export default function Scene(p: SceneProps) {
+  const { isDay, celestialProgress, mode } = p.info;
+  const golden = getGoldenFactor(celestialProgress, mode);
+
   useEffect(() => {
     p.onReady?.();
     return () => {
@@ -43,58 +49,114 @@ export default function Scene(p: SceneProps) {
     };
   }, [p.onReady]);
 
+  const palette = isDay ? lights.day : lights.night;
+
+  // Horizon fog colour blends subtly warmer near dawn/dusk in daytime.
+  const fogColor = useMemo(() => {
+    if (!isDay) return colors.sky;
+    return new THREE.Color(colors.groundEdgeDay)
+      .lerp(new THREE.Color(colors.skyGoldenHorizon), golden * 0.45)
+      .getStyle();
+  }, [isDay, golden]);
+
+  // Celestial directional light tracks the arc horizontally so shadows feel alive.
+  const sunLightColor = useMemo(() => {
+    if (!isDay) return lights.night.celestial.color;
+    return new THREE.Color(lights.day.celestial.color)
+      .lerp(new THREE.Color(lights.day.celestial.goldenColor), golden * 0.65)
+      .getStyle();
+  }, [isDay, golden]);
+
+  const arcX = -4.8 + celestialProgress * 9.6;
+  const arcY = 4.6 + Math.sin(celestialProgress * Math.PI) * 3.4;
+  const celestialLightPos: [number, number, number] = isDay
+    ? [arcX * 0.85, arcY, 5.2]
+    : [arcX, arcY, -2.5];
+
   return (
     <Canvas
       shadows={{ type: THREE.PCFShadowMap }}
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
       camera={{ fov: C.fov, position: C.position, near: 0.1, far: 80 }}
       gl={{
         antialias: true,
         toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: lights.exposure,
+        toneMappingExposure: palette.exposure,
       }}
       onPointerMissed={p.onMiss}
       style={{ touchAction: "manipulation" }}
     >
       <SceneCtx.Provider value={p.info}>
-        <color attach="background" args={[colors.sky]} />
-        <fog attach="fog" args={[colors.sky, 11, 24]} />
+        <ExposureSync exposure={palette.exposure} />
+        <color attach="background" args={[isDay ? colors.skyDay : colors.sky]} />
+        <fog attach="fog" args={[fogColor, 11, 24]} />
         <CameraRig zoomTo={p.zoomTo} still={p.info.reduce} />
 
-        {/* Local procedural IBL (no external HDR downloads) for realistic wood, iron & glaze reflections. */}
-        <Environment resolution={256} frames={1}>
-          <Lightformer form="ring" intensity={0.7} color="#586ea8" position={[0, 8, -2]} rotation={[Math.PI / 2, 0, 0]} scale={[14, 14, 1]} />
-          <Lightformer form="rect" intensity={1.3} color="#c2d6ff" position={[-6, 5, -3]} rotation={[0, Math.PI / 3, 0]} scale={[6, 4, 1]} />
-          <Lightformer form="circle" intensity={2.2} color="#ffbe73" position={[0, 2.1, 2.5]} scale={[3.2, 3.2, 1]} />
-          <Lightformer form="rect" intensity={0.45} color="#4d2c36" position={[0, -3, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[16, 16, 1]} />
+        {/* Local procedural IBL (no external HDR downloads) switching cleanly between night and day. */}
+        <Environment key={isDay ? "env-day" : "env-night"} resolution={256} frames={1}>
+          {isDay ? (
+            <>
+              <Lightformer form="ring" intensity={1.8} color="#9ad4ff" position={[0, 8, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[16, 16, 1]} />
+              <Lightformer form="circle" intensity={2.4} color="#fff3d2" position={[4, 6, 4]} scale={[5, 5, 1]} />
+              <Lightformer form="rect" intensity={1.1} color="#e8f4ff" position={[-6, 4, 3]} rotation={[0, Math.PI / 3, 0]} scale={[8, 5, 1]} />
+              <Lightformer form="rect" intensity={0.75} color="#c8baa0" position={[0, -3, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[16, 16, 1]} />
+            </>
+          ) : (
+            <>
+              <Lightformer form="ring" intensity={0.7} color="#586ea8" position={[0, 8, -2]} rotation={[Math.PI / 2, 0, 0]} scale={[14, 14, 1]} />
+              <Lightformer form="rect" intensity={1.3} color="#c2d6ff" position={[-6, 5, -3]} rotation={[0, Math.PI / 3, 0]} scale={[6, 4, 1]} />
+              <Lightformer form="circle" intensity={2.2} color="#ffbe73" position={[0, 2.1, 2.5]} scale={[3.2, 3.2, 1]} />
+              <Lightformer form="rect" intensity={0.45} color="#4d2c36" position={[0, -3, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[16, 16, 1]} />
+            </>
+          )}
         </Environment>
 
-        <ambientLight intensity={lights.ambient} />
-        <hemisphereLight args={[lights.hemisphere.sky, lights.hemisphere.ground, lights.hemisphere.intensity]} />
-        {/* Cool moonlight rim separating roof tiles and stall silhouette from the night sky. */}
-        <directionalLight position={lights.moon.position} color={lights.moon.color} intensity={lights.moon.intensity} />
-        {/* Soft warm key casting gentle shadows across the wood and flagstones. */}
+        <ambientLight intensity={palette.ambient} />
+        <hemisphereLight args={[palette.hemisphere.sky, palette.hemisphere.ground, palette.hemisphere.intensity]} />
+
+        {/* Single shadow-casting key light: warm sunlight in day, cozy stall key at night */}
         <directionalLight
-          position={lights.warm.position}
-          color={lights.warm.color}
-          intensity={lights.warm.intensity}
+          position={isDay ? celestialLightPos : palette.warm.position}
+          color={isDay ? sunLightColor : palette.warm.color}
+          intensity={isDay ? palette.celestial.intensity : palette.warm.intensity}
           castShadow
           shadow-mapSize={[1024, 1024]}
           shadow-radius={3.5}
-          shadow-camera-left={-4.5}
-          shadow-camera-right={4.5}
-          shadow-camera-top={4.5}
+          shadow-camera-left={-4.8}
+          shadow-camera-right={4.8}
+          shadow-camera-top={4.8}
           shadow-camera-bottom={-1.5}
           shadow-bias={-0.0004}
           shadow-normalBias={0.02}
         />
-        {/* Subtle warm bounce on the wheel & left side of the stall. */}
-        <directionalLight position={lights.fillFront.position} color={lights.fillFront.color} intensity={lights.fillFront.intensity} />
 
+        {/* Secondary directional light: cool moonlight rim at night, gentle warm bounce in day */}
+        <directionalLight
+          position={isDay ? palette.warm.position : celestialLightPos}
+          color={isDay ? palette.warm.color : sunLightColor}
+          intensity={isDay ? palette.warm.intensity : palette.celestial.intensity}
+        />
+
+        {/* Soft front-left fill separating the cart wheel and wood grain */}
+        <directionalLight position={palette.fillFront.position} color={palette.fillFront.color} intensity={palette.fillFront.intensity} />
+
+        <SkyDome />
         <Ground />
-        {/* Baked once on mount (frames=1) so soft ground contact shadows cost zero per-frame GPU work. */}
-        <ContactShadows frames={1} position={[0.35, 0.006, 0.25]} scale={9.5} blur={2.4} opacity={0.62} far={3.2} color="#09050e" />
-        <NarrowAware>{(narrow) => <Moon narrow={narrow} />}</NarrowAware>
+        {/* Baked once per mode (frames=1) so soft ground contact shadows cost zero per-frame GPU work. */}
+        <ContactShadows
+          key={isDay ? "cs-day" : "cs-night"}
+          frames={1}
+          position={[0.35, 0.006, 0.25]}
+          scale={9.5}
+          blur={2.4}
+          opacity={isDay ? 0.42 : 0.62}
+          far={3.2}
+          color={isDay ? colors.contactShadowDay : colors.contactShadowNight}
+        />
+        <NarrowAware>
+          {(narrow) => <CelestialBody narrow={narrow} onToggle={p.onToggleDayNight} />}
+        </NarrowAware>
+        <DayClouds />
         <Stars />
         <NightEmbers />
 
@@ -106,6 +168,7 @@ export default function Scene(p: SceneProps) {
           <Lantern key={i} position={pos} phase={i * 1.7} />
         ))}
         <Griddle balls={p.balls} hover={p.hover} onHover={p.onHover} onSelect={p.onBall} />
+        <OctopusChef />
         <Steam />
         <FrontPlate />
         <Wheel />
@@ -133,6 +196,14 @@ export default function Scene(p: SceneProps) {
       </SceneCtx.Provider>
     </Canvas>
   );
+}
+
+function ExposureSync({ exposure }: { exposure: number }) {
+  const { gl } = useThree();
+  useEffect(() => {
+    gl.toneMappingExposure = exposure;
+  }, [gl, exposure]);
+  return null;
 }
 
 // Keeps the whole stall in frame for any screen shape, nudges the view with

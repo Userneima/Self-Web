@@ -1,17 +1,25 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { projects } from "@/content/resume";
 import { showStory } from "@/content/story";
 import { useLang, type T } from "@/lib/lang";
 import { BallLabel, StallFooter, StallHeader, contactHref, sizzle } from "@/components/stall-shared";
+import {
+  getCelestialProgress,
+  getLocalHours,
+  getNaturalMode,
+  readStoredMode,
+  writeStoredMode,
+  type DayNightMode,
+} from "@/components/stall3d/timeOfDay";
 
-// The landing screen: a takoyaki stall at night, drawn as one inline SVG
-// (viewBox 1200 x 800). Interactive spots are HTML buttons laid over the
-// drawing at the same percentages, so they are keyboard and screen-reader
-// friendly. Clicking one pushes the "camera" into that spot, then navigates.
+// The 2D fallback landing screen: a takoyaki stall drawn as one inline SVG
+// (viewBox 1200 x 800), with matching day/night mode, patterned noren, cartoon
+// octopus chef, and clean title-only signboard. Interactive spots are HTML
+// buttons laid over the drawing at the same percentages.
 
 const W = 1200;
 const H = 800;
@@ -96,13 +104,13 @@ function Takoyaki({ ball, lifted }: { ball: Ball; lifted: boolean }) {
   );
 }
 
-function Lantern({ x }: { x: number }) {
+function Lantern({ x, isDay }: { x: number; isDay: boolean }) {
   const top = 204;
   return (
     <g className="lantern" style={{ transformOrigin: `${x}px ${top}px`, transformBox: "view-box" }}>
-      <circle cx={x} cy={262} r={80} fill="url(#lanternGlow)" className="glow" />
+      {!isDay && <circle cx={x} cy={262} r={80} fill="url(#lanternGlow)" className="glow" />}
       <line x1={x} y1={top} x2={x} y2={226} stroke="#2a1a12" strokeWidth={2} />
-      <ellipse cx={x} cy={262} rx={28} ry={36} fill="#d6452e" />
+      <ellipse cx={x} cy={262} rx={28} ry={36} fill={isDay ? "#d95736" : "#d6452e"} />
       {[244, 256, 268, 280].map((ry) => (
         <path key={ry} d={`M${x - 26},${ry} Q${x},${ry + 5} ${x + 26},${ry}`} stroke="#a3301f" strokeWidth={1.2} fill="none" opacity={0.7} />
       ))}
@@ -119,15 +127,45 @@ export default function Stall() {
   const [hover, setHover] = useState<number | null>(null);
   const [zoom, setZoom] = useState<Zoom>(null);
   const [sound, setSound] = useState(false);
+  const [mode, setMode] = useState<DayNightMode>("night");
+  const [realHours, setRealHours] = useState<number>(21);
   const audio = useRef<AudioContext | null>(null);
   const timer = useRef<number | null>(null);
-  // Which ball a touch tap has already opened the label for. Kept apart from
-  // `hover` because Chromium fires mouseenter/focus before click on a tap,
-  // which would otherwise make the first tap look like the second.
+  // Which ball a touch tap has already opened the label for.
   const armed = useRef<number | null>(null);
 
   useEffect(() => () => {
     if (timer.current) window.clearTimeout(timer.current);
+  }, []);
+
+  useEffect(() => {
+    const syncClock = () => {
+      const nowHours = getLocalHours();
+      setRealHours(nowHours);
+      const stored = readStoredMode();
+      setMode(stored ?? getNaturalMode(nowHours));
+    };
+    syncClock();
+    const id = window.setInterval(() => {
+      const nowHours = getLocalHours();
+      setRealHours(nowHours);
+      if (!readStoredMode()) setMode(getNaturalMode(nowHours));
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const isDay = mode === "day";
+  const celestialProgress = useMemo(() => getCelestialProgress(realHours, mode), [realHours, mode]);
+  // Arc in SVG 1200x800 viewBox: left low (140, 175) -> center high (600, 26) -> right low (1060, 175)
+  const celX = 140 + 920 * celestialProgress;
+  const celY = 175 - 122 * Math.pow(Math.sin(celestialProgress * Math.PI), 0.7);
+
+  const toggleDayNight = useCallback(() => {
+    setMode((prev) => {
+      const next: DayNightMode = prev === "day" ? "night" : "day";
+      writeStoredMode(next);
+      return next;
+    });
   }, []);
 
   function enter(i: number) {
@@ -172,236 +210,287 @@ export default function Stall() {
   const hovered = hover !== null ? balls[hover] : null;
 
   return (
-    <main className="relative flex h-[100svh] flex-col overflow-hidden bg-[#141020] text-[#f2ede4]">
-      <StallHeader sound={sound} onToggleSound={toggleSound} />
+    <main
+      className="relative flex h-[100svh] flex-col overflow-hidden transition-colors duration-500"
+      style={{
+        background: isDay
+          ? "linear-gradient(180deg, #6ab2e8 0%, #9cd1f5 52%, #dceef9 100%)"
+          : "#141020",
+        color: isDay ? "#2c2219" : "#f2ede4",
+      }}
+    >
+      <StallHeader sound={sound} onToggleSound={toggleSound} isDay={isDay} />
 
       <div className="relative flex-1">
         {/* Outer box centres the scene; the inner one scales for the push-in
             (Framer Motion owns the inner transform, so centring can't live there). */}
         <div className="absolute left-1/2 top-1/2 aspect-[3/2] w-[max(80%,720px)] max-w-[min(1040px,110svh)] -translate-x-1/2 -translate-y-1/2">
-        <motion.div
-          className="absolute inset-0"
-          animate={zoom ? { scale: 3.2 } : { scale: 1 }}
-          transition={{ duration: 0.85, ease: [0.65, 0, 0.35, 1] }}
-          style={{ transformOrigin: zoom ? `${pct(zoom.x, W)} ${pct(zoom.y, H)}` : "50% 50%" }}
-        >
-          <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
-            <defs>
-              <radialGradient id="warm" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stopColor="#ffae5a" stopOpacity="0.32" />
-                <stop offset="100%" stopColor="#ffae5a" stopOpacity="0" />
-              </radialGradient>
-              <radialGradient id="lanternGlow">
-                <stop offset="0%" stopColor="#ff7a45" stopOpacity="0.45" />
-                <stop offset="100%" stopColor="#ff7a45" stopOpacity="0" />
-              </radialGradient>
-              <radialGradient id="moonGlow">
-                <stop offset="30%" stopColor="#f3e6c4" stopOpacity="0.14" />
-                <stop offset="100%" stopColor="#f3e6c4" stopOpacity="0" />
-              </radialGradient>
-              <radialGradient id="ball" cx="35%" cy="30%" r="75%">
-                <stop offset="0%" stopColor="#e7ab5c" />
-                <stop offset="100%" stopColor="#9c5a22" />
-              </radialGradient>
-              <radialGradient id="batter" cx="35%" cy="30%" r="75%">
-                <stop offset="0%" stopColor="#f6e0a8" />
-                <stop offset="100%" stopColor="#d4ab62" />
-              </radialGradient>
-              <linearGradient id="backwall" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#5a3820" />
-                <stop offset="100%" stopColor="#2e1c11" />
-              </linearGradient>
-            </defs>
+          <motion.div
+            className="absolute inset-0"
+            animate={zoom ? { scale: 3.2 } : { scale: 1 }}
+            transition={{ duration: 0.85, ease: [0.65, 0, 0.35, 1] }}
+            style={{ transformOrigin: zoom ? `${pct(zoom.x, W)} ${pct(zoom.y, H)}` : "50% 50%" }}
+          >
+            <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full overflow-visible" aria-hidden>
+              <defs>
+                <radialGradient id="warm" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stopColor="#ffae5a" stopOpacity={isDay ? "0.1" : "0.32"} />
+                  <stop offset="100%" stopColor="#ffae5a" stopOpacity="0" />
+                </radialGradient>
+                <radialGradient id="lanternGlow">
+                  <stop offset="0%" stopColor="#ff7a45" stopOpacity="0.45" />
+                  <stop offset="100%" stopColor="#ff7a45" stopOpacity="0" />
+                </radialGradient>
+                <radialGradient id="moonGlow">
+                  <stop offset="30%" stopColor={isDay ? "#ffe28a" : "#f3e6c4"} stopOpacity={isDay ? "0.42" : "0.14"} />
+                  <stop offset="100%" stopColor={isDay ? "#ffe28a" : "#f3e6c4"} stopOpacity="0" />
+                </radialGradient>
+                <radialGradient id="ball" cx="35%" cy="30%" r="75%">
+                  <stop offset="0%" stopColor="#e7ab5c" />
+                  <stop offset="100%" stopColor="#9c5a22" />
+                </radialGradient>
+                <radialGradient id="batter" cx="35%" cy="30%" r="75%">
+                  <stop offset="0%" stopColor="#f6e0a8" />
+                  <stop offset="100%" stopColor="#d4ab62" />
+                </radialGradient>
+                <linearGradient id="backwall" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={isDay ? "#8c5b34" : "#5a3820"} />
+                  <stop offset="100%" stopColor={isDay ? "#5c391e" : "#2e1c11"} />
+                </linearGradient>
+              </defs>
 
-            {/* Sky */}
-            <circle cx={150} cy={110} r={90} fill="url(#moonGlow)" />
-            <circle cx={150} cy={110} r={32} fill="#f3e6c4" opacity={0.85} />
-            {[
-              [80, 230], [260, 60], [380, 150], [820, 70], [1010, 160], [1120, 60], [960, 300], [60, 400],
-            ].map(([sx, sy], i) => (
-              <circle key={i} cx={sx} cy={sy} r={1.6} fill="#f2ede4" className="star" style={{ animationDelay: `${i * 0.7}s` }} />
-            ))}
+              {/* Sky: Sun or Moon along time-of-day arc + stars (night) or clouds (day) */}
+              <circle cx={celX} cy={celY} r={isDay ? 98 : 90} fill="url(#moonGlow)" />
+              <circle cx={celX} cy={celY} r={32} fill={isDay ? "#ffd252" : "#f3e6c4"} opacity={isDay ? 0.98 : 0.85} />
+              {!isDay ? (
+                [
+                  [80, 230], [260, 60], [380, 150], [820, 70], [1010, 160], [1120, 60], [960, 300], [60, 400],
+                ].map(([sx, sy], i) => (
+                  <circle key={i} cx={sx} cy={sy} r={1.6} fill="#f2ede4" className="star" style={{ animationDelay: `${i * 0.7}s` }} />
+                ))
+              ) : (
+                <g opacity={0.78} fill="#fffdf7">
+                  <ellipse cx={230} cy={135} rx={68} ry={22} />
+                  <ellipse cx={265} cy={125} rx={44} ry={20} />
+                  <ellipse cx={960} cy={150} rx={64} ry={20} />
+                  <ellipse cx={928} cy={140} rx={40} ry={18} />
+                </g>
+              )}
 
-            {/* Warm light spilling from the stall, and the ground */}
-            <circle cx={600} cy={400} r={560} fill="url(#warm)" />
-            {/* Ground runs past the drawing so wide screens show no edge. */}
-            <rect x={-3000} y={690} width={7200} height={2000} fill="#100d13" />
-            <ellipse cx={600} cy={698} rx={400} ry={16} fill="#000" opacity={0.5} />
+              {/* Warm light spilling from the stall, and the ground */}
+              <circle cx={600} cy={400} r={560} fill="url(#warm)" />
+              {/* Ground runs past the drawing so wide screens show no edge. */}
+              <rect x={-3000} y={690} width={7200} height={2000} fill={isDay ? "#d5c7b0" : "#100d13"} />
+              <ellipse cx={600} cy={698} rx={400} ry={16} fill={isDay ? "#6b5c4a" : "#000"} opacity={isDay ? 0.25 : 0.5} />
 
-            {/* Back wall and shelf, seen under the curtain */}
-            <rect x={328} y={196} width={544} height={276} fill="url(#backwall)" />
-            <rect x={350} y={362} width={500} height={8} fill="#6e4426" />
-            <rect x={372} y={322} width={16} height={40} rx={4} fill="#4a2410" />
-            <rect x={374} y={314} width={12} height={10} rx={2} fill="#c9452e" />
-            <rect x={398} y={330} width={14} height={32} rx={4} fill="#f2ead8" />
-            <rect x={400} y={322} width={10} height={10} rx={2} fill="#e0b83a" />
-            <rect x={780} y={334} width={44} height={28} rx={4} fill="#3c6e8a" />
-            <rect x={784} y={328} width={36} height={8} rx={2} fill="#2b4f63" />
-            <rect x={720} y={340} width={40} height={22} rx={3} fill="#c8a06a" />
+              {/* Back wall and shelf, seen under the curtain */}
+              <rect x={328} y={196} width={544} height={276} fill="url(#backwall)" />
+              <rect x={350} y={362} width={500} height={8} fill="#6e4426" />
+              <rect x={372} y={322} width={16} height={40} rx={4} fill="#4a2410" />
+              <rect x={374} y={314} width={12} height={10} rx={2} fill="#c9452e" />
+              <rect x={398} y={330} width={14} height={32} rx={4} fill="#f2ead8" />
+              <rect x={400} y={322} width={10} height={10} rx={2} fill="#e0b83a" />
+              <rect x={780} y={334} width={44} height={28} rx={4} fill="#3c6e8a" />
+              <rect x={784} y={328} width={36} height={8} rx={2} fill="#2b4f63" />
+              <rect x={720} y={340} width={40} height={22} rx={3} fill="#c8a06a" />
 
-            {/* Posts */}
-            <rect x={318} y={150} width={18} height={330} fill="#6e4426" />
-            <rect x={864} y={150} width={18} height={330} fill="#6e4426" />
-
-            {/* Steam over the griddle */}
-            {[500, 600, 700].map((sx, i) => (
-              <path
-                key={sx}
-                className="steam"
-                style={{ animationDelay: `${i * 1.1}s` }}
-                d={`M${sx},388 C${sx - 12},360 ${sx + 14},342 ${sx},312`}
-                stroke="#fff"
-                strokeWidth={7}
-                strokeLinecap="round"
-                fill="none"
-              />
-            ))}
-
-            {/* Counter, griddle and balls */}
-            <rect x={290} y={470} width={620} height={22} rx={3} fill="#b07a46" />
-            <rect x={290} y={488} width={620} height={4} fill="#7e522c" />
-            <rect x={402} y={414} width={396} height={22} rx={8} fill="#3b3b40" />
-            {balls.map((b, i) => (
-              <Takoyaki key={b.x} ball={b} lifted={hover === i} />
-            ))}
-            <rect x={410} y={432} width={380} height={38} rx={4} fill="#26262a" />
-            <rect x={410} y={432} width={380} height={3} fill="#4a4a50" />
-
-            {/* Cabinet */}
-            <rect x={305} y={492} width={590} height={182} fill="#7a4b2a" />
-            {Array.from({ length: 11 }, (_, i) => (
-              <line key={i} x1={354 + i * 49} y1={492} x2={354 + i * 49} y2={674} stroke="#5e381e" strokeWidth={2} />
-            ))}
-            <rect x={500} y={506} width={200} height={92} rx={3} fill="#efe3c8" />
-            <text x={600} y={548} textAnchor="middle" fontSize={t({ zh: "26", en: "22" })} fill="#3a2416" className="svg-serif">
-              {t({ zh: "现烤作品", en: "Fresh projects" })}
-            </text>
-            <text x={600} y={578} textAnchor="middle" fontSize={13} fill="#8a5a34" letterSpacing={t({ zh: "3", en: "1" })}>
-              {t({ zh: "每一颗都是自己做的", en: "every one made by me" })}
-            </text>
-
-            {/* Wheel and leg */}
-            <circle cx={348} cy={668} r={40} fill="none" stroke="#4a2e1c" strokeWidth={10} />
-            {[0, 45, 90, 135].map((a) => (
-              <line
-                key={a}
-                x1={348 + 36 * Math.cos((a * Math.PI) / 180)}
-                y1={668 + 36 * Math.sin((a * Math.PI) / 180)}
-                x2={348 - 36 * Math.cos((a * Math.PI) / 180)}
-                y2={668 - 36 * Math.sin((a * Math.PI) / 180)}
-                stroke="#4a2e1c"
-                strokeWidth={4}
-              />
-            ))}
-            <circle cx={348} cy={668} r={8} fill="#2e1c11" />
-            <rect x={856} y={672} width={18} height={24} fill="#4a2e1c" />
-
-            {/* Stools */}
-            {[430, 790].map((sx) => (
-              <g key={sx}>
-                <rect x={sx - 24} y={612} width={6} height={80} fill="#5e381e" />
-                <rect x={sx + 18} y={612} width={6} height={80} fill="#5e381e" />
-                <ellipse cx={sx} cy={612} rx={36} ry={10} fill="#c48a52" />
-                <ellipse cx={sx} cy={609} rx={36} ry={8} fill="#d29a60" />
+              {/* Cartoon Octopus Chef peeking behind the griddle */}
+              <g transform="translate(600, 355)">
+                <path d="M-38,24 Q-62,32 -56,12" stroke="#f6f0e0" strokeWidth={11} strokeLinecap="round" fill="none" />
+                <path d="M38,24 Q62,32 56,12" stroke="#f6f0e0" strokeWidth={11} strokeLinecap="round" fill="none" />
+                <circle cx={0} cy={0} r={40} fill="#e6943e" stroke="#593524" strokeWidth={3} />
+                <path d="M-39,-6 C-34,-42 34,-42 39,-6 Q26,4 16,-8 Q4,8 -8,-6 Q-22,4 -39,-6 Z" fill="#5e2108" />
+                <polyline points="-22,-18 -10,-30 -2,-17 10,-30 22,-18" fill="none" stroke="#f6f2e4" strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx={-13} cy={6} r={4.5} fill="#593524" />
+                <circle cx={13} cy={6} r={4.5} fill="#593524" />
+                <path d="M-5,13 Q0,19 5,13" fill="none" stroke="#593524" strokeWidth={3} strokeLinecap="round" />
               </g>
-            ))}
 
-            {/* Roof and signboard */}
-            <polygon points="262,198 938,198 896,136 304,136" fill="#4a2c1a" />
-            <rect x={255} y={192} width={690} height={14} fill="#5c3820" />
-            <rect x={300} y={132} width={600} height={8} fill="#3a2214" />
-            <rect x={530} y={110} width={10} height={28} fill="#3a2214" />
-            <rect x={660} y={110} width={10} height={28} fill="#3a2214" />
-            <rect x={470} y={50} width={260} height={74} rx={8} fill="#ead7b2" stroke="#5c3820" strokeWidth={5} />
-            <text x={600} y={94} textAnchor="middle" fontSize={34} fill="#3a2416" className="svg-serif" letterSpacing={6}>
-              章鱼烧
-            </text>
-            <text x={600} y={114} textAnchor="middle" fontSize={12} fill="#8a5a34" letterSpacing={t({ zh: "2", en: "0.5" })}>
-              {t({ zh: "王愉超的摊子 · 点我看简历", en: "Yuchao's stall · click for resume" })}
-            </text>
+              {/* Posts */}
+              <rect x={318} y={150} width={18} height={330} fill="#6e4426" />
+              <rect x={864} y={150} width={18} height={330} fill="#6e4426" />
 
-            {/* Curtain (noren) */}
-            <rect x={330} y={202} width={540} height={5} fill="#2b1a10" />
-            {[0, 1, 2].map((i) => (
-              <g key={i} className="noren" style={{ transformOrigin: `${338 + i * 177 + 85}px 206px`, transformBox: "view-box", animationDelay: `${i * 0.4}s` }}>
-                <rect x={338 + i * 177} y={206} width={170} height={94} fill="#22315c" />
-                <rect x={338 + i * 177} y={294} width={170} height={6} fill="#1a2648" />
-              </g>
-            ))}
+              {/* Steam over the griddle */}
+              {[500, 600, 700].map((sx, i) => (
+                <path
+                  key={sx}
+                  className="steam"
+                  style={{ animationDelay: `${i * 1.1}s` }}
+                  d={`M${sx},388 C${sx - 12},360 ${sx + 14},342 ${sx},312`}
+                  stroke="#fff"
+                  strokeWidth={7}
+                  strokeLinecap="round"
+                  fill="none"
+                />
+              ))}
 
-            <Lantern x={282} />
-            <Lantern x={918} />
+              {/* Counter, griddle and balls */}
+              <rect x={290} y={470} width={620} height={22} rx={3} fill="#b07a46" />
+              <rect x={290} y={488} width={620} height={4} fill="#7e522c" />
+              <rect x={402} y={414} width={396} height={22} rx={8} fill="#3b3b40" />
+              {balls.map((b, i) => (
+                <Takoyaki key={b.x} ball={b} lifted={hover === i} />
+              ))}
+              <rect x={410} y={432} width={380} height={38} rx={4} fill="#26262a" />
+              <rect x={410} y={432} width={380} height={3} fill="#4a4a50" />
 
-            {/* Menu board */}
-            <line x1={988} y1={700} x2={1012} y2={500} stroke="#6e4426" strokeWidth={8} />
-            <line x1={1102} y1={700} x2={1078} y2={500} stroke="#6e4426" strokeWidth={8} />
-            <rect x={975} y={478} width={140} height={172} rx={6} fill="#27302b" stroke="#8a5a34" strokeWidth={8} />
-            <text x={1045} y={514} textAnchor="middle" fontSize={18} fill="#f2ede4" className="svg-serif" letterSpacing={3}>
-              {t({ zh: "今日菜单", en: "MENU" })}
-            </text>
-            <line x1={1000} y1={526} x2={1090} y2={526} stroke="#f2ede4" strokeOpacity={0.35} strokeWidth={1.5} strokeDasharray="4 4" />
-          </svg>
+              {/* Cabinet */}
+              <rect x={305} y={492} width={590} height={182} fill="#7a4b2a" />
+              {Array.from({ length: 11 }, (_, i) => (
+                <line key={i} x1={354 + i * 49} y1={492} x2={354 + i * 49} y2={674} stroke="#5e381e" strokeWidth={2} />
+              ))}
+              <rect x={500} y={506} width={200} height={92} rx={3} fill="#efe3c8" />
+              <text x={600} y={548} textAnchor="middle" fontSize={t({ zh: "26", en: "22" })} fill="#3a2416" className="svg-serif">
+                {t({ zh: "现烤作品", en: "Fresh projects" })}
+              </text>
+              <text x={600} y={578} textAnchor="middle" fontSize={13} fill="#8a5a34" letterSpacing={t({ zh: "3", en: "1" })}>
+                {t({ zh: "每一颗都是自己做的", en: "every one made by me" })}
+              </text>
 
-          {/* Clickable spots, laid over the drawing */}
-          <button
-            onClick={() => go(600, 87, "/resume")}
-            aria-label={t({ zh: "招牌：看简历", en: "Signboard: open resume" })}
-            className="absolute rounded-lg transition-transform hover:scale-[1.04] focus-visible:outline-offset-4"
-            style={{ left: pct(470, W), top: pct(50, H), width: pct(260, W), height: pct(74, H) }}
-          />
-          {balls.map((b, i) => (
+              {/* Wheel and leg */}
+              <circle cx={348} cy={668} r={40} fill="none" stroke="#4a2e1c" strokeWidth={10} />
+              {[0, 45, 90, 135].map((a) => (
+                <line
+                  key={a}
+                  x1={348 + 36 * Math.cos((a * Math.PI) / 180)}
+                  y1={668 + 36 * Math.sin((a * Math.PI) / 180)}
+                  x2={348 - 36 * Math.cos((a * Math.PI) / 180)}
+                  y2={668 - 36 * Math.sin((a * Math.PI) / 180)}
+                  stroke="#4a2e1c"
+                  strokeWidth={4}
+                />
+              ))}
+              <circle cx={348} cy={668} r={8} fill="#2e1c11" />
+              <rect x={856} y={672} width={18} height={24} fill="#4a2e1c" />
+
+              {/* Stools */}
+              {[430, 790].map((sx) => (
+                <g key={sx}>
+                  <rect x={sx - 24} y={612} width={6} height={80} fill="#5e381e" />
+                  <rect x={sx + 18} y={612} width={6} height={80} fill="#5e381e" />
+                  <ellipse cx={sx} cy={612} rx={36} ry={10} fill="#c48a52" />
+                  <ellipse cx={sx} cy={609} rx={36} ry={8} fill="#d29a60" />
+                </g>
+              ))}
+
+              {/* Roof and signboard (title only, no subtitle) */}
+              <polygon points="262,198 938,198 896,136 304,136" fill="#4a2c1a" />
+              <rect x={255} y={192} width={690} height={14} fill="#5c3820" />
+              <rect x={300} y={132} width={600} height={8} fill="#3a2214" />
+              <rect x={530} y={110} width={10} height={28} fill="#3a2214" />
+              <rect x={660} y={110} width={10} height={28} fill="#3a2214" />
+              <rect x={470} y={50} width={260} height={74} rx={8} fill="#ead7b2" stroke="#5c3820" strokeWidth={5} />
+              <text x={600} y={99} textAnchor="middle" fontSize={38} fill="#3a2416" className="svg-serif" letterSpacing={8}>
+                {t({ zh: "章鱼烧", en: "Takoyaki" })}
+              </text>
+
+              {/* Bright warm patterned curtain (noren, zero text) */}
+              <rect x={330} y={202} width={540} height={5} fill="#2b1a10" />
+              {[0, 1, 2].map((i) => {
+                const px = 338 + i * 177;
+                const cx = px + 85;
+                return (
+                  <g key={i} className="noren" style={{ transformOrigin: `${cx}px 206px`, transformBox: "view-box", animationDelay: `${i * 0.4}s` }}>
+                    <rect x={px} y={206} width={170} height={94} fill="#f4e6c8" />
+                    <rect x={px} y={206} width={170} height={5} fill="#2e6b8c" />
+                    <circle cx={cx} cy={240} r={16} fill="none" stroke="#2e6b8c" strokeWidth={2.5} />
+                    <circle cx={cx} cy={240} r={9} fill={i === 1 ? "#d95b38" : "none"} stroke="#d95b38" strokeWidth={2} />
+                    {[0, 1, 2, 3, 4].map((w) => (
+                      <path
+                        key={w}
+                        d={`M${px + 10 + w * 32},292 A16,16 0 0 1 ${px + 42 + w * 32},292`}
+                        fill="none"
+                        stroke="#2e6b8c"
+                        strokeWidth={2.2}
+                      />
+                    ))}
+                    <rect x={px} y={293} width={170} height={7} fill="#255773" />
+                  </g>
+                );
+              })}
+
+              <Lantern x={282} isDay={isDay} />
+              <Lantern x={918} isDay={isDay} />
+
+              {/* Menu board */}
+              <line x1={988} y1={700} x2={1012} y2={500} stroke="#6e4426" strokeWidth={8} />
+              <line x1={1102} y1={700} x2={1078} y2={500} stroke="#6e4426" strokeWidth={8} />
+              <rect x={975} y={478} width={140} height={172} rx={6} fill="#27302b" stroke="#8a5a34" strokeWidth={8} />
+              <text x={1045} y={514} textAnchor="middle" fontSize={18} fill="#f2ede4" className="svg-serif" letterSpacing={3}>
+                {t({ zh: "今日菜单", en: "MENU" })}
+              </text>
+              <line x1={1000} y1={526} x2={1090} y2={526} stroke="#f2ede4" strokeOpacity={0.35} strokeWidth={1.5} strokeDasharray="4 4" />
+            </svg>
+
+            {/* Clickable Moon / Sun toggle */}
             <button
-              key={b.x}
-              onMouseEnter={() => enter(i)}
-              onMouseLeave={() => setHover(null)}
-              onFocus={() => setHover(i)}
-              onBlur={() => {
-                setHover(null);
-                armed.current = null;
-              }}
-              onClick={() => tapBall(i)}
-              aria-label={b.title ? t({ zh: `章鱼烧：${b.title}`, en: `Takoyaki: ${b.title}` }) : t({ zh: "还在烤的章鱼烧", en: "Takoyaki still cooking" })}
-              className="absolute rounded-full"
-              style={{
-                left: pct(b.x - 28, W),
-                top: pct(BALL_Y - 44, H),
-                width: pct(56, W),
-                height: pct(70, H),
-              }}
+              type="button"
+              onClick={toggleDayNight}
+              aria-label={isDay ? t({ zh: "太阳：切到夜晚", en: "Sun: switch to night" }) : t({ zh: "月亮：切到白天", en: "Moon: switch to day" })}
+              className="absolute cursor-pointer rounded-full transition-transform hover:scale-110 focus-visible:outline-offset-4"
+              style={{ left: pct(celX - 44, W), top: pct(celY - 44, H), width: pct(88, W), height: pct(88, H) }}
             />
-          ))}
-          {menu.map((m) => (
-            <button
-              key={m.href}
-              onClick={() => go(1045, m.y, m.href)}
-              className="menu-item absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-serif-zh text-[clamp(11px,1.25vw,17px)] text-[#f2ede4]"
-              style={{ left: pct(1045, W), top: pct(m.y, H) }}
-            >
-              {t(m.label)}
-            </button>
-          ))}
 
-          {/* Label for the ball under the cursor */}
-          <AnimatePresence>
-            {hovered && (
-              <motion.div
-                key={hovered.x}
-                initial={{ opacity: 0, y: "-92%" }}
-                animate={{ opacity: 1, y: "-100%" }}
-                exit={{ opacity: 0, y: "-92%" }}
-                transition={{ duration: 0.18 }}
-                className="pointer-events-none absolute"
-                style={{ left: pct(hovered.x, W), top: pct(BALL_Y - 64, H), x: "-50%" }}
+            {/* Clickable spots, laid over the drawing */}
+            <button
+              onClick={() => go(600, 87, "/resume")}
+              aria-label={t({ zh: "招牌：看简历", en: "Signboard: open resume" })}
+              className="absolute rounded-lg transition-transform hover:scale-[1.04] focus-visible:outline-offset-4"
+              style={{ left: pct(470, W), top: pct(50, H), width: pct(260, W), height: pct(74, H) }}
+            />
+            {balls.map((b, i) => (
+              <button
+                key={b.x}
+                onMouseEnter={() => enter(i)}
+                onMouseLeave={() => setHover(null)}
+                onFocus={() => setHover(i)}
+                onBlur={() => {
+                  setHover(null);
+                  armed.current = null;
+                }}
+                onClick={() => tapBall(i)}
+                aria-label={b.title ? t({ zh: `章鱼烧：${b.title}`, en: `Takoyaki: ${b.title}` }) : t({ zh: "还在烤的章鱼烧", en: "Takoyaki still cooking" })}
+                className="absolute rounded-full"
+                style={{
+                  left: pct(b.x - 28, W),
+                  top: pct(BALL_Y - 44, H),
+                  width: pct(56, W),
+                  height: pct(70, H),
+                }}
+              />
+            ))}
+            {menu.map((m) => (
+              <button
+                key={m.href}
+                onClick={() => go(1045, m.y, m.href)}
+                className="menu-item absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-serif-zh text-[clamp(11px,1.25vw,17px)] text-[#f2ede4]"
+                style={{ left: pct(1045, W), top: pct(m.y, H) }}
               >
-                <BallLabel ball={hovered} />
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </motion.div>
+                {t(m.label)}
+              </button>
+            ))}
+
+            {/* Label for the ball under the cursor */}
+            <AnimatePresence>
+              {hovered && (
+                <motion.div
+                  key={hovered.x}
+                  initial={{ opacity: 0, y: "-92%" }}
+                  animate={{ opacity: 1, y: "-100%" }}
+                  exit={{ opacity: 0, y: "-92%" }}
+                  transition={{ duration: 0.18 }}
+                  className="pointer-events-none absolute"
+                  style={{ left: pct(hovered.x, W), top: pct(BALL_Y - 64, H), x: "-50%" }}
+                >
+                  <BallLabel ball={hovered} />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
         </div>
       </div>
 
-      <StallFooter />
+      <StallFooter isDay={isDay} />
 
       {/* Fade to the resume's paper colour at the end of the push-in. */}
       <AnimatePresence>

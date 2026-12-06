@@ -8,8 +8,20 @@ import type { T } from "@/lib/lang";
 
 export const colors = {
   sky: "#141020", // page background & night horizon fog
-  groundCenter: "#342430", // warm lit flagstone under the stall
+  skyZenithNight: "#0c0916",
+  skyHorizonNight: "#141020",
+  skyDay: "#7ac0ef", // clear daytime background & horizon fog
+  skyZenithDay: "#4397e0",
+  skyMidDay: "#82c5f2",
+  skyHorizonDay: "#c4d8e6",
+  skyGoldenHorizon: "#f6c99b", // warm dawn/dusk horizon tint
+  cloudDay: "#fffdf7",
+  groundCenter: "#342430", // warm lit flagstone under the stall (night)
   groundEdge: "#141020",
+  groundCenterDay: "#bea88c", // sun-warmed sandstone paving (day)
+  groundEdgeDay: "#c4d8e6",
+  contactShadowNight: "#09050e",
+  contactShadowDay: "#483a2e",
   wood: "#be7e46", // main stall cedar planks
   woodDark: "#5e3820", // trims, posts, beams, frames
   woodLight: "#deb27c", // hinoki countertop, stools
@@ -23,10 +35,15 @@ export const colors = {
   ironRim: "#676d7b", // glossy oiled well rims
   brass: "#c89650", // rivets, hinges, accents
   ember: "#ff6d28", // subtle burner heat peeking under griddle
-  noren: "#243260", // indigo aizome linen curtain
-  norenHem: "#1a2548",
-  norenLoop: "#e7dec9",
+  noren: "#f3e4c4", // bright warm linen curtain base
+  norenPattern: "#255e7e", // crisp indigo-teal seigaiha waves
+  norenAccent: "#d95634", // warm coral-vermilion crest accent
+  norenGold: "#c98b34", // subtle golden geometric highlight
+  norenHem: "#1e4d69", // stitched indigo bottom hem
+  norenLoop: "#efe4cc",
+  norenGlowNight: "#ffca80", // gentle warm interior backlight tint at night
   lantern: "#e35024", // outer vermilion paper
+  lanternDay: "#dd5b34", // bright sunlit vermilion paper (unlit)
   lanternCore: "#ffd47e", // glowing warm bulb core
   lanternCap: "#231610",
   plate: "#f0e1c2", // warm washi/wood cream signs
@@ -43,7 +60,20 @@ export const colors = {
   aonori: "#4a8030", // green seaweed flecks
   bonito: "#eeb98b", // dancing katsuobushi flakes
   moon: "#f8e7b8",
+  sun: "#ffd252",
+  sunCore: "#fffbe2",
+  sunRim: "#ffa634",
   bulbGlow: "#ffbe6b", // interior tungsten bulb
+  // Octopus chef palette echoing public/images/logo.png
+  octopusHead: "#e6943e", // warm golden-orange takoyaki head
+  octopusSauce: "#5e2108", // rich dark glossy sauce drip
+  octopusMayo: "#f6f2e4", // creamy white zigzag sauce ribbon
+  octopusOutline: "#593524", // dark cocoa eyes & smile
+  octopusCheek: "#ea7a5a", // soft rosy blush
+  octopusTentacle: "#f6f0e0", // creamy ivory tentacles
+  octopusSucker: "#e3d3b8", // subtle warm underside tint
+  pickHandle: "#c78642", // wooden takoyaki pick handle
+  pickNeedle: "#d8dde6", // polished steel skewer needle
 };
 
 // Counter: the closed wooden box the griddle sits on.
@@ -59,7 +89,13 @@ export const body = {
   postHeight: 1.36, // above the countertop
   backWallHeight: 1.26,
   shelf: { y: 0.52, depth: 0.27 }, // y measured from the countertop
-  interiorBulb: { yOffset: -0.22, z: 0.06, intensity: 2.8, distance: 4.5 },
+  interiorBulb: {
+    yOffset: -0.22,
+    z: 0.06,
+    intensity: 2.8,
+    dayIntensity: 0.25,
+    distance: 4.5,
+  },
 };
 
 // Traditional curved kawara-tile gable roof.
@@ -81,8 +117,8 @@ export const signboard = {
   y: 0.36, // above the roof ridge
   z: 0.17,
   lampIntensity: 1.1,
+  dayLampIntensity: 0.0,
   title: { zh: "章鱼烧", en: "Takoyaki" } as T,
-  subtitle: { zh: "王愉超的摊子 · 点我看简历", en: "Yuchao's stall · click for resume" } as T,
 };
 
 export const noren = {
@@ -92,6 +128,10 @@ export const noren = {
   gap: 0.045,
   y: 0.01, // offset below the front beam
   sway: 0.032, // how far the cloth moves in the breeze
+  emissiveNight: 0.22, // gentle warm glow from interior/lanterns at night
+  emissiveDay: 0.04,
+  clickKick: 0.11, // extra cloth ripple amplitude when tapped
+  clickDecay: 2.2,
 };
 
 export const lanterns = {
@@ -101,9 +141,14 @@ export const lanterns = {
   ] as [number, number, number][],
   radius: 0.205,
   height: 0.43,
-  light: { intensity: 3.4, distance: 4.8 },
-  glow: 0.92, // emissive brightness of the inner paper glow
+  light: { intensity: 3.4, dayIntensity: 0.08, distance: 4.8 },
+  glow: 0.92, // emissive brightness of the inner paper glow (night)
+  dayGlow: 0.08, // subtle matte daytime paper
   swayDeg: 2.6,
+  clickSwingDeg: 26, // graceful pendulum kick on click
+  clickDecay: 0.68, // natural pendulum damping over ~3s
+  clickFlash: 1.6, // temporary brightness boost on click
+  clickFlashDecay: 1.15,
 };
 
 export const griddle = {
@@ -112,6 +157,7 @@ export const griddle = {
   height: 0.1,
   z: 0.07,
   backRow: 5, // decorative balls behind the project row
+  flipBallIndex: 3, // back-row ball the octopus chef flips with its pick
 };
 
 export const takoyaki = {
@@ -119,6 +165,30 @@ export const takoyaki = {
   gap: 0.295, // distance between balls in the front row
   hoverLift: 0.18,
   hoverScale: 1.14,
+};
+
+// Cartoon Octopus Chef standing behind the griddle flipping back-row takoyaki.
+// Sized & placed cleanly in the window between the back-row balls and the noren,
+// well behind the interactive front-row project balls.
+export const octopusChef = {
+  position: [0.0, 1.635, -0.11] as [number, number, number],
+  headRadius: 0.178,
+  headScale: [1.07, 0.95, 0.91] as [number, number, number],
+  eyeRadius: 0.025,
+  eyeOffset: [0.068, -0.028, 0.152] as [number, number, number],
+  cheekRadius: 0.022,
+  cheekOffset: [0.106, -0.052, 0.132] as [number, number, number],
+  smileRadius: 0.023,
+  smileTube: 0.0058,
+  smileOffset: [0, -0.048, 0.156] as [number, number, number],
+  bobAmp: 0.016,
+  bobSpeed: 2.1,
+  blinkPeriod: 3.8,
+  blinkDuration: 0.16,
+  flipCycleSeconds: 2.2,
+  clickDuration: 1.05,
+  clickHopHeight: 0.105,
+  hitRadius: 0.27,
 };
 
 export const plate = {
@@ -135,12 +205,20 @@ export const wheel = {
   radius: 0.38,
   spokes: 10,
   turn: 0.42, // subtle turn out from the side panel
+  clickSpinSpeed: 11.5, // rad/s initial kick when clicked
+  clickSpinDecay: 2.1,
 };
 
 export const stools = [
   { x: -0.94, z: 1.1, height: 0.61, radius: 0.225, yaw: 0.18 },
   { x: 0.78, z: 1.08, height: 0.61, radius: 0.225, yaw: -0.26 },
 ];
+
+export const stoolAnim = {
+  hopHeight: 0.16,
+  duration: 0.68,
+  wobbleDeg: 7.5,
+};
 
 export const menuBoard = {
   x: 2.48,
@@ -165,13 +243,35 @@ export const menuBoard = {
 };
 
 export const sky = {
-  moon: {
-    position: [-3.85, 4.15, -4.3] as [number, number, number],
-    narrowPosition: [-1.55, 4.4, -4.3] as [number, number, number],
-    radius: 0.3,
+  celestial: {
+    z: -4.3,
+    radius: 0.28,
+    radiusNarrow: 0.32,
+    hitScale: 1.9,
+    // Desktop arc: left low (p=0) -> cleanly above signboard (p=0.5) -> right low (p=1).
+    wide: {
+      minX: -4.65,
+      maxX: 4.55,
+      baseY: 3.05,
+      arcHeight: 1.72,
+      arcPower: 0.65,
+    },
+    // Portrait mobile arc: stays cleanly between signboard top and header bar.
+    narrow: {
+      minX: -2.25,
+      maxX: 1.65,
+      baseY: 4.45,
+      arcHeight: 1.38,
+      arcPower: 0.85,
+    },
   },
   stars: 95,
   embers: 18, // gentle warm night motes drifting around the lanterns & stall
+  clouds: [
+    { x: -4.4, y: 4.35, z: -7.8, scale: 1.15, speed: 0.06 },
+    { x: 3.8, y: 4.65, z: -8.6, scale: 0.95, speed: 0.045 },
+    { x: -0.9, y: 5.4, z: -9.5, scale: 1.25, speed: 0.035 },
+  ],
 };
 
 export const steam = { puffs: 9, height: 0.95 };
@@ -194,12 +294,22 @@ export const camera = {
 };
 
 export const lights = {
-  exposure: 1.08,
-  ambient: 0.22,
-  hemisphere: { sky: "#5d6ea8", ground: "#2a1b24", intensity: 0.62 },
-  moon: { position: [-5.2, 7.0, -2.5] as [number, number, number], color: "#b6ccff", intensity: 0.95 },
-  warm: { position: [1.6, 3.9, 4.2] as [number, number, number], color: "#ffcb8e", intensity: 1.05 },
-  fillFront: { position: [-2.4, 2.2, 4.5] as [number, number, number], color: "#ffd8a8", intensity: 0.32 },
+  night: {
+    exposure: 1.08,
+    ambient: 0.24,
+    hemisphere: { sky: "#5d6ea8", ground: "#2a1b24", intensity: 0.64 },
+    celestial: { color: "#b6ccff", intensity: 0.95 },
+    warm: { position: [1.6, 3.9, 4.2] as [number, number, number], color: "#ffcb8e", intensity: 1.08 },
+    fillFront: { position: [-2.4, 2.2, 4.5] as [number, number, number], color: "#ffd8a8", intensity: 0.34 },
+  },
+  day: {
+    exposure: 0.96,
+    ambient: 0.52,
+    hemisphere: { sky: "#8ecbff", ground: "#baa386", intensity: 0.98 },
+    celestial: { color: "#fff4d6", goldenColor: "#ffd29a", intensity: 1.95 },
+    warm: { position: [2.6, 5.2, 4.6] as [number, number, number], color: "#fff3dd", intensity: 0.55 },
+    fillFront: { position: [-3.2, 3.0, 4.8] as [number, number, number], color: "#cce6ff", intensity: 0.48 },
+  },
 };
 
 // Heights other parts are placed against, derived from the blocks above.

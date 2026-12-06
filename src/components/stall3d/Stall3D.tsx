@@ -1,8 +1,8 @@
 "use client";
 
-// The 3D landing page. Owns hover/zoom/sound state and navigation, and draws
-// the HTML around the canvas (header, footer, keyboard buttons). Falls back to
-// the 2D SVG stall when the browser can't do WebGL.
+// The 3D landing page. Owns hover/zoom/sound/day-night state and navigation,
+// and draws the HTML around the canvas (header, footer, keyboard buttons).
+// Falls back to the 2D SVG stall when the browser can't do WebGL.
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -20,6 +20,15 @@ import {
   woodTap,
 } from "@/components/stall-shared";
 import { useLang, usePageTitle } from "@/lib/lang";
+import { colors } from "./config";
+import {
+  getCelestialProgress,
+  getLocalHours,
+  getNaturalMode,
+  readStoredMode,
+  writeStoredMode,
+  type DayNightMode,
+} from "./timeOfDay";
 
 const Scene = dynamic(() => import("./Scene"), { ssr: false });
 
@@ -57,6 +66,8 @@ export default function Stall3D() {
   const [hover, setHover] = useState<number | null>(null);
   const [zoomTo, setZoomTo] = useState<THREE.Vector3 | null>(null);
   const [sound, setSound] = useState(false);
+  const [mode, setMode] = useState<DayNightMode>("night");
+  const [realHours, setRealHours] = useState<number>(21);
   const audio = useRef<AudioContext | null>(null);
   const timer = useRef<number | null>(null);
   // Ball a touch tap has already opened the label for (see tapBall).
@@ -68,14 +79,32 @@ export default function Stall3D() {
   useEffect(() => setWebgl(hasWebGL()), []);
   useEffect(() => () => void (timer.current && window.clearTimeout(timer.current)), []);
 
+  // Resolve initial day/night from localStorage override or visitor's local clock,
+  // and refresh the clock position every minute.
+  useEffect(() => {
+    const syncClock = () => {
+      const nowHours = getLocalHours();
+      setRealHours(nowHours);
+      const stored = readStoredMode();
+      setMode(stored ?? getNaturalMode(nowHours));
+    };
+    syncClock();
+    const id = window.setInterval(() => {
+      const nowHours = getLocalHours();
+      setRealHours(nowHours);
+      if (!readStoredMode()) setMode(getNaturalMode(nowHours));
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
   // Sign & chalkboard text is drawn onto canvases, so wait for both the Latin
   // and Chinese serif fonts to load the glyphs we need, then redraw crisply.
   useEffect(() => {
     const el = fontProbe.current;
     if (!el) return;
     const family = getComputedStyle(el).fontFamily;
-    const sampleZh = "章鱼烧王愉超的摊子点我看简历现烤作品每一颗都是自己做今日菜单我故事联系";
-    const sampleEn = "Takoyaki Yuchao's stall click for resume Fresh projects Every one made by me MENU Resume My story Contact";
+    const sampleZh = "章鱼烧现烤作品每一颗都是自己做今日菜单我故事联系简历";
+    const sampleEn = "Takoyaki Fresh projects Every one made by me MENU Resume My story Contact";
     Promise.all([
       document.fonts.load(`600 64px ${family}`, sampleZh),
       document.fonts.load(`500 64px ${family}`, sampleZh),
@@ -86,8 +115,22 @@ export default function Stall3D() {
       .then(() => setFont(family));
   }, [webgl]);
 
+  const isDay = mode === "day";
+  const celestialProgress = useMemo(() => getCelestialProgress(realHours, mode), [realHours, mode]);
+
+  const toggleDayNight = useCallback(() => {
+    setMode((prev) => {
+      const next: DayNightMode = prev === "day" ? "night" : "day";
+      writeStoredMode(next);
+      return next;
+    });
+  }, []);
+
   const balls = useMemo(() => ballData.map((b) => ({ done: Boolean(b.slug), label: b.title ?? "" })), []);
-  const info = useMemo(() => ({ lang, t, font, reduce }), [lang, t, font, reduce]);
+  const info = useMemo(
+    () => ({ lang, t, font, reduce, mode, isDay, celestialProgress }),
+    [lang, t, font, reduce, mode, isDay, celestialProgress],
+  );
   const handleSceneReady = useCallback(() => setSceneReady(true), []);
 
   function hoverBall(i: number | null) {
@@ -134,8 +177,14 @@ export default function Stall3D() {
   if (webgl === false) return <Stall />;
 
   return (
-    <main className="relative flex h-[100svh] flex-col overflow-hidden bg-[#141020] text-[#f2ede4]">
-      {/* Subtle twilight glow behind the canvas while WebGL boots. */}
+    <main
+      className="relative flex h-[100svh] flex-col overflow-hidden transition-colors duration-500"
+      style={{
+        backgroundColor: isDay ? colors.skyDay : colors.sky,
+        color: isDay ? "#2c2219" : "#f2ede4",
+      }}
+    >
+      {/* Subtle atmospheric glow behind the canvas while WebGL boots. */}
       <div
         aria-hidden
         className={
@@ -143,15 +192,16 @@ export default function Stall3D() {
           (sceneReady ? "opacity-0" : "opacity-100")
         }
         style={{
-          background:
-            "radial-gradient(ellipse 55% 42% at 50% 52%, rgba(232,126,56,0.16), rgba(20,16,32,0) 72%)",
+          background: isDay
+            ? "radial-gradient(ellipse 60% 48% at 50% 42%, rgba(255,244,210,0.42), rgba(146,203,242,0) 74%)"
+            : "radial-gradient(ellipse 55% 42% at 50% 52%, rgba(232,126,56,0.16), rgba(20,16,32,0) 72%)",
         }}
       />
 
       <span ref={fontProbe} aria-hidden className="font-serif-zh pointer-events-none absolute opacity-0">
         字A
       </span>
-      <StallHeader sound={sound} onToggleSound={toggleSound} />
+      <StallHeader sound={sound} onToggleSound={toggleSound} isDay={isDay} />
 
       <div className="flex-1" />
 
@@ -160,25 +210,26 @@ export default function Stall3D() {
         {webgl && (
           <SceneBoundary onError={() => setWebgl(false)}>
             <Scene
-            info={info}
-            balls={balls}
-            hover={hover}
-            label={hover !== null ? <BallLabel ball={ballData[hover]} /> : null}
-            menu={menuItems}
-            zoomTo={zoomTo}
-            onHover={(i) => {
-              // Real mouse hover; touch taps go through tapBall instead.
-              if (window.matchMedia("(hover: hover)").matches) hoverBall(i);
-            }}
-            onBall={(i, at) => tapBall(i, at)}
-            onSign={(at) => go("/resume", at)}
-            onMenu={(href, at) => go(href, at)}
-            onMiss={() => {
-              armed.current = null;
-              setHover(null);
-            }}
-            onReady={handleSceneReady}
-          />
+              info={info}
+              balls={balls}
+              hover={hover}
+              label={hover !== null ? <BallLabel ball={ballData[hover]} /> : null}
+              menu={menuItems}
+              zoomTo={zoomTo}
+              onHover={(i) => {
+                // Real mouse hover; touch taps go through tapBall instead.
+                if (window.matchMedia("(hover: hover)").matches) hoverBall(i);
+              }}
+              onBall={(i, at) => tapBall(i, at)}
+              onSign={(at) => go("/resume", at)}
+              onMenu={(href, at) => go(href, at)}
+              onToggleDayNight={toggleDayNight}
+              onMiss={() => {
+                armed.current = null;
+                setHover(null);
+              }}
+              onReady={handleSceneReady}
+            />
           </SceneBoundary>
         )}
 
@@ -188,6 +239,15 @@ export default function Stall3D() {
           aria-label={t({ zh: "摊子上能点的东西", en: "Things on the stall" })}
           className="absolute bottom-24 left-1/2 z-30 flex -translate-x-1/2 flex-wrap justify-center gap-2"
         >
+          <button
+            type="button"
+            className="sr-only rounded-full border border-[#e6b36c]/60 bg-[#18121f]/90 px-3.5 py-1.5 text-xs text-[#fff4e0] backdrop-blur-md focus-visible:not-sr-only"
+            onClick={toggleDayNight}
+          >
+            {isDay
+              ? t({ zh: "太阳：切到夜晚", en: "Sun: switch to night" })
+              : t({ zh: "月亮：切到白天", en: "Moon: switch to day" })}
+          </button>
           <button
             type="button"
             className="sr-only rounded-full border border-[#e6b36c]/60 bg-[#18121f]/90 px-3.5 py-1.5 text-xs text-[#fff4e0] backdrop-blur-md focus-visible:not-sr-only"
@@ -223,7 +283,7 @@ export default function Stall3D() {
         </nav>
       </div>
 
-      <StallFooter />
+      <StallFooter isDay={isDay} />
 
       {/* Fade gently into the destination page's warm paper tone at the end of the camera push-in. */}
       <AnimatePresence>
