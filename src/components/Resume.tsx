@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { AnimatePresence, motion, useMotionValue, useSpring, type MotionValue } from "framer-motion";
 import { education, experience, info, projects, skills, type Entry } from "@/content/resume";
+import { LangToggle, useLang } from "@/lib/lang";
 
 // Layout follows lawted.tech/resume: centred serif name, serif section titles,
 // title + role on the left, dates on the right. Hovering an entry that has a
@@ -25,6 +26,7 @@ function EntryRow({
   entry: Entry;
   onHover: (e: Entry | null) => void;
 }) {
+  const { t } = useLang();
   return (
     <li>
       <Link
@@ -44,11 +46,11 @@ function EntryRow({
             →
           </span>
         </span>
-        <span className="pt-1 text-sm text-[#777]">{entry.time}</span>
-        <span className="col-span-2 mt-0.5 text-[15px] text-[#666]">{entry.role}</span>
+        <span className="pt-1 text-sm text-[#777]">{t(entry.time)}</span>
+        <span className="col-span-2 mt-0.5 text-[15px] text-[#666]">{t(entry.role)}</span>
         {/* Touch screens have no hover, so the preview text sits inline there. */}
         <span className="col-span-2 mt-1 text-sm leading-relaxed text-[#888] [@media(hover:hover)]:hidden">
-          {entry.preview}
+          {t(entry.preview)}
         </span>
       </Link>
     </li>
@@ -56,6 +58,7 @@ function EntryRow({
 }
 
 function PreviewCard({ entry, x, y }: { entry: Entry; x: MotionValue<number>; y: MotionValue<number> }) {
+  const { t } = useLang();
   return (
     <motion.div
       style={{ left: x, top: y }}
@@ -66,7 +69,7 @@ function PreviewCard({ entry, x, y }: { entry: Entry; x: MotionValue<number>; y:
       className="pointer-events-none fixed z-50 hidden w-[300px] rounded-xl border border-[#e8e1d4] bg-white p-5 shadow-[0_18px_40px_-12px_rgba(60,40,10,0.25)] [@media(hover:hover)]:block"
     >
       <p className="font-serif-zh text-lg text-[#111]">{entry.title}</p>
-      <p className="mt-2 text-sm leading-relaxed text-[#555]">{entry.preview}</p>
+      <p className="mt-2 text-sm leading-relaxed text-[#555]">{t(entry.preview)}</p>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {entry.tags.map((t) => (
           <span key={t} className="rounded-full bg-[#f4efe6] px-2.5 py-0.5 text-xs text-[#8a5a22]">
@@ -74,12 +77,13 @@ function PreviewCard({ entry, x, y }: { entry: Entry; x: MotionValue<number>; y:
           </span>
         ))}
       </div>
-      <p className="mt-4 text-xs text-[#c0782e]">点一下看详细 →</p>
+      <p className="mt-4 text-xs text-[#c0782e]">{t({ zh: "点一下看详细 →", en: "Click for details →" })}</p>
     </motion.div>
   );
 }
 
 export default function Resume() {
+  const { t } = useLang();
   const [hovered, setHovered] = useState<Entry | null>(null);
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
@@ -99,29 +103,32 @@ export default function Resume() {
     <div className="min-h-screen bg-[#fdfcf9] text-[#111]" onMouseMove={onMove}>
       <header className="flex items-center justify-between px-6 py-5 md:px-10">
         <Link href="/" className="link-draw text-sm text-[#666] hover:text-[#111]">
-          ← 回到摊子
+          {t({ zh: "← 回到摊子", en: "← Back to the stall" })}
         </Link>
-        <Link href="/story" className="link-draw text-sm text-[#666] hover:text-[#111]">
-          我的故事
-        </Link>
+        <div className="flex items-center gap-4">
+          <Link href="/story" className="link-draw text-sm text-[#666] hover:text-[#111]">
+            {t({ zh: "我的故事", en: "My story" })}
+          </Link>
+          <LangToggle className="border-[#ddd5c6] text-[#666] hover:border-[#999]" />
+        </div>
       </header>
 
       <main className="mx-auto max-w-[724px] px-6 pb-28 pt-6 md:pt-10">
-        <h1 className="text-center font-serif-zh text-[38px] tracking-[0.08em]">王愉超</h1>
-        <p className="mt-2 text-center text-sm text-[#888]">也可以叫我章鱼烧</p>
+        <h1 className="text-center font-serif-zh text-[38px] tracking-[0.08em]">{t({ zh: "王愉超", en: "Wang Yuchao" })}</h1>
+        <p className="mt-2 text-center text-sm text-[#888]">{t({ zh: "也可以叫我章鱼烧", en: "Or just call me Takoyaki" })}</p>
 
-        <Section title="个人信息">
+        <Section title={t({ zh: "个人信息", en: "About" })}>
           <dl className="grid gap-x-10 gap-y-2 text-[15px] sm:grid-cols-2">
             {info.map((i) => (
-              <div key={i.label} className="flex gap-1.5">
-                <dt className="text-[#555]">{i.label}：</dt>
+              <div key={i.label.en} className="flex gap-1.5">
+                <dt className="text-[#555]">{t(i.label)}{t({ zh: "：", en: ":" })}</dt>
                 <dd>
                   {i.href ? (
                     <a href={i.href} className="link-draw">
-                      {i.value}
+                      {t(i.value)}
                     </a>
                   ) : (
-                    i.value
+                    t(i.value)
                   )}
                 </dd>
               </div>
@@ -129,7 +136,7 @@ export default function Resume() {
           </dl>
         </Section>
 
-        <Section title="实习经历">
+        <Section title={t({ zh: "实习经历", en: "Experience" })}>
           <ul>
             {experience.map((e) => (
               <EntryRow key={e.slug} entry={e} onHover={setHovered} />
@@ -137,20 +144,20 @@ export default function Resume() {
           </ul>
         </Section>
 
-        <Section title="教育经历">
+        <Section title={t({ zh: "教育经历", en: "Education" })}>
           <ul className="space-y-5">
             {education.map((e) => (
-              <li key={e.title} className="grid grid-cols-[1fr_auto] gap-x-6">
-                <span className="text-[19px]">{e.title}</span>
-                <span className="pt-1 text-sm text-[#777]">{e.time}</span>
-                <span className="col-span-2 mt-0.5 text-[15px] text-[#666]">{e.role}</span>
-                <span className="col-span-2 text-[15px] text-[#666]">{e.sub}</span>
+              <li key={e.title.en} className="grid grid-cols-[1fr_auto] gap-x-6">
+                <span className="text-[19px]">{t(e.title)}</span>
+                <span className="pt-1 text-sm text-[#777]">{t(e.time)}</span>
+                <span className="col-span-2 mt-0.5 text-[15px] text-[#666]">{t(e.role)}</span>
+                <span className="col-span-2 text-[15px] text-[#666]">{t(e.sub)}</span>
               </li>
             ))}
           </ul>
         </Section>
 
-        <Section title="自己做的东西">
+        <Section title={t({ zh: "自己做的东西", en: "Things I built" })}>
           <ul>
             {projects.map((p) => (
               <EntryRow key={p.slug} entry={p} onHover={setHovered} />
@@ -158,10 +165,10 @@ export default function Resume() {
           </ul>
         </Section>
 
-        <Section title="技能">
+        <Section title={t({ zh: "技能", en: "Skills" })}>
           <ul className="space-y-2 text-[15px] text-[#444]">
             {skills.map((s) => (
-              <li key={s}>{s}</li>
+              <li key={s.en}>{t(s)}</li>
             ))}
           </ul>
         </Section>

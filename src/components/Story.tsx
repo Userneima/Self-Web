@@ -9,7 +9,9 @@ import {
   useScroll,
   useTransform,
 } from "framer-motion";
+import Link from "next/link";
 import { chapters, type Chapter, type Line } from "@/content/story";
+import { LangToggle, useLang } from "@/lib/lang";
 
 type Item = Line & { chapter: Chapter; first: boolean };
 
@@ -28,6 +30,7 @@ function StoryLine({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
+  const { lang } = useLang();
   const inView = useInView(ref, { amount: 0.6 });
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
   // Fade in as the line reaches the middle of the screen, hold, fade out as it leaves.
@@ -46,17 +49,17 @@ function StoryLine({
     <div ref={ref} className="relative flex h-[100svh] items-center">
       <div className="mx-auto w-full max-w-5xl px-6 md:px-12">
         <motion.p
-          lang="zh-CN"
+          lang={lang === "zh" ? "zh-CN" : "en"}
           style={reduce ? undefined : { opacity, y, filter: blur }}
           className={
             "font-serif-zh text-balance text-[clamp(26px,4vw,52px)] leading-[1.45] tracking-[0.01em] text-[#f2ede4] " +
             (isEnd ? "mx-auto max-w-[16em] text-center" : "max-w-[18em]")
           }
         >
-          {item.zh}
+          {lang === "zh" ? item.zh : item.en}
         </motion.p>
-        {/* Without motion, the subtitle bar is hidden, so show English inline. */}
-        {reduce && <p className="mt-4 max-w-[36em] text-base text-[#a8a196]">{item.en}</p>}
+        {/* Without motion, the subtitle bar is hidden, so show the other language inline. */}
+        {reduce && <p className="mt-4 max-w-[36em] text-base text-[#a8a196]">{lang === "zh" ? item.en : item.zh}</p>}
       </div>
       {isFirst && !reduce && (
         <motion.div
@@ -64,7 +67,7 @@ function StoryLine({
           className="pointer-events-none absolute bottom-[18vh] left-0 right-0 flex justify-center"
         >
           <span className="flex flex-col items-center gap-2 text-xs tracking-[0.2em] text-[#a8a196]">
-            向下滚动
+            {lang === "zh" ? "向下滚动" : "Scroll down"}
             <motion.span
               animate={{ y: [0, 6, 0] }}
               transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
@@ -84,6 +87,7 @@ export default function Story() {
   const [inStory, setInStory] = useState(true);
   const storyRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
+  const { lang } = useLang();
   const current = items[active];
 
   // Hide the film bars once the story has scrolled away.
@@ -110,6 +114,14 @@ export default function Story() {
       />
       <div aria-hidden className="grain pointer-events-none fixed inset-0 -z-10" />
 
+      {reduce && (
+        <div className="flex justify-between px-6 pt-6">
+          <Link href="/" className="link-draw text-sm text-[#f2ede4]">
+            {lang === "zh" ? "← 回到摊子" : "← Back to the stall"}
+          </Link>
+          <LangToggle className="border-white/15 text-[#cfc8bc]" />
+        </div>
+      )}
       <AnimatePresence>
         {showBars && (
           <>
@@ -121,7 +133,10 @@ export default function Story() {
               transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
               className="fixed left-0 right-0 top-0 z-40 flex h-[min(11vh,88px)] items-center justify-between bg-black px-6 md:px-12"
             >
-              <span className="font-serif-zh text-sm tracking-[0.15em] text-[#f2ede4]">王愉超</span>
+              <Link href="/" className="link-draw font-serif-zh text-sm tracking-[0.1em] text-[#f2ede4]">
+                {lang === "zh" ? "← 回到摊子" : "← Back to the stall"}
+              </Link>
+              <div className="flex items-center gap-4">
               <AnimatePresence mode="wait">
                 {current.chapter.label && (
                   <motion.span
@@ -139,6 +154,8 @@ export default function Story() {
                   </motion.span>
                 )}
               </AnimatePresence>
+              <LangToggle className="border-white/15 text-[#cfc8bc] hover:border-white/40" />
+              </div>
             </motion.header>
             <motion.div
               key="bottom"
@@ -151,14 +168,14 @@ export default function Story() {
               <AnimatePresence mode="wait">
                 <motion.p
                   key={active}
-                  lang="en"
+                  lang={lang === "zh" ? "en" : "zh-CN"}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.35 }}
                   className="max-w-3xl text-center text-[15px] leading-snug text-[#cfc8bc] md:text-base"
                 >
-                  {current.en}
+                  {lang === "zh" ? current.en : current.zh}
                 </motion.p>
               </AnimatePresence>
             </motion.div>

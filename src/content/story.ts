@@ -121,21 +121,6 @@ export const works: Work[] = [
       { label: "GitHub", href: "https://github.com/Userneima/Glimmer" },
     ],
   },
-  {
-    name: "VerbaLab",
-    zh: "练英语表达：造句、AI 反馈、攒成自己的语料，再拿来复习。",
-    en: "Practise English: write a sentence, get AI feedback, keep it as your own phrasebook, review.",
-    links: [
-      { label: "打开", href: "https://verbalab-elis.vercel.app/" },
-      { label: "GitHub", href: "https://github.com/Userneima/VerbaLab" },
-    ],
-  },
-  {
-    name: "Procollector",
-    zh: "Chrome 插件：截图采集素材，视觉模型认出内容，确认后存进飞书多维表。",
-    en: "A Chrome extension: screenshot a reference, a vision model reads it, you confirm, it lands in a Feishu table.",
-    links: [{ label: "GitHub", href: "https://github.com/Userneima/Procollector" }],
-  },
 ];
 
 export const contacts = [

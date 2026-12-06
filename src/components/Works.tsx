@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { contacts, works } from "@/content/story";
 
 export default function Works() {
@@ -5,6 +6,10 @@ export default function Works() {
     <>
       <section aria-labelledby="works-title" className="relative bg-[#0c0c0c] py-28 md:py-36">
         <div className="mx-auto max-w-5xl px-6 md:px-12">
+          <div className="mb-16 flex gap-6 text-sm">
+            <Link href="/" className="link-draw text-[#d9a35b]">← 回到摊子 / Back to the stall</Link>
+            <Link href="/resume" className="link-draw text-[#d9a35b]">简历 / Resume</Link>
+          </div>
           <h2 id="works-title" className="font-serif-zh text-3xl text-[#f2ede4] md:text-4xl">
             我自己做、自己在用的东西
           </h2>

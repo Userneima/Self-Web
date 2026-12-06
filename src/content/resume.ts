@@ -1,69 +1,106 @@
-// Resume content. Facts come from his one-page resume
+// Resume content, in Chinese and English. Facts come from his one-page resume
 // (~/00.长期任务/3.工作求职/5.工作经历/2.Skardi/7.简历素材/2026-11-13-一页简历/resume.html)
 // and ~/Projects/my-ai-memory/USER-详细.md. Phone number and internal Skardi
 // metrics are left out on purpose: this page is public.
 
-export type Link = { label: string; href: string };
+import type { T } from "@/lib/lang";
+
+export type Link = { label: T; href: string };
 
 export type Entry = {
   slug: string; // detail page at /p/<slug>
   title: string;
-  role: string;
-  time: string;
-  preview: string; // one or two sentences shown on hover
+  role: T;
+  time: T;
+  preview: T; // one or two sentences shown on hover
   tags: string[];
   links: Link[];
-  detail: { heading: string; body: string[] }[];
+  detail: { heading: T; body: T[] }[];
 };
 
-export const info = [
-  { label: "花名", value: "章鱼烧" },
-  { label: "方向", value: "AI 产品经理" },
-  { label: "所在", value: "杭州" },
-  { label: "邮箱", value: "wyc1186164839@gmail.com", href: "mailto:wyc1186164839@gmail.com" },
+const GITHUB: T = { zh: "GitHub", en: "GitHub" };
+const OPEN: T = { zh: "打开", en: "Open" };
+const NOW = (start: string): T => ({ zh: `${start} — 至今`, en: `${start} — now` });
+const same = (s: string): T => ({ zh: s, en: s });
+
+export const info: { label: T; value: T; href?: string }[] = [
+  { label: { zh: "方向", en: "Focus" }, value: { zh: "AI 产品经理", en: "AI product manager" } },
+  { label: { zh: "所在", en: "Based in" }, value: { zh: "杭州", en: "Hangzhou, China" } },
+  {
+    label: { zh: "邮箱", en: "Email" },
+    value: same("wyc1186164839@gmail.com"),
+    href: "mailto:wyc1186164839@gmail.com",
+  },
 ];
 
 export const experience: Entry[] = [
   {
     slug: "skardi",
     title: "Skardi",
-    role: "产品实习生 · 开源和开发者增长",
-    time: "2026.07 — 至今",
-    preview: "给 AI Agent 提供一层受管控的数据入口。我负责开源版和开发者方向的产品，偏产品面的东西自己动手实现。",
-    tags: ["AI Agent", "开源", "Rust CLI", "效果评估"],
-    links: [{ label: "GitHub", href: "https://github.com/SkardiLabs" }],
+    role: { zh: "产品实习生 · 开源和开发者增长", en: "Product intern · open source and developer growth" },
+    time: NOW("2026.07"),
+    preview: {
+      zh: "给 AI Agent 提供一层受管控的数据入口。我负责开源版和开发者方向的产品，偏产品面的东西自己动手实现。",
+      en: "A governed data layer for AI agents. I own the open-source and developer side of the product, and build the product-facing parts myself.",
+    },
+    tags: ["AI Agent", "Open source", "Rust CLI", "Evals"],
+    links: [{ label: GITHUB, href: "https://github.com/SkardiLabs" }],
     detail: [
       {
-        heading: "这家公司在做什么",
+        heading: { zh: "这家公司在做什么", en: "What the company does" },
         body: [
-          "Skardi 给 AI Agent 提供一层受管控的数据入口，让它能查企业散在数据库和 Notion、GitHub、Slack 里的资料。开源版负责获客，托管版 Skardi Cloud 面向做 Agent 产品的团队。",
+          {
+            zh: "Skardi 给 AI Agent 提供一层受管控的数据入口，让它能查企业散在数据库和 Notion、GitHub、Slack 里的资料。开源版负责获客，托管版 Skardi Cloud 面向做 Agent 产品的团队。",
+            en: "Skardi gives AI agents a governed way into company data spread across databases, Notion, GitHub and Slack. The open-source version brings people in; the hosted Skardi Cloud is for teams building agent products.",
+          },
         ],
       },
       {
-        heading: "我做了什么",
+        heading: { zh: "我做了什么", en: "What I did" },
         body: [
-          "每日简报：Cloud 每天替用户写工作摘要和待办，初版只会罗列查询。我查出问题出在取数，不在提示词，用对照实验定下改法，再建了一套标注场景的评测来验收。",
-          "定位：整理竞品和参照样本，提出主打省上下文、防 Agent 改坏数据，成为团队对外表述的边界。",
-          "分发与上手：把几个插件合成一个，在 Claude Code、Codex 等 Agent 上逐个装一遍验证；看新用户第一次上手的录屏，推动安装脚本顺带配好 skill 和 MCP。",
-          "代码：在开源引擎、技能包、控制台等仓库合入了一批 PR，包括 Rust 写的 skardi doctor 命令。",
+          {
+            zh: "每日简报：Cloud 每天替用户写工作摘要和待办，初版只会罗列查询。我查出问题出在取数，不在提示词，用对照实验定下改法，再建了一套标注场景的评测来验收。",
+            en: "Daily brief: Cloud writes each user a daily summary and to-do list, and the first version only listed queries. I traced the problem to what data reached the model, not the prompt, picked the fix with a controlled comparison, and built a labelled evaluation set to check it.",
+          },
+          {
+            zh: "定位：整理竞品和参照样本，提出主打省上下文、防 Agent 改坏数据，成为团队对外表述的边界。",
+            en: "Positioning: from competitors and reference products, I proposed leading with saving context and keeping agents from breaking data. That became how the team describes the product.",
+          },
+          {
+            zh: "分发与上手：把几个插件合成一个，在 Claude Code、Codex 等 Agent 上逐个装一遍验证；看新用户第一次上手的录屏，推动安装脚本顺带配好 skill 和 MCP。",
+            en: "Distribution and onboarding: merged several plugins into one and installed it on Claude Code, Codex and other agents to verify each. Watching a new user's first-run recording led me to make the installer set up skills and MCP as well.",
+          },
+          {
+            zh: "代码：在开源引擎、技能包、控制台等仓库合入了一批 PR，包括 Rust 写的 skardi doctor 命令。",
+            en: "Code: merged a run of PRs across the open-source engine, skill pack and console, including the skardi doctor command in Rust.",
+          },
         ],
       },
     ],
   },
 ];
 
-export const education = [
+export const education: { title: T; role: T; sub: T; time: T }[] = [
   {
-    title: "浙江大学",
-    role: "人工智能学院 · 工业设计工程 · 硕士",
-    sub: "生成式智能设计与数字创意工程项目",
-    time: "2025.09 — 2028.06",
+    title: { zh: "浙江大学", en: "Zhejiang University" },
+    role: {
+      zh: "人工智能学院 · 工业设计工程 · 硕士",
+      en: "College of AI · Industrial Design Engineering · Master's",
+    },
+    sub: {
+      zh: "生成式智能设计与数字创意工程项目",
+      en: "Generative Intelligent Design and Digital Creative Engineering programme",
+    },
+    time: same("2025.09 — 2028.06"),
   },
   {
-    title: "浙江科技大学",
-    role: "工业设计 · 本科",
-    sub: "专业前 10%，基本一门课做出一个完整的产品项目",
-    time: "2021.09 — 2025.06",
+    title: { zh: "浙江科技大学", en: "Zhejiang University of Science and Technology" },
+    role: { zh: "工业设计 · 本科", en: "Industrial Design · Bachelor's" },
+    sub: {
+      zh: "专业前 10%，基本一门课做出一个完整的产品项目",
+      en: "Top 10% of the major. Nearly every course ended in a complete product project.",
+    },
+    time: same("2021.09 — 2025.06"),
   },
 ];
 
@@ -71,29 +108,44 @@ export const projects: Entry[] = [
   {
     slug: "fluentflow",
     title: "FluentFlow",
-    role: "独立开发 · 开源",
-    time: "2026.03 — 至今",
-    preview: "把看长视频课的学习流程交给 agent：剪掉空白、在本机转写纠错、写成笔记、存进飞书。",
+    role: { zh: "独立开发 · 开源", en: "Solo build · open source" },
+    time: NOW("2026.03"),
+    preview: {
+      zh: "把看长视频课的学习流程交给 agent：剪掉空白、在本机转写纠错、写成笔记、存进飞书。",
+      en: "Hands the work of studying long video courses to an agent: cut the silences, transcribe and correct locally, write notes, file them in Feishu.",
+    },
     tags: ["Python", "FastAPI", "faster-whisper", "MCP"],
-    links: [{ label: "GitHub", href: "https://github.com/Userneima/fluentflow" }],
+    links: [{ label: GITHUB, href: "https://github.com/Userneima/fluentflow" }],
     detail: [
       {
-        heading: "它做什么",
+        heading: { zh: "它做什么", en: "What it does" },
         body: [
-          "给一条视频链接或本机文件，它剪掉没人说话的空白，在本机转写并纠错，再写成笔记存进飞书。它给 agent 开放了整套工具，全程能在对话里完成。",
+          {
+            zh: "给一条视频链接或本机文件，它剪掉没人说话的空白，在本机转写并纠错，再写成笔记存进飞书。它给 agent 开放了整套工具，全程能在对话里完成。",
+            en: "Give it a video link or a local file. It cuts the silent parts, transcribes and corrects on your own machine, then writes notes into Feishu. Every step is exposed as a tool, so an agent can run the whole thing from a chat.",
+          },
         ],
       },
       {
-        heading: "为什么做",
+        heading: { zh: "为什么做", en: "Why I built it" },
         body: [
-          "我看长视频课很多，转写、记笔记、归档每次都要重复做一遍，就干脆做成工具交给 agent。",
+          {
+            zh: "我看长视频课很多，转写、记笔记、归档每次都要重复做一遍，就干脆做成工具交给 agent。",
+            en: "I watch a lot of long video courses. Transcribing, note-taking and filing were the same steps every time, so I turned them into a tool and gave it to an agent.",
+          },
         ],
       },
       {
-        heading: "按真实用户调方向",
+        heading: { zh: "按真实用户调方向", en: "Steering by real users" },
         body: [
-          "我自己主要让 agent 操作，朋友的反馈却几乎都落在界面上。于是重整了处理记录页：只看一次的短视频单独收起，AI 剪辑的存疑提醒可以一键全关，学完的课按课程文件夹归档。",
-          "也修过表面正常、实际出错的问题：前端的默认参数覆盖了后端调好的模型设置，调参一直没生效；电脑睡眠让一段十几分钟的录音处理了一个多小时。",
+          {
+            zh: "我自己主要让 agent 操作，朋友的反馈却几乎都落在界面上。于是重整了处理记录页：只看一次的短视频单独收起，AI 剪辑的存疑提醒可以一键全关，学完的课按课程文件夹归档。",
+            en: "I mostly drive it through an agent, but nearly all my friends' feedback was about the interface. So I reworked the history page: one-off short videos fold away, the AI edit's warnings can be dismissed in one click, and finished courses file into folders.",
+          },
+          {
+            zh: "也修过表面正常、实际出错的问题：前端的默认参数覆盖了后端调好的模型设置，调参一直没生效；电脑睡眠让一段十几分钟的录音处理了一个多小时。",
+            en: "I also fixed bugs that looked fine on the surface: front-end defaults were overriding the tuned model settings, so tuning never took effect; and a sleeping laptop turned a fifteen-minute recording into an hour of processing.",
+          },
         ],
       },
     ],
@@ -101,98 +153,85 @@ export const projects: Entry[] = [
   {
     slug: "glimmer",
     title: "Glimmer",
-    role: "独立开发",
-    time: "2026.01 — 至今",
-    preview: "我每天在用的日记应用，本地优先，可选云同步。第一次用 agent 写出来的东西。",
-    tags: ["React", "TypeScript", "Supabase", "桌面版"],
+    role: { zh: "独立开发", en: "Solo build" },
+    time: NOW("2026.01"),
+    preview: {
+      zh: "我每天在用的日记应用，本地优先，可选云同步。第一次用 agent 写出来的东西。",
+      en: "The diary app I use every day. Local first, with optional sync. The first thing I ever built with an agent.",
+    },
+    tags: ["React", "TypeScript", "Supabase", "Desktop"],
     links: [
-      { label: "打开", href: "https://glimmer-diary.vercel.app/" },
-      { label: "GitHub", href: "https://github.com/Userneima/Glimmer" },
+      { label: OPEN, href: "https://glimmer-diary.vercel.app/" },
+      { label: GITHUB, href: "https://github.com/Userneima/Glimmer" },
     ],
     detail: [
       {
-        heading: "它做什么",
+        heading: { zh: "它做什么", en: "What it does" },
         body: [
-          "日记和个人知识管理应用，本地优先，可选云同步，有网页版和桌面版。我把它当成把个人生活和思考记录下来的一次实践，Apple Watch 全天录音也算它的一部分。",
+          {
+            zh: "日记和个人知识管理应用，本地优先，可选云同步，有网页版和桌面版。我把它当成把个人生活和思考记录下来的一次实践，Apple Watch 全天录音也算它的一部分。",
+            en: "A diary and personal knowledge app, local first with optional sync, on the web and desktop. For me it's an experiment in recording my life and thinking; all-day Apple Watch recording is part of it too.",
+          },
         ],
       },
       {
-        heading: "为什么做",
+        heading: { zh: "为什么做", en: "Why I built it" },
         body: [
-          "2026 年寒假，我第一次用 agent 自己写了这个日记软件。那种很快就能看到结果的感觉让我欲罢不能，后来做的东西都是从这里开始的。",
-        ],
-      },
-    ],
-  },
-  {
-    slug: "verbalab",
-    title: "VerbaLab",
-    role: "独立开发",
-    time: "2026.03",
-    preview: "练英语表达：造句、AI 反馈、攒成自己的语料，再拿来复习。",
-    tags: ["React", "TypeScript", "Supabase", "Azure Speech"],
-    links: [
-      { label: "打开", href: "https://verbalab-elis.vercel.app/" },
-      { label: "GitHub", href: "https://github.com/Userneima/VerbaLab" },
-    ],
-    detail: [
-      {
-        heading: "它做什么",
-        body: [
-          "先自己造句，AI 给反馈，改好的句子攒成自己的语料，之后拿来复习。口语部分用 Azure Speech 做发音评测。",
-        ],
-      },
-    ],
-  },
-  {
-    slug: "procollector",
-    title: "Procollector",
-    role: "独立开发",
-    time: "2026.03",
-    preview: "Chrome 插件：截图采集设计素材，视觉模型认出内容，确认后存进飞书多维表。",
-    tags: ["Chrome 扩展", "视觉模型", "飞书"],
-    links: [{ label: "GitHub", href: "https://github.com/Userneima/Procollector" }],
-    detail: [
-      {
-        heading: "它做什么",
-        body: [
-          "在任意网页上截一张图，视觉模型认出这是什么、该打什么标签，我确认一下，它就存进飞书多维表，攒成自己的素材库。",
+          {
+            zh: "2026 年寒假，我第一次用 agent 自己写了这个日记软件。那种很快就能看到结果的感觉让我欲罢不能，后来做的东西都是从这里开始的。",
+            en: "In the 2026 winter break I built this diary app with an agent, my first time doing that. Seeing results that fast hooked me, and everything I've built since started here.",
+          },
         ],
       },
     ],
   },
   {
     slug: "agent-workspace",
-    title: "个人 Agent 工作环境",
-    role: "自己用 · 也在改",
-    time: "2026.07 — 至今",
-    preview: "每天同时用 Claude Code 和 Codex 推进多个项目。规则、skill 和自动检查放在一个仓库里，多台电脑、多个 agent 共用，靠测来决定哪些规则留下。",
-    tags: ["Claude Code", "Codex", "评测", "多模型分工"],
+    title: "Agent workspace",
+    role: { zh: "个人 Agent 工作环境 · 自己用 · 也在改", en: "My own agent setup · in daily use · still changing" },
+    time: NOW("2026.07"),
+    preview: {
+      zh: "每天同时用 Claude Code 和 Codex 推进多个项目。规则、skill 和自动检查放在一个仓库里，多台电脑、多个 agent 共用，靠测来决定哪些规则留下。",
+      en: "I run several projects a day across Claude Code and Codex. Rules, skills and automatic checks live in one repo shared by every machine and agent, and testing decides which rules stay.",
+    },
+    tags: ["Claude Code", "Codex", "Evals", "Multi-model"],
     links: [],
     detail: [
       {
-        heading: "它是什么",
+        heading: { zh: "它是什么", en: "What it is" },
         body: [
-          "我每天同时用 Claude Code 和 Codex 推进好几个项目。agent 跨对话会丢上下文，长对话压缩后会丢结论，这和 Skardi 用户遇到的是同一类问题。我把规则、skill 和自动检查放在一个 git 仓库里，多台电脑、多个 agent 共用。",
+          {
+            zh: "我每天同时用 Claude Code 和 Codex 推进好几个项目。agent 跨对话会丢上下文，长对话压缩后会丢结论，这和 Skardi 用户遇到的是同一类问题。我把规则、skill 和自动检查放在一个 git 仓库里，多台电脑、多个 agent 共用。",
+            en: "I push several projects forward each day with Claude Code and Codex. Agents lose context between chats and drop conclusions when long chats get compressed, the same kind of problem Skardi's users have. I keep rules, skills and automatic checks in one git repo shared across machines and agents.",
+          },
         ],
       },
       {
-        heading: "规则有没有用，靠测",
+        heading: { zh: "规则有没有用，靠测", en: "Rules earn their place by testing" },
         body: [
-          "我从自己的聊天记录里找出纠正 agent 的地方做错误分析，再把规则要防的事故还原成真实任务，让 agent 带着、不带着这条规则各跑几次，测出没用的就删掉。",
-          "多模型分工也是按测出来的问题调的：Claude 做判断和验收，DeepSeek 执行，Codex 审查，Gemini 起稿。几个模型审同一段改动，找到的问题几乎不重叠，所以审查和执行用不同家的模型。",
+          {
+            zh: "我从自己的聊天记录里找出纠正 agent 的地方做错误分析，再把规则要防的事故还原成真实任务，让 agent 带着、不带着这条规则各跑几次，测出没用的就删掉。",
+            en: "I mine my own chat history for the moments I corrected an agent and analyse the errors. Then I rebuild the incident a rule is meant to prevent as a real task, run the agent several times with and without the rule, and delete rules that make no difference.",
+          },
+          {
+            zh: "多模型分工也是按测出来的问题调的：Claude 做判断和验收，DeepSeek 执行，Codex 审查，Gemini 起稿。几个模型审同一段改动，找到的问题几乎不重叠，所以审查和执行用不同家的模型。",
+            en: "The split between models came from testing too: Claude judges and accepts work, DeepSeek executes, Codex reviews, Gemini drafts. When several models reviewed the same change, the problems they found barely overlapped, so review and execution use models from different vendors.",
+          },
         ],
       },
     ],
   },
 ];
 
-export const skills = [
-  "AI 效果评估：评测集、对照实验、坏例归因",
-  "借 Claude Code、Codex 写代码交付：React + TypeScript、Python + FastAPI、Rust CLI",
-  "SQL 查询",
-  "开源协作：PR、issue、代码评审",
-  "工业设计：草图、建模、作品集",
+export const skills: T[] = [
+  { zh: "AI 效果评估：评测集、对照实验、坏例归因", en: "AI evaluation: eval sets, controlled comparisons, failure analysis" },
+  {
+    zh: "借 Claude Code、Codex 写代码交付：React + TypeScript、Python + FastAPI、Rust CLI",
+    en: "Shipping code with Claude Code and Codex: React + TypeScript, Python + FastAPI, Rust CLI",
+  },
+  { zh: "SQL 查询", en: "SQL" },
+  { zh: "开源协作：PR、issue、代码评审", en: "Open-source collaboration: PRs, issues, code review" },
+  { zh: "工业设计：草图、建模、作品集", en: "Industrial design: sketching, modelling, portfolio" },
 ];
 
 export const allEntries: Entry[] = [...experience, ...projects];

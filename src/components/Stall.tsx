@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { projects } from "@/content/resume";
+import { LangToggle, useLang, type T } from "@/lib/lang";
 
 // The landing screen: a takoyaki stall at night, drawn as one inline SVG
 // (viewBox 1200 x 800). Interactive spots are HTML buttons laid over the
@@ -16,19 +17,21 @@ const H = 800;
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
 // Balls on the griddle. Projects get toppings; the two ends are still raw batter.
-type Ball = { x: number; slug?: string; title?: string; preview?: string };
+type Ball = { x: number; slug?: string; title?: string; preview?: T };
 const BALL_Y = 424;
 const BALL_R = 24;
+const GAP = 62;
+const first = 600 - ((projects.length + 1) / 2) * GAP;
 const balls: Ball[] = [
-  { x: 432 },
-  ...projects.map((p, i) => ({ x: 488 + i * 56, slug: p.slug, title: p.title, preview: p.preview })),
-  { x: 768 },
+  { x: first },
+  ...projects.map((p, i) => ({ x: first + (i + 1) * GAP, slug: p.slug, title: p.title, preview: p.preview })),
+  { x: first + (projects.length + 1) * GAP },
 ];
 
-const menu = [
-  { label: "简历", href: "/resume", y: 548 },
-  { label: "我的故事", href: "/story", y: 584 },
-  { label: "联系我", href: "mailto:wyc1186164839@gmail.com", y: 620 },
+const menu: { label: T; href: string; y: number }[] = [
+  { label: { zh: "简历", en: "Resume" }, href: "/resume", y: 548 },
+  { label: { zh: "我的故事", en: "My story" }, href: "/story", y: 584 },
+  { label: { zh: "联系我", en: "Contact" }, href: "mailto:wyc1186164839@gmail.com", y: 620 },
 ];
 
 type Zoom = { x: number; y: number; href: string } | null;
@@ -132,6 +135,7 @@ function Lantern({ x }: { x: number }) {
 
 export default function Stall() {
   const router = useRouter();
+  const { t } = useLang();
   const reduce = useReducedMotion();
   const [hover, setHover] = useState<number | null>(null);
   const [zoom, setZoom] = useState<Zoom>(null);
@@ -180,20 +184,24 @@ export default function Stall() {
   return (
     <main className="relative flex h-[100svh] flex-col overflow-hidden bg-[#17131d] text-[#f2ede4]">
       <header className="relative z-20 flex items-center justify-between px-6 py-5 md:px-10">
-        <span className="font-serif-zh text-sm tracking-[0.15em]">王愉超 · 章鱼烧</span>
-        <button
-          onClick={toggleSound}
-          aria-pressed={sound}
-          className="rounded-full border border-white/15 px-3 py-1 text-xs text-[#cfc8bc] transition-colors hover:border-white/40"
-        >
-          声音：{sound ? "开" : "关"}
-        </button>
+        <span className="font-serif-zh text-sm tracking-[0.15em]">{t({ zh: "王愉超 · 章鱼烧", en: "Wang Yuchao · Takoyaki" })}</span>
+        <div className="flex gap-2">
+          <button
+            onClick={toggleSound}
+            aria-pressed={sound}
+            className="rounded-full border border-white/15 px-3 py-1 text-xs text-[#cfc8bc] transition-colors hover:border-white/40"
+          >
+            {t({ zh: "声音：", en: "Sound: " })}
+            {sound ? t({ zh: "开", en: "on" }) : t({ zh: "关", en: "off" })}
+          </button>
+          <LangToggle className="border-white/15 text-[#cfc8bc] hover:border-white/40" />
+        </div>
       </header>
 
       <div className="relative flex-1">
         {/* Outer box centres the scene; the inner one scales for the push-in
             (Framer Motion owns the inner transform, so centring can't live there). */}
-        <div className="absolute left-1/2 top-1/2 aspect-[3/2] w-[max(100%,720px)] max-w-[min(1400px,140svh)] -translate-x-1/2 -translate-y-1/2">
+        <div className="absolute left-1/2 top-1/2 aspect-[3/2] w-[max(80%,720px)] max-w-[min(1040px,110svh)] -translate-x-1/2 -translate-y-1/2">
         <motion.div
           className="absolute inset-0"
           animate={zoom ? { scale: 3.2 } : { scale: 1 }}
@@ -288,11 +296,11 @@ export default function Stall() {
               <line key={i} x1={354 + i * 49} y1={492} x2={354 + i * 49} y2={674} stroke="#5e381e" strokeWidth={2} />
             ))}
             <rect x={500} y={506} width={200} height={92} rx={3} fill="#efe3c8" />
-            <text x={600} y={548} textAnchor="middle" fontSize={26} fill="#3a2416" className="svg-serif">
-              现烤作品
+            <text x={600} y={548} textAnchor="middle" fontSize={t({ zh: "26", en: "22" })} fill="#3a2416" className="svg-serif">
+              {t({ zh: "现烤作品", en: "Fresh projects" })}
             </text>
-            <text x={600} y={578} textAnchor="middle" fontSize={13} fill="#8a5a34" letterSpacing={3}>
-              每一颗都是自己做的
+            <text x={600} y={578} textAnchor="middle" fontSize={13} fill="#8a5a34" letterSpacing={t({ zh: "3", en: "1" })}>
+              {t({ zh: "每一颗都是自己做的", en: "every one made by me" })}
             </text>
 
             {/* Wheel and leg */}
@@ -332,7 +340,7 @@ export default function Stall() {
               章鱼烧
             </text>
             <text x={600} y={114} textAnchor="middle" fontSize={12} fill="#8a5a34" letterSpacing={2}>
-              王愉超的摊子 · 点我看简历
+              {t({ zh: "王愉超的摊子 · 点我看简历", en: "WANG YUCHAO'S STALL · CLICK FOR RESUME" })}
             </text>
 
             {/* Curtain (noren) */}
@@ -355,7 +363,7 @@ export default function Stall() {
             <line x1={1102} y1={700} x2={1078} y2={500} stroke="#6e4426" strokeWidth={8} />
             <rect x={975} y={478} width={140} height={172} rx={6} fill="#27302b" stroke="#8a5a34" strokeWidth={8} />
             <text x={1045} y={514} textAnchor="middle" fontSize={18} fill="#f2ede4" className="svg-serif" letterSpacing={3}>
-              今日菜单
+              {t({ zh: "今日菜单", en: "MENU" })}
             </text>
             <line x1={1000} y1={526} x2={1090} y2={526} stroke="#f2ede4" strokeOpacity={0.35} strokeWidth={1.5} strokeDasharray="4 4" />
           </svg>
@@ -363,7 +371,7 @@ export default function Stall() {
           {/* Clickable spots, laid over the drawing */}
           <button
             onClick={() => go(600, 87, "/resume")}
-            aria-label="招牌：看简历"
+            aria-label={t({ zh: "招牌：看简历", en: "Signboard: open resume" })}
             className="absolute rounded-lg transition-transform hover:scale-[1.04] focus-visible:outline-offset-4"
             style={{ left: pct(470, W), top: pct(50, H), width: pct(260, W), height: pct(74, H) }}
           />
@@ -375,7 +383,7 @@ export default function Stall() {
               onFocus={() => setHover(i)}
               onBlur={() => setHover(null)}
               onClick={() => tapBall(i)}
-              aria-label={b.title ? `章鱼烧：${b.title}` : "还在烤的章鱼烧"}
+              aria-label={b.title ? t({ zh: `章鱼烧：${b.title}`, en: `Takoyaki: ${b.title}` }) : t({ zh: "还在烤的章鱼烧", en: "Takoyaki still cooking" })}
               className="absolute rounded-full"
               style={{
                 left: pct(b.x - 28, W),
@@ -387,12 +395,12 @@ export default function Stall() {
           ))}
           {menu.map((m) => (
             <button
-              key={m.label}
+              key={m.href}
               onClick={() => go(1045, m.y, m.href)}
               className="menu-item absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-serif-zh text-[clamp(11px,1.25vw,17px)] text-[#f2ede4]"
               style={{ left: pct(1045, W), top: pct(m.y, H) }}
             >
-              {m.label}
+              {t(m.label)}
             </button>
           ))}
 
@@ -411,11 +419,11 @@ export default function Stall() {
                 {hovered.slug ? (
                   <>
                     <p className="font-serif-zh text-base">{hovered.title}</p>
-                    <p className="mt-1 text-xs leading-relaxed text-[#555]">{hovered.preview}</p>
-                    <p className="mt-2 text-[11px] text-[#c0782e]">点一下尝尝 →</p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#555]">{hovered.preview && t(hovered.preview)}</p>
+                    <p className="mt-2 text-[11px] text-[#c0782e]">{t({ zh: "点一下尝尝 →", en: "Click to taste →" })}</p>
                   </>
                 ) : (
-                  <p className="text-sm text-[#555]">还在烤，下一个作品。</p>
+                  <p className="text-sm text-[#555]">{t({ zh: "还在烤，下一个作品。", en: "Still cooking. Next project." })}</p>
                 )}
               </motion.div>
             )}
@@ -426,11 +434,13 @@ export default function Stall() {
 
       <footer className="relative z-20 flex flex-col items-center gap-2 pb-[max(20px,env(safe-area-inset-bottom))] pt-3 text-center">
         <p className="text-xs text-[#8a847a]">
-          <span className="[@media(hover:none)]:hidden">把鼠标放到章鱼烧上看看，点招牌进简历</span>
-          <span className="[@media(hover:hover)]:hidden">点一颗章鱼烧看看</span>
+          <span className="[@media(hover:none)]:hidden">
+            {t({ zh: "把鼠标放到章鱼烧上看看，点招牌进简历", en: "Hover over a takoyaki, or click the sign for my resume" })}
+          </span>
+          <span className="[@media(hover:hover)]:hidden">{t({ zh: "点一颗章鱼烧看看", en: "Tap a takoyaki" })}</span>
         </p>
         <Link href="/resume" className="link-draw py-1 text-sm text-[#e7b46a]">
-          直接看简历 →
+          {t({ zh: "直接看简历 →", en: "Skip to resume →" })}
         </Link>
       </footer>
 
