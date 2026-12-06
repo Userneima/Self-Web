@@ -7,3 +7,5 @@
 - 设计参考：lawted.tech，拆解在 `~/Projects/my-ai-memory/memory/topics/个人网站-参考-lawted.md`。只学做法，不照搬代码、文案、素材。
 - 验证：`npm run build` 后用并发能力够的静态服务器看 `out/`（`npx serve out`；python 的 http.server 扛不住上百个字体分片请求，页面会不 hydrate）。手机宽度用浏览器设备模拟看，Chrome 无头模式窗口最窄只有 500 左右，390 截图不准。
 - 还没做：3D 场景、音效、作品配图、域名。`.github/workflows/deploy.yml` 是旧的 GitHub Pages 部署，还在跑。
+
+- 首屏主题（2026-12-05 他定）：章鱼烧摊子，点进去是简历页。简历页照 lawted.tech/resume 的版式，悬停某段弹出预览，点进项目页。滚动故事版暂留，简历页做好后替换首页。
