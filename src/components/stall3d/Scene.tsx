@@ -82,19 +82,19 @@ export default function Scene(p: SceneProps) {
         <FrontPlate />
         <Wheel />
         <Stools />
-        <MenuBoard items={p.menu} onSelect={p.onMenu} />
+        <NarrowAware>{(narrow) => !narrow && <MenuBoard items={p.menu} onSelect={p.onMenu} />}</NarrowAware>
 
         {p.hover !== null && p.label && (
           <Html
             position={(() => {
               const [x, y, z] = ballPosition(p.hover, p.balls.length);
-              return [x, y + 0.42, z] as [number, number, number];
+              return [x, y + 0.36, z] as [number, number, number];
             })()}
-            center
             zIndexRange={[30, 0]}
             style={{ pointerEvents: "none" }}
           >
-            {p.label}
+            {/* Anchor the card's bottom centre just above the lifted ball. */}
+            <div style={{ transform: "translate(-50%, -100%)" }}>{p.label}</div>
           </Html>
         )}
       </SceneCtx.Provider>
@@ -105,21 +105,29 @@ export default function Scene(p: SceneProps) {
 // Keeps the whole stall in frame for any screen shape, nudges the view with
 // the mouse, and pushes in towards whatever was clicked.
 function CameraRig({ zoomTo, still }: { zoomTo: THREE.Vector3 | null; still: boolean }) {
-  const { camera, size, pointer } = useThree();
+  const { camera, size, pointer, scene } = useThree();
   const target = useRef(new THREE.Vector3(...C.target));
   const zoomStart = useRef<number | null>(null);
 
   useFrame(({ clock }, dt) => {
     const cam = camera as THREE.PerspectiveCamera;
     const aspect = size.width / size.height;
+    const narrow = aspect < C.narrowAspect;
     const look = new THREE.Vector3(...C.target);
     const dir = new THREE.Vector3(...C.position).sub(look);
+    if (narrow) look.x = C.narrowTargetX;
     const baseDist = dir.length();
     dir.normalize();
     // Distance that fits about 6.4 units of width on screen.
     const hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(C.fov / 2)) * aspect);
-    const fitDist = 3.2 / Math.tan(hfov / 2);
-    const dist = Math.min(Math.max(baseDist, fitDist), baseDist + C.narrowExtraDistance);
+    const half = narrow ? C.fitHalfWidthNarrow : C.fitHalfWidth;
+    const dist = Math.max(baseDist, half / Math.tan(hfov / 2));
+    // Night fog starts just behind the stall whatever the camera distance,
+    // so a far-back phone camera doesn't dim the stall itself.
+    if (scene.fog instanceof THREE.Fog) {
+      scene.fog.near = dist + 2;
+      scene.fog.far = dist + 14;
+    }
 
     let desired = look.clone().add(dir.multiplyScalar(dist));
     let desiredLook = look;
@@ -147,4 +155,9 @@ function CameraRig({ zoomTo, still }: { zoomTo: THREE.Vector3 | null; still: boo
     cam.lookAt(target.current);
   });
   return null;
+}
+
+function NarrowAware({ children }: { children: (narrow: boolean) => ReactNode }) {
+  const { size } = useThree();
+  return <>{children(size.width / size.height < C.narrowAspect)}</>;
 }

@@ -106,7 +106,9 @@ export default function Stall3D() {
       </span>
       <StallHeader sound={sound} onToggleSound={toggleSound} />
 
-      <div className="relative -my-16 flex-1">
+      <div className="flex-1" />
+      {/* The canvas fills the whole screen behind the header and footer. */}
+      <div className="absolute inset-0">
         {webgl && (
           <Scene
             info={info}

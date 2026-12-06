@@ -137,7 +137,13 @@ export const camera = {
   position: [1.1, 2.5, 9.2] as [number, number, number],
   target: [0.3, 1.55, 0] as [number, number, number],
   parallax: 0.35, // how far the mouse moves the camera
-  narrowExtraDistance: 4.5, // pulled back this much more on a portrait phone
+  // The camera backs off until this much width (either side of the target)
+  // fits on screen. Portrait screens only fit the stall; the menu board is
+  // hidden there because the footer repeats its links.
+  fitHalfWidth: 3.2,
+  fitHalfWidthNarrow: 2.3,
+  narrowTargetX: 0, // portrait: aim at the stall centre instead of between stall and menu board
+  narrowAspect: 0.8,
   zoomSeconds: 0.85,
 };
 
