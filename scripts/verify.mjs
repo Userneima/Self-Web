@@ -60,10 +60,10 @@ for (const dep of bannedPackages) {
   }
 }
 
-// 4. Every /images/... and /models/... asset referenced in src/ exists in public/
+// 4. Every /images/..., /models/..., and /audio/... asset referenced in src/ exists in public/
 for (const file of srcFiles) {
   const text = fs.readFileSync(file, "utf8");
-  const matches = text.matchAll(/["'`](\/(?:images|models)\/[A-Za-z0-9._/-]+)["'`]/g);
+  const matches = text.matchAll(/["'`](\/(?:images|models|audio)\/[A-Za-z0-9._/-]+)["'`]/g);
   for (const m of matches) {
     const assetRel = m[1].slice(1);
     if (!fs.existsSync(path.join(root, "public", assetRel))) {

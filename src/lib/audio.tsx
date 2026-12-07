@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -9,15 +10,60 @@ import {
   useState,
   type RefObject,
 } from "react";
-import { useLang } from "@/lib/lang";
+import { assetPath } from "@/lib/asset";
+import { useLang, type T } from "@/lib/lang";
 
 export type SoundMood = "day" | "night";
+export type BgmScene = "stall" | "story" | "reading";
 
-// Optional override: place a custom track at public/audio/bgm.mp3 and set its
-// path here (or via NEXT_PUBLIC_BGM_URL) to replace the built-in lo-fi synth.
-const CUSTOM_BGM_URL = process.env.NEXT_PUBLIC_BGM_URL ?? "";
+export type BgmTrack = {
+  scene: BgmScene;
+  src: string;
+  shortTitle: T;
+  title: T;
+  artist: T;
+  license: string;
+};
 
-/** Creates a Web Audio context, or returns null when AudioContext is unavailable. */
+/** Single authoritative BGM catalog mapped cleanly to site routes. */
+export const BGM_TRACKS: Record<BgmScene, BgmTrack> = {
+  stall: {
+    scene: "stall",
+    src: assetPath("/audio/stall.mp3"),
+    shortTitle: { zh: "Bossa Antigua", en: "Bossa Antigua" },
+    title: { zh: "Bossa Antigua", en: "Bossa Antigua" },
+    artist: { zh: "Kevin MacLeod · 爵士原声吉他", en: "Kevin MacLeod · Acoustic Bossa" },
+    license: "CC BY 4.0 · incompetech.com",
+  },
+  story: {
+    scene: "story",
+    src: assetPath("/audio/story.mp3"),
+    shortTitle: { zh: "肖邦夜曲", en: "Chopin Nocturne" },
+    title: { zh: "肖邦 · F 大调夜曲 Op.15 No.1", en: "Chopin · Nocturne Op.15 No.1" },
+    artist: { zh: "Musopen 独奏钢琴", en: "Musopen Solo Piano" },
+    license: "CC0 Public Domain",
+  },
+  reading: {
+    scene: "reading",
+    src: assetPath("/audio/reading.mp3"),
+    shortTitle: { zh: "萨蒂钢琴", en: "Gymnopédie No.1" },
+    title: { zh: "萨蒂 · 吉诺佩蒂第一号", en: "Satie · Gymnopédie No.1" },
+    artist: { zh: "Robin Alciatore · 独奏钢琴", en: "Robin Alciatore · Solo Piano" },
+    license: "Public Domain · Musopen",
+  },
+};
+
+const TARGET_VOLUME = 0.42;
+const CROSSFADE_MS = 1400;
+
+function sceneForPath(pathname: string | null): BgmScene {
+  const clean = (pathname ?? "/").replace(/\/+$/, "") || "/";
+  if (clean === "/story" || clean.startsWith("/story/")) return "story";
+  if (clean === "/resume" || clean.startsWith("/p/")) return "reading";
+  return "stall";
+}
+
+/** Creates a Web Audio context for interactive SFX, or returns null when unavailable. */
 export function createAudio(): AudioContext | null {
   if (typeof window === "undefined") return null;
   const Ctor =
@@ -107,327 +153,11 @@ export function stampThud(ctx: AudioContext) {
   noise.start(now);
 }
 
-function midiToFreq(midi: number) {
-  return 440 * Math.pow(2, (midi - 69) / 12);
-}
-
-// 8-bar warm Cmaj7/Am9 chord cycle inspired by late-night Japanese street stalls.
-// Daytime mode shifts +2 semitones (D major / B minor pentatonic) and opens the lowpass.
-const CHORDS: { bass: number; keys: number[]; melody: [number, number, number][] }[] = [
-  { bass: 41, keys: [53, 57, 60, 64, 67], melody: [[0.5, 4, 0.9], [2.5, 3, 0.75]] }, // Fmaj9
-  { bass: 40, keys: [52, 55, 59, 62, 67], melody: [[1.0, 2, 0.85], [3.0, 1, 0.7]] }, // Em7
-  { bass: 38, keys: [50, 53, 57, 60, 64], melody: [[0.75, 0, 0.9], [2.25, 2, 0.75], [3.25, 3, 0.65]] }, // Dm9
-  { bass: 36, keys: [48, 52, 55, 59, 62], melody: [[1.5, 4, 0.8]] }, // Cmaj9
-  { bass: 41, keys: [53, 57, 60, 64, 67], melody: [[0.5, 5, 0.85], [2.75, 3, 0.75]] }, // Fmaj9
-  { bass: 43, keys: [55, 60, 62, 64, 69], melody: [[1.25, 2, 0.8], [3.0, 4, 0.7]] }, // G13sus4
-  { bass: 45, keys: [57, 60, 64, 67, 71], melody: [[0.5, 3, 0.9], [2.0, 2, 0.8], [3.25, 0, 0.68]] }, // Am9
-  { bass: 43, keys: [55, 59, 62, 64, 67], melody: [[1.5, 1, 0.8], [3.0, 2, 0.65]] }, // G6
-];
-const PENTATONIC = [72, 74, 76, 79, 81, 84];
-const BEAT_SEC = 60 / 68;
-const BAR_SEC = BEAT_SEC * 4;
-
-/** Procedural warm lo-fi Web Audio engine with smooth fades, mood filtering, and reverb. */
-class LoFiEngine {
-  private ctx: AudioContext;
-  private masterGain: GainNode;
-  private warmFilter: BiquadFilterNode;
-  private bedSource: AudioBufferSourceNode | null = null;
-  private schedulerId: number | null = null;
-  private fadeTimer: number | null = null;
-  private mood: SoundMood = "night";
-  private playing = false;
-  private barIndex = 0;
-  private nextBarTime = 0;
-
-  constructor(ctx: AudioContext, initialMood: SoundMood) {
-    this.ctx = ctx;
-    this.mood = initialMood;
-
-    this.masterGain = ctx.createGain();
-    this.masterGain.gain.value = 0.0001;
-
-    this.warmFilter = ctx.createBiquadFilter();
-    this.warmFilter.type = "lowpass";
-    this.warmFilter.frequency.value = initialMood === "day" ? 2350 : 1420;
-    this.warmFilter.Q.value = 0.55;
-
-    const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -16;
-    compressor.ratio.value = 3;
-    compressor.attack.value = 0.02;
-    compressor.release.value = 0.25;
-
-    // Gentle room reverb synthesized cleanly once per engine instance.
-    const convolver = ctx.createConvolver();
-    convolver.buffer = this.buildRoomImpulse(2.1);
-    const wetGain = ctx.createGain();
-    wetGain.gain.value = 0.28;
-
-    const delay = ctx.createDelay(1.0);
-    delay.delayTime.value = BEAT_SEC * 0.42;
-    const delayFilter = ctx.createBiquadFilter();
-    delayFilter.type = "lowpass";
-    delayFilter.frequency.value = 1050;
-    const delayFeedback = ctx.createGain();
-    delayFeedback.gain.value = 0.2;
-    const delayWet = ctx.createGain();
-    delayWet.gain.value = 0.14;
-
-    const dryGain = ctx.createGain();
-    dryGain.gain.value = 0.82;
-
-    this.masterGain.connect(this.warmFilter);
-    this.warmFilter.connect(dryGain).connect(compressor);
-    this.warmFilter.connect(convolver).connect(wetGain).connect(compressor);
-    this.warmFilter.connect(delay);
-    delay.connect(delayFilter);
-    delayFilter.connect(delayWet).connect(compressor);
-    delayFilter.connect(delayFeedback).connect(delay);
-    compressor.connect(ctx.destination);
-  }
-
-  private buildRoomImpulse(seconds: number) {
-    const len = Math.floor(this.ctx.sampleRate * seconds);
-    const buf = this.ctx.createBuffer(2, len, this.ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const data = buf.getChannelData(ch);
-      let prev = 0;
-      for (let i = 0; i < len; i++) {
-        const decay = Math.pow(1 - i / len, 2.7);
-        const white = (Math.random() * 2 - 1) * decay;
-        prev = prev * 0.65 + white * 0.35;
-        data[i] = prev;
-      }
-    }
-    return buf;
-  }
-
-  private ensureRoomBed() {
-    if (this.bedSource) return;
-    const seconds = 4;
-    const len = Math.floor(this.ctx.sampleRate * seconds);
-    const buf = this.ctx.createBuffer(2, len, this.ctx.sampleRate);
-    for (let ch = 0; ch < 2; ch++) {
-      const data = buf.getChannelData(ch);
-      let b0 = 0;
-      let b1 = 0;
-      for (let i = 0; i < len; i++) {
-        const w = Math.random() * 2 - 1;
-        b0 = 0.992 * b0 + w * 0.04;
-        b1 = 0.96 * b1 + b0 * 0.12;
-        data[i] = b1 * 0.28;
-      }
-      // Crossfade ends gently so the 4s bed loops seamlessly.
-      const fade = Math.floor(this.ctx.sampleRate * 0.08);
-      for (let i = 0; i < fade; i++) {
-        const t = i / fade;
-        data[i] *= t;
-        data[len - 1 - i] *= t;
-      }
-    }
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.value = 380;
-    bp.Q.value = 0.6;
-    const bedGain = this.ctx.createGain();
-    bedGain.gain.value = 0.012;
-    src.connect(bp).connect(bedGain).connect(this.masterGain);
-    src.start();
-    this.bedSource = src;
-  }
-
-  setMood(nextMood: SoundMood) {
-    this.mood = nextMood;
-    const now = this.ctx.currentTime;
-    const targetFreq = nextMood === "day" ? 2350 : 1420;
-    this.warmFilter.frequency.cancelScheduledValues(now);
-    this.warmFilter.frequency.setTargetAtTime(targetFreq, now, 0.35);
-  }
-
-  start() {
-    if (this.fadeTimer !== null) {
-      window.clearTimeout(this.fadeTimer);
-      this.fadeTimer = null;
-    }
-    if (this.ctx.state === "suspended") void this.ctx.resume();
-    this.ensureRoomBed();
-    const now = this.ctx.currentTime;
-    this.masterGain.gain.cancelScheduledValues(now);
-    this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
-    this.masterGain.gain.linearRampToValueAtTime(0.28, now + 1.05);
-
-    if (this.playing) return;
-    this.playing = true;
-    this.nextBarTime = now + 0.06;
-    this.tick();
-    this.schedulerId = window.setInterval(() => this.tick(), 240);
-  }
-
-  stop(suspendCtx = false) {
-    if (!this.playing && this.schedulerId === null) return;
-    this.playing = false;
-    if (this.schedulerId !== null) {
-      window.clearInterval(this.schedulerId);
-      this.schedulerId = null;
-    }
-    const now = this.ctx.currentTime;
-    this.masterGain.gain.cancelScheduledValues(now);
-    this.masterGain.gain.setValueAtTime(Math.max(0.0001, this.masterGain.gain.value), now);
-    this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.35);
-    if (suspendCtx) {
-      if (this.fadeTimer !== null) window.clearTimeout(this.fadeTimer);
-      this.fadeTimer = window.setTimeout(() => {
-        if (!this.playing && this.ctx.state === "running") void this.ctx.suspend();
-      }, 380);
-    }
-  }
-
-  dispose() {
-    this.stop(false);
-    try {
-      this.bedSource?.stop();
-    } catch {}
-    this.bedSource = null;
-  }
-
-  private tick() {
-    if (!this.playing) return;
-    const lookAhead = this.ctx.currentTime + 0.5;
-    while (this.nextBarTime < lookAhead) {
-      this.scheduleBar(this.nextBarTime, this.barIndex);
-      this.nextBarTime += BAR_SEC;
-      this.barIndex += 1;
-    }
-  }
-
-  private scheduleBar(t0: number, idx: number) {
-    const chord = CHORDS[idx % CHORDS.length];
-    const cycle = Math.floor(idx / CHORDS.length);
-    const transpose = this.mood === "day" ? 2 : 0;
-
-    this.playBass(midiToFreq(chord.bass + transpose), t0, BAR_SEC * 0.88);
-    chord.keys.forEach((m, kIdx) => {
-      this.playWarmKey(midiToFreq(m + transpose), t0 + kIdx * 0.042, BAR_SEC * 0.92);
-    });
-
-    // Subtle organic variation every alternate 8-bar loop.
-    chord.melody.forEach(([beatOff, scaleIdx, vel], mIdx) => {
-      if (cycle % 2 === 1 && mIdx === 1 && idx % 3 === 0) return;
-      const shiftedIdx = cycle % 2 === 1 && mIdx === 0 ? Math.min(PENTATONIC.length - 1, scaleIdx + 1) : scaleIdx;
-      const noteTime = t0 + beatOff * BEAT_SEC;
-      this.playChime(midiToFreq(PENTATONIC[shiftedIdx] + transpose), noteTime, vel);
-    });
-  }
-
-  private playWarmKey(freq: number, t: number, dur: number) {
-    const fundamental = this.ctx.createOscillator();
-    const harmonic = this.ctx.createOscillator();
-    const tine = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    const harmGain = this.ctx.createGain();
-    const tineGain = this.ctx.createGain();
-
-    fundamental.type = "sine";
-    fundamental.frequency.setValueAtTime(freq, t);
-    harmonic.type = "sine";
-    harmonic.frequency.setValueAtTime(freq * 2, t);
-    tine.type = "triangle";
-    tine.frequency.setValueAtTime(freq * 3, t);
-
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(0.045, t + 0.028);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-    harmGain.gain.setValueAtTime(0.012, t);
-    harmGain.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(0.45, dur * 0.35));
-
-    tineGain.gain.setValueAtTime(0.004, t);
-    tineGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
-
-    fundamental.connect(gain);
-    harmonic.connect(harmGain).connect(gain);
-    tine.connect(tineGain).connect(gain);
-    gain.connect(this.masterGain);
-
-    fundamental.start(t);
-    harmonic.start(t);
-    tine.start(t);
-    const stopAt = t + dur + 0.06;
-    fundamental.stop(stopAt);
-    harmonic.stop(stopAt);
-    tine.stop(stopAt);
-  }
-
-  private playBass(freq: number, t: number, dur: number) {
-    const sub = this.ctx.createOscillator();
-    const overtone = this.ctx.createOscillator();
-    const filter = this.ctx.createBiquadFilter();
-    const gain = this.ctx.createGain();
-    const overGain = this.ctx.createGain();
-
-    sub.type = "sine";
-    sub.frequency.setValueAtTime(freq, t);
-    overtone.type = "triangle";
-    overtone.frequency.setValueAtTime(freq * 2, t);
-
-    filter.type = "lowpass";
-    filter.frequency.value = 280;
-
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(0.145, t + 0.045);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-
-    overGain.gain.setValueAtTime(0.22, t);
-    overGain.gain.exponentialRampToValueAtTime(0.01, t + dur * 0.5);
-
-    sub.connect(filter);
-    overtone.connect(overGain).connect(filter);
-    filter.connect(gain).connect(this.masterGain);
-
-    sub.start(t);
-    overtone.start(t);
-    const stopAt = t + dur + 0.06;
-    sub.stop(stopAt);
-    overtone.stop(stopAt);
-  }
-
-  private playChime(freq: number, t: number, vel: number) {
-    const osc = this.ctx.createOscillator();
-    const harmonic = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    const harmGain = this.ctx.createGain();
-
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(freq, t);
-    harmonic.type = "sine";
-    harmonic.frequency.setValueAtTime(freq * 2, t);
-
-    const peak = 0.046 * vel;
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(peak, t + 0.014);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.45);
-
-    harmGain.gain.setValueAtTime(0.24, t);
-    harmGain.gain.exponentialRampToValueAtTime(0.005, t + 0.26);
-
-    osc.connect(gain);
-    harmonic.connect(harmGain).connect(gain);
-    gain.connect(this.masterGain);
-
-    osc.start(t);
-    harmonic.start(t);
-    osc.stop(t + 1.52);
-    harmonic.stop(t + 1.52);
-  }
-}
-
 type AudioContextValue = {
   sound: boolean;
   mood: SoundMood;
+  scene: BgmScene;
+  track: BgmTrack;
   toggleSound: () => void;
   setMood: (m: SoundMood) => void;
   audioRef: RefObject<AudioContext | null>;
@@ -439,6 +169,8 @@ type AudioContextValue = {
 const AudioCtx = createContext<AudioContextValue>({
   sound: false,
   mood: "night",
+  scene: "stall",
+  track: BGM_TRACKS.stall,
   toggleSound: () => {},
   setMood: () => {},
   audioRef: { current: null },
@@ -448,80 +180,144 @@ const AudioCtx = createContext<AudioContextValue>({
 });
 
 export function AudioProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const scene = sceneForPath(pathname);
+  const track = BGM_TRACKS[scene];
+
   const [sound, setSound] = useState(false);
-  const [mood, setMoodState] = useState<SoundMood>("night");
+  const [mood, setMood] = useState<SoundMood>("night");
+
   const audioRef = useRef<AudioContext | null>(null);
-  const engineRef = useRef<LoFiEngine | null>(null);
-  const trackRef = useRef<HTMLAudioElement | null>(null);
+  const decksRef = useRef<Partial<Record<BgmScene, HTMLAudioElement>>>({});
+  const fadeRafRef = useRef<number | null>(null);
   const soundRef = useRef(false);
-  const moodRef = useRef<SoundMood>("night");
+  const sceneRef = useRef<BgmScene>(scene);
 
   soundRef.current = sound;
+  sceneRef.current = scene;
 
   const ensureContext = useCallback((): AudioContext | null => {
     if (!audioRef.current) audioRef.current = createAudio();
     return audioRef.current;
   }, []);
 
-  const setMood = useCallback((nextMood: SoundMood) => {
-    moodRef.current = nextMood;
-    setMoodState(nextMood);
-    engineRef.current?.setMood(nextMood);
+  const getDeck = useCallback((s: BgmScene): HTMLAudioElement | null => {
+    const existing = decksRef.current[s];
+    if (existing) return existing;
+    if (typeof Audio === "undefined") return null;
+    const el = new Audio(BGM_TRACKS[s].src);
+    el.loop = true;
+    el.preload = "auto";
+    el.volume = 0;
+    decksRef.current[s] = el;
+    return el;
   }, []);
 
-  const startTrack = useCallback(() => {
-    if (CUSTOM_BGM_URL) {
-      if (!trackRef.current) {
-        const el = new Audio(CUSTOM_BGM_URL);
-        el.loop = true;
-        el.volume = 0.42;
-        trackRef.current = el;
+  const fadeTo = useCallback(
+    (activeScene: BgmScene | null, durationMs = CROSSFADE_MS) => {
+      if (fadeRafRef.current !== null) {
+        cancelAnimationFrame(fadeRafRef.current);
+        fadeRafRef.current = null;
       }
-      void trackRef.current.play().catch(() => undefined);
-      return;
-    }
-    const ctx = ensureContext();
-    if (!ctx) return;
-    if (!engineRef.current) engineRef.current = new LoFiEngine(ctx, moodRef.current);
-    engineRef.current.start();
-  }, [ensureContext]);
 
-  const stopTrack = useCallback((suspendCtx = true) => {
-    if (trackRef.current) trackRef.current.pause();
-    engineRef.current?.stop(suspendCtx);
-  }, []);
+      if (activeScene !== null) {
+        const targetDeck = getDeck(activeScene);
+        if (targetDeck) {
+          void targetDeck.play().catch(() => undefined);
+        }
+      }
+
+      const startVolumes: Partial<Record<BgmScene, number>> = {};
+      for (const [key, deck] of Object.entries(decksRef.current) as [BgmScene, HTMLAudioElement][]) {
+        startVolumes[key] = deck.volume;
+      }
+
+      const startTs = typeof performance !== "undefined" ? performance.now() : 0;
+
+      const step = (now: number) => {
+        const raw = durationMs <= 0 ? 1 : Math.min(1, (now - startTs) / durationMs);
+        const eased = raw * raw * (3 - 2 * raw);
+
+        for (const [key, deck] of Object.entries(decksRef.current) as [BgmScene, HTMLAudioElement][]) {
+          const from = startVolumes[key] ?? deck.volume;
+          const to = key === activeScene ? TARGET_VOLUME : 0;
+          deck.volume = Math.max(0, Math.min(1, from + (to - from) * eased));
+        }
+
+        if (raw < 1) {
+          fadeRafRef.current = requestAnimationFrame(step);
+        } else {
+          fadeRafRef.current = null;
+          for (const [key, deck] of Object.entries(decksRef.current) as [BgmScene, HTMLAudioElement][]) {
+            if (key !== activeScene) {
+              deck.pause();
+            }
+          }
+        }
+      };
+
+      // If browser throttles rAF while tab is hidden and we are pausing all decks, pause cleanly at once.
+      if (activeScene === null && typeof document !== "undefined" && document.hidden) {
+        for (const deck of Object.values(decksRef.current)) {
+          if (deck) {
+            deck.volume = 0;
+            deck.pause();
+          }
+        }
+        return;
+      }
+
+      fadeRafRef.current = requestAnimationFrame(step);
+    },
+    [getDeck],
+  );
+
+  // Crossfade smoothly whenever navigating across routes while BGM is enabled.
+  useEffect(() => {
+    if (!soundRef.current) return;
+    fadeTo(scene, CROSSFADE_MS);
+  }, [scene, fadeTo]);
 
   const toggleSound = useCallback(() => {
     if (soundRef.current) {
+      soundRef.current = false;
       setSound(false);
-      stopTrack(true);
+      fadeTo(null, 400);
       return;
     }
+
     const ctx = ensureContext();
-    if (!ctx && !CUSTOM_BGM_URL) return;
+    soundRef.current = true;
     setSound(true);
-    startTrack();
-    if (ctx) sizzle(ctx);
-  }, [ensureContext, startTrack, stopTrack]);
+    fadeTo(sceneRef.current, 1100);
+    if (ctx) {
+      if (sceneRef.current === "stall") sizzle(ctx);
+      else woodTap(ctx);
+    }
+  }, [ensureContext, fadeTo]);
 
   // Pause cleanly when the visitor switches away from this tab, and resume on return.
   useEffect(() => {
     const onVisibility = () => {
       if (!soundRef.current) return;
-      if (document.hidden) stopTrack(true);
-      else startTrack();
+      if (document.hidden) fadeTo(null, 250);
+      else fadeTo(sceneRef.current, 900);
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [startTrack, stopTrack]);
+  }, [fadeTo]);
 
   useEffect(() => {
-    const engine = engineRef.current;
-    const track = trackRef.current;
-    const ctx = audioRef.current;
+    const decks = decksRef.current;
     return () => {
-      track?.pause();
-      engine?.dispose();
+      if (fadeRafRef.current !== null) {
+        cancelAnimationFrame(fadeRafRef.current);
+        fadeRafRef.current = null;
+      }
+      for (const deck of Object.values(decks)) {
+        deck?.pause();
+      }
+      const ctx = audioRef.current;
       if (ctx && ctx.state !== "closed") void ctx.close().catch(() => undefined);
     };
   }, []);
@@ -543,6 +339,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       value={{
         sound,
         mood,
+        scene,
+        track,
         toggleSound,
         setMood,
         audioRef,
@@ -567,58 +365,99 @@ export function SoundToggle({
   variant?: "dark" | "light";
   className?: string;
 }) {
-  const { sound, toggleSound } = useAudio();
+  const { sound, track, toggleSound } = useAudio();
   const { t } = useLang();
   const isLight = variant === "light";
 
   return (
-    <button
-      type="button"
-      onClick={toggleSound}
-      aria-pressed={sound}
-      aria-label={
-        sound
-          ? t({ zh: "关闭背景音乐与音效", en: "Mute BGM & sound" })
-          : t({ zh: "打开背景音乐与音效", en: "Play BGM & sound" })
-      }
-      className={
-        "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 backdrop-blur-sm transition-all duration-200 sm:px-3 " +
-        (isLight
-          ? sound
-            ? "border-[#c13b2a]/45 bg-[#fdf1e8] text-[#9b3424]"
-            : "border-[#dfd2bc] bg-[#faf4e8]/85 text-[#5c5346] hover:border-[#bba98c] hover:text-[#1c1814]"
-          : sound
-            ? "border-[#e6b36c]/65 bg-[#2a1d14]/[0.82] text-[#ffda9c]"
-            : "border-white/25 bg-[#140e1a]/65 text-[#efe8dc] hover:border-white/40 hover:text-white") +
-        (className ? ` ${className}` : "")
-      }
-    >
-      {sound ? (
-        <span aria-hidden className="flex h-3.5 items-end gap-[2px]">
-          <span className="bgm-bar bgm-bar-1 w-[2px] rounded-full bg-current" />
-          <span className="bgm-bar bgm-bar-2 w-[2px] rounded-full bg-current" />
-          <span className="bgm-bar bgm-bar-3 w-[2px] rounded-full bg-current" />
+    <div className={`group relative inline-flex ${className}`}>
+      <button
+        type="button"
+        onClick={toggleSound}
+        aria-pressed={sound}
+        aria-label={
+          sound
+            ? t({ zh: `关闭背景音乐与音效（${track.title.zh}）`, en: `Mute BGM & sound (${track.title.en})` })
+            : t({ zh: `打开背景音乐与音效（${track.title.zh}）`, en: `Play BGM & sound (${track.title.en})` })
+        }
+        className={
+          "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 backdrop-blur-sm transition-all duration-200 sm:px-3 " +
+          (isLight
+            ? sound
+              ? "border-[#c13b2a]/45 bg-[#fdf1e8] text-[#9b3424]"
+              : "border-[#dfd2bc] bg-[#faf4e8]/85 text-[#5c5346] hover:border-[#bba98c] hover:text-[#1c1814]"
+            : sound
+              ? "border-[#e6b36c]/65 bg-[#2a1d14]/[0.82] text-[#ffda9c]"
+              : "border-white/25 bg-[#140e1a]/65 text-[#efe8dc] hover:border-white/40 hover:text-white")
+        }
+      >
+        {sound ? (
+          <span aria-hidden className="flex h-3.5 items-end gap-[2px]">
+            <span className="bgm-bar bgm-bar-1 w-[2px] rounded-full bg-current" />
+            <span className="bgm-bar bgm-bar-2 w-[2px] rounded-full bg-current" />
+            <span className="bgm-bar bgm-bar-3 w-[2px] rounded-full bg-current" />
+          </span>
+        ) : (
+          <svg
+            viewBox="0 0 24 24"
+            width="14"
+            height="14"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M9 18V5l12-2v13" />
+            <circle cx="6" cy="18" r="3" />
+            <circle cx="18" cy="16" r="3" />
+          </svg>
+        )}
+        <span className="font-mono-ui text-[10.5px] font-medium tracking-[0.06em]">
+          BGM
         </span>
-      ) : (
-        <svg
-          viewBox="0 0 24 24"
-          width="14"
-          height="14"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden
+        {sound && (
+          <>
+            <span aria-hidden className="hidden text-[11px] font-normal opacity-65 sm:inline">
+              ·
+            </span>
+            <span className="hidden max-w-[116px] truncate text-[11px] font-normal opacity-90 sm:inline">
+              {t(track.shortTitle)}
+            </span>
+          </>
+        )}
+      </button>
+
+      <div
+        role="status"
+        className={
+          "pointer-events-none invisible absolute right-0 top-full z-40 mt-2 w-[236px] max-w-[calc(100vw-2.5rem)] translate-y-1 rounded-xl border px-3.5 py-2.5 text-left opacity-0 shadow-lg backdrop-blur-md transition-all duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 " +
+          (isLight
+            ? "border-[#e5dac6] bg-[#fdfbf6]/95 text-[#1d1915] shadow-[0_18px_40px_-14px_rgba(8,4,14,0.22)]"
+            : "border-[#e6b36c]/30 bg-[#1a1322]/92 text-[#f6efe4] shadow-[0_18px_40px_-14px_rgba(4,2,10,0.78)]")
+        }
+      >
+        <p
+          className={
+            "font-mono-ui text-[10px] tracking-[0.04em] " +
+            (isLight ? "text-[#9b3424]" : "text-[#e6b36c]")
+          }
         >
-          <path d="M9 18V5l12-2v13" />
-          <circle cx="6" cy="18" r="3" />
-          <circle cx="18" cy="16" r="3" />
-        </svg>
-      )}
-      <span className="font-mono-ui text-[10.5px] font-medium tracking-[0.06em]">
-        BGM
-      </span>
-    </button>
+          {sound
+            ? t({ zh: "正在播放", en: "Now playing" })
+            : t({ zh: "当前页面配乐", en: "Page BGM" })}
+        </p>
+        <p className="mt-0.5 font-serif-zh text-[13px] font-semibold leading-snug">
+          {t(track.title)}
+        </p>
+        <p className={"mt-0.5 text-[11.5px] leading-snug " + (isLight ? "text-[#575046]" : "text-[#cfc6b8]")}>
+          {t(track.artist)}
+        </p>
+        <p className={"font-mono-ui mt-1.5 text-[10px] " + (isLight ? "text-[#8c7f6f]" : "text-[#9d9488]")}>
+          {track.license}
+        </p>
+      </div>
+    </div>
   );
 }
