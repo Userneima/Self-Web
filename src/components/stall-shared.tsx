@@ -4,6 +4,7 @@
 // used when WebGL isn't available) and the 3D one (stall3d/Stall3D.tsx).
 
 import Link from "next/link";
+import WarmTooltip, { WarmTooltipGroup } from "@/components/motion/WarmTooltip";
 import { entryKindLabel, experience, projects, type EntryKind } from "@/content/resume";
 import { SoundToggle, createAudio, sizzle, stampThud, woodTap } from "@/lib/audio";
 import { LangToggle, useLang, type T } from "@/lib/lang";
@@ -111,8 +112,28 @@ export function StallHeader({
         <span className="sr-only">{t({ zh: "王愉超", en: "Wang Yuchao" })}</span>
       </span>
       <div className="pointer-events-auto flex items-center gap-2.5">
-        <SoundToggle variant={isDay ? "light" : "dark"} />
-        <LangToggle variant={isDay ? "light" : "dark"} />
+        <WarmTooltipGroup delay={300} warmWindow={500}>
+          <WarmTooltip
+            side="bottom"
+            size="sm"
+            surfaceColor="#231c15"
+            inkColor="#faf4e8"
+            showFuse={false}
+            content={t({ zh: "背景音乐与音效", en: "BGM & sound" })}
+          >
+            <SoundToggle variant={isDay ? "light" : "dark"} />
+          </WarmTooltip>
+          <WarmTooltip
+            side="bottom"
+            size="sm"
+            surfaceColor="#231c15"
+            inkColor="#faf4e8"
+            showFuse={false}
+            content={t({ zh: "切换中英文", en: "Switch language" })}
+          >
+            <LangToggle variant={isDay ? "light" : "dark"} />
+          </WarmTooltip>
+        </WarmTooltipGroup>
       </div>
     </header>
   );

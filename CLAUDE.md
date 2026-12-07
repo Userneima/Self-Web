@@ -15,6 +15,7 @@
 - 验证：`npm run build` 后用 `npx serve out` 看 `out/`（python 的 http.server 扛不住上百个字体分片请求，页面会不 hydrate）。手机宽度用浏览器设备模拟看。
 - 中英双语：文案写成 `{zh, en}`，`useLang()` 取当前语言，右上角按钮切换，存在 localStorage 的 `lang`。新加文案两种都写。
 - 章鱼烧这个词只留在招牌、铁板上的章鱼烧（作品）和简历个人信息「花名」一处（2026-12-07 把原副标题挪进个人信息）。视觉改动按他说的做，没说清改哪几处先问。
+- 2026-12-07 选定简历与详情页视觉升级方向为方案 A（手作书刊印章：暖纸颗粒底、双层细框、朱红印章交互、去掉冗余圆角胶囊、正式实现时字体自托管进仓库），对比样机在 private/design-system-2026-12-07/directions.html；全站待润色中文文案整理在 docs/全站文案编辑稿.md（不含隐藏故事页），待用户改完后同步中英文。
 - 作品配图在 `public/images/`，`resume.ts` 的 `image` 同时用于简历预览和详情页，`detail[].image` 用于对应小节。图片地址经 `img()` 加 GitHub Pages 的路径前缀。截图不能露出私人内容：Glimmer 使用本机空实例里的示例日记，FluentFlow 使用演示课的转写与图文笔记，以及示例处理记录中的剪辑报告。Agent workspace 使用代码绘制的 `AgentSystemDiagram.tsx` 系统运转图，不露私有仓库和内部路径。
 - 手机上菜单板在屏幕外，「我的故事」「联系我」在底部重复了一份；点击「联系我」打开交互名片弹窗（`ContactCardModal.tsx`，联系方式、微信号及微信/小红书二维码在 `src/content/contact.ts`，访问 `/#contact` 也会直接打开）。触屏点章鱼烧第一下出标签、第二下才进（Chromium 点一下会先触发鼠标进入，所以用单独的 `armed` 记）。
 - 还没做：域名 `yuchao.tech`（已接入 EdgeOne Makers 免备案托管，待生效复核）、真机和 Safari 上看一遍、AI 心路历程板块。`.github/workflows/deploy.yml` 是旧的 GitHub Pages 部署，还在跑。

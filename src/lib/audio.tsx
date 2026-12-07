@@ -563,9 +563,11 @@ export function useAudio() {
 export function SoundToggle({
   variant = "dark",
   className = "",
+  "aria-describedby": ariaDescribedBy,
 }: {
   variant?: "dark" | "light";
   className?: string;
+  "aria-describedby"?: string;
 }) {
   const { sound, toggleSound } = useAudio();
   const { t } = useLang();
@@ -576,22 +578,18 @@ export function SoundToggle({
       type="button"
       onClick={toggleSound}
       aria-pressed={sound}
+      aria-describedby={ariaDescribedBy}
       aria-label={
         sound
           ? t({ zh: "关闭背景音乐与音效", en: "Mute BGM & sound" })
           : t({ zh: "打开背景音乐与音效", en: "Play BGM & sound" })
       }
-      title={
-        sound
-          ? t({ zh: "背景音乐已开（点击静音）", en: "BGM on (click to mute)" })
-          : t({ zh: "开启背景音乐与音效", en: "Play warm BGM & sound" })
-      }
       className={
         "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 backdrop-blur-sm transition-all duration-200 sm:px-3 " +
         (isLight
           ? sound
-            ? "border-[#b8732a]/55 bg-[#fff5e2]/90 text-[#8a4d12]"
-            : "border-[#dfd6c6] bg-[#faf6ee]/80 text-[#5c5346] hover:border-[#bba98c] hover:text-[#171512]"
+            ? "border-[#c13b2a]/45 bg-[#fdf1e8] text-[#9b3424]"
+            : "border-[#dfd2bc] bg-[#faf4e8]/85 text-[#5c5346] hover:border-[#bba98c] hover:text-[#1c1814]"
           : sound
             ? "border-[#e6b36c]/65 bg-[#2a1d14]/82 text-[#ffda9c]"
             : "border-white/25 bg-[#140e1a]/65 text-[#efe8dc] hover:border-white/40 hover:text-white") +

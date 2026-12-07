@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import RubberSegment from "@/components/motion/RubberSegment";
 
 // Chinese and English live side by side in the content files as { zh, en }.
 // The page is exported in Chinese; on load we switch to English if the visitor
@@ -63,28 +64,40 @@ export function usePageTitle(title: T) {
 export function LangToggle({
   variant = "dark",
   className = "",
+  "aria-describedby": ariaDescribedBy,
 }: {
   variant?: "dark" | "light";
   className?: string;
+  "aria-describedby"?: string;
 }) {
   const { lang, setLang } = useLang();
   const isLight = variant === "light";
   return (
-    <button
-      type="button"
-      onClick={() => setLang(lang === "zh" ? "en" : "zh")}
-      aria-label={lang === "zh" ? "Switch to English" : "切换到中文"}
+    <RubberSegment
+      items={[
+        { value: "zh", label: "中" },
+        { value: "en", label: "EN" },
+      ]}
+      value={lang}
+      onChange={(v) => setLang(v as Lang)}
+      size="sm"
+      radius={999}
+      inset={2}
+      equalSlots
+      stretch={75}
+      squash={2}
+      draggable={false}
+      aria-label={lang === "zh" ? "切换语言" : "Switch language"}
+      aria-describedby={ariaDescribedBy}
+      trackColor={isLight ? "rgba(235, 224, 204, 0.85)" : "rgba(20, 14, 26, 0.72)"}
+      thumbColor={isLight ? "#fffdf8" : "rgba(230, 179, 108, 0.24)"}
+      textColor={isLight ? "#7c7061" : "#b8afa2"}
+      activeTextColor={isLight ? "#1c1814" : "#fff6e8"}
       className={
-        "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium tracking-[0.04em] transition-all duration-200 " +
-        (isLight
-          ? "border-[#dfd6c6] bg-[#faf6ee]/80 text-[#5c5346] hover:border-[#bba98c] hover:text-[#171512] "
-          : "border-white/25 bg-[#140e1a]/65 text-[#efe8dc] backdrop-blur-sm hover:border-[#e6b36c]/60 hover:text-[#fff6e8] ") +
+        "border " +
+        (isLight ? "border-[#dfd2bc] " : "border-white/25 backdrop-blur-sm ") +
         className
       }
-    >
-      <span className={lang === "zh" ? (isLight ? "text-[#171512]" : "text-[#fff6e8]") : "opacity-45"}>中</span>
-      <span aria-hidden className="opacity-30">/</span>
-      <span className={lang === "en" ? (isLight ? "text-[#171512]" : "text-[#fff6e8]") : "opacity-45"}>EN</span>
-    </button>
+    />
   );
 }

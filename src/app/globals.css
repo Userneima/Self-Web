@@ -3,10 +3,16 @@
 @tailwind utilities;
 
 :root {
+  --font-serif-zh: "Noto Serif SC";
+  --font-serif-en: "Fraunces Variable";
+  --font-sans: "Plus Jakarta Sans Variable";
+  --font-mono: "IBM Plex Mono";
   --bg: #140e1a;
   --ink: #f2ede4;
-  --paper: #fcfaf5;
-  --paper-ink: #171512;
+  --paper: #faf6ee;
+  --paper-ink: #1c1814;
+  --paper-border: #dfd2bc;
+  --hanko: #c13b2a;
   --amber: #d9a35b;
   --amber-ink: #a86420;
   /* Home stall background, night by default; html[data-time] is set before first
@@ -59,10 +65,26 @@ body {
   mix-blend-mode: overlay;
 }
 
-/* Subtle warm paper grain for the editorial light pages (resume & detail). */
+/* Warm paper surface & fine grain for the artisanal editorial pages. */
 .paper-surface {
   background-color: var(--paper);
-  background-image: radial-gradient(circle at 50% 0%, rgba(217, 163, 91, 0.06), transparent 55%);
+  background-image: radial-gradient(circle at 50% 0%, rgba(193, 59, 42, 0.032), transparent 52%);
+}
+
+.paper-grain-overlay {
+  opacity: 0.052;
+  pointer-events: none;
+  z-index: 1;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.88' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.25 0 0 0 0 0.16 0 0 0 0 0.08 0 0 0 0.7 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.u-highlight-a {
+  font-weight: 500;
+  color: #241c14;
+  text-decoration: underline;
+  text-decoration-color: rgba(193, 59, 42, 0.42);
+  text-decoration-thickness: 2.5px;
+  text-underline-offset: 3px;
 }
 
 @keyframes entry-appear {
@@ -173,7 +195,8 @@ body {
     background: #fff !important;
     color: #111 !important;
   }
-  .print-hide {
+  .print-hide,
+  .paper-grain-overlay {
     display: none !important;
   }
   .paper-surface {
