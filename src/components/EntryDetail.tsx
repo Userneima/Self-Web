@@ -5,7 +5,7 @@ import { useRef } from "react";
 import { allEntries, type DetailSection, type Screenshot } from "@/content/resume";
 import { showStory } from "@/content/story";
 import { LangToggle, useLang, usePageTitle } from "@/lib/lang";
-import FluentFlowDemo from "./FluentFlowDemo";
+import NoteGenerationDiagram from "./NoteGenerationDiagram";
 
 // Role split documented in resume.ts for agent-workspace (no invented facts).
 const multiModelSplit = [
@@ -139,7 +139,6 @@ export default function EntryDetail({ slug }: { slug: string }) {
               <DetailSectionBody section={section} />
             </section>
           ))}
-          {entry.slug === "fluentflow" && <FluentFlowDemo />}
           {entry.timeline && (
             <section aria-labelledby="entry-timeline-heading">
               <h2 id="entry-timeline-heading" className="font-serif-zh text-[26px] font-medium text-[#171512] sm:text-[30px]">
@@ -214,16 +213,7 @@ function DetailSectionBody({ section }: { section: DetailSection }) {
           </p>
         ))}
       </div>
-      {section.steps && (
-        <ol className="mt-5 flex flex-wrap gap-x-2 gap-y-2 rounded-xl border border-[#e8d9c0] bg-[#f9f1e2] px-3 py-2.5 text-[13px] font-medium text-[#5d4125] sm:gap-x-3 sm:px-4">
-          {section.steps.map((step, index) => (
-            <li key={step.en} className="flex items-center gap-2 sm:gap-3">
-              {index > 0 && <span aria-hidden className="text-[#996a3d]">→</span>}
-              {t(step)}
-            </li>
-          ))}
-        </ol>
-      )}
+      {section.diagram === "note-generation" && <NoteGenerationDiagram />}
       {section.image && <ScreenshotFigure image={section.image} className="mt-6" lazy />}
     </>
   );

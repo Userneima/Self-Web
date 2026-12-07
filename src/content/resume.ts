@@ -9,7 +9,7 @@ export type Link = { label: T; href: string };
 
 export type Screenshot = { src: string; caption: T };
 
-export type DetailSection = { heading: T; body: T[]; image?: Screenshot; steps?: T[] };
+export type DetailSection = { heading: T; body: T[]; image?: Screenshot; diagram?: "note-generation" };
 
 export type Entry = {
   slug: string; // detail page at /p/<slug>
@@ -179,12 +179,7 @@ export const projects: Entry[] = [
               en: "I started by extracting the points covered in the transcript into an outline. Then I split the captions into sections and had the agent write notes for each one. After combining them into a single set of notes, I **checked it against the original outline** to see what was missing.",
             },
           ],
-          steps: [
-            { zh: "列大纲", en: "Outline" },
-            { zh: "分段写", en: "Write by section" },
-            { zh: "合并", en: "Combine" },
-            { zh: "对照查漏", en: "Check for gaps" },
-          ],
+          diagram: "note-generation",
         },
         {
           heading: { zh: "边用边改，补上复习功能", en: "Adding study features through daily use" },
