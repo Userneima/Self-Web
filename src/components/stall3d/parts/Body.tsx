@@ -223,11 +223,21 @@ export default function Body() {
         </mesh>
       ))}
 
-      {/* Back shelf with wooden corbel brackets & subtle brass pins. */}
-      <RoundedBox args={[W - 0.22, 0.052, body.shelf.depth]} radius={0.008} smoothness={2} position={[0, shelfY, backZ + body.shelf.depth / 2]} castShadow receiveShadow>
-        <meshStandardMaterial map={darkWood.map} roughness={0.76} />
-      </RoundedBox>
-      {[-0.95, 0, 0.95].map((bx) => (
+      {/* Split left/right back shelves leaving a clean [-0.44, 0.44] cooking alcove for the chef. */}
+      {[-0.925, 0.925].map((sx) => (
+        <RoundedBox
+          key={`shelf-${sx}`}
+          args={[0.97, 0.052, body.shelf.depth]}
+          radius={0.008}
+          smoothness={2}
+          position={[sx, shelfY, backZ + body.shelf.depth / 2]}
+          castShadow
+          receiveShadow
+        >
+          <meshStandardMaterial map={darkWood.map} roughness={0.76} />
+        </RoundedBox>
+      ))}
+      {[-1.24, -0.60, 0.60, 1.24].map((bx) => (
         <group key={bx}>
           <mesh position={[bx, shelfY - 0.06, backZ + body.shelf.depth * 0.35]}>
             <boxGeometry args={[0.04, 0.09, body.shelf.depth * 0.65]} />
@@ -239,6 +249,18 @@ export default function Body() {
           </mesh>
         </group>
       ))}
+
+      {/* Raised cedar prep pedestal behind the griddle so the Octopus Chef rests flush at y = 1.26. */}
+      <RoundedBox
+        args={[0.90, 0.105, 0.252]}
+        radius={0.008}
+        smoothness={3}
+        position={[0, counterTop + 0.0525, -0.386]}
+        castShadow
+        receiveShadow
+      >
+        <meshStandardMaterial map={topWood.map} bumpMap={topWood.bumpMap} bumpScale={0.006} roughness={0.78} />
+      </RoundedBox>
 
       <ShelfItems y={shelfY + 0.026} z={backZ + body.shelf.depth / 2} />
       <CounterProps y={counterTop} />

@@ -307,6 +307,7 @@ function Ball({
   const cursor = useHoverCursor();
   const { reduce } = useScene();
   const lift = useRef<THREE.Group>(null);
+  const spin = useRef<THREE.Group>(null);
   const flakesRef = useRef<THREE.Group>(null);
   const scaleTarget = useRef(new THREE.Vector3(1, 1, 1));
   const cookedPbr = useMemo(() => batterPBR(colors.batterCooked, true), []);
@@ -319,18 +320,35 @@ function Ball({
 
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
-    if (lift.current) {
+    if (lift.current && spin.current) {
       if (flippedByChef && !reduce) {
         const flipPhase = (t % O.flipCycleSeconds) / O.flipCycleSeconds;
-        if (flipPhase > 0.5 && flipPhase < 0.86) {
-          const u = (flipPhase - 0.5) / 0.36;
-          lift.current.position.y = Math.sin(u * Math.PI) * 0.042;
-          lift.current.rotation.z = u * Math.PI;
-          lift.current.rotation.x = Math.sin(u * Math.PI) * 0.45;
+        if (flipPhase > 0.34 && flipPhase <= 0.44) {
+          // Anticipation nudge as the skewer tip hooks under the side seam
+          const u = (flipPhase - 0.34) / 0.10;
+          const nudge = Math.sin(u * Math.PI * 0.5);
+          lift.current.position.y = -0.002 * nudge;
+          lift.current.scale.set(1 + 0.018 * nudge, 1 - 0.025 * nudge, 1 + 0.018 * nudge);
+          spin.current.rotation.set(0, 0, nudge * 0.14);
+        } else if (flipPhase > 0.44 && flipPhase <= 0.72) {
+          // Brisk parabolic hop + eased 180-degree turnover around ball center synced to wrist flick
+          const u = (flipPhase - 0.44) / 0.28;
+          const easeFlip = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+          const arc = 4 * u * (1 - u);
+          lift.current.position.y = arc * 0.062;
+          lift.current.scale.set(1 - arc * 0.024, 1 + arc * 0.055, 1 - arc * 0.024);
+          spin.current.rotation.set(Math.sin(u * Math.PI) * 0.36, 0, 0.14 * (1 - easeFlip) + easeFlip * Math.PI);
+        } else if (flipPhase > 0.72 && flipPhase <= 0.86) {
+          // Soft damped squash cushion as the ball lands cleanly back into its iron cup
+          const u = (flipPhase - 0.72) / 0.14;
+          const squash = Math.sin(u * Math.PI) * (1 - u * 0.4);
+          lift.current.position.y = Math.max(0, Math.sin(u * Math.PI * 1.35) * 0.004);
+          lift.current.scale.set(1 + squash * 0.032, 1 - squash * 0.060, 1 + squash * 0.032);
+          spin.current.rotation.set(0, 0, Math.PI);
         } else {
           lift.current.position.y = 0;
-          lift.current.rotation.z = 0;
-          lift.current.rotation.x = 0;
+          lift.current.scale.set(1, 1, 1);
+          spin.current.rotation.set(0, 0, 0);
         }
       } else {
         const k = Math.min(1, dt * (reduce ? 60 : 9.5));
@@ -341,8 +359,8 @@ function Ball({
         lift.current.scale.lerp(scaleTarget.current.set(s, s, s), k);
         const targetRotY = active && !reduce ? Math.sin(t * 2.4) * 0.22 : (seed % 3 - 1) * 0.14;
         const targetRotX = active && !reduce ? 0.14 : 0;
-        lift.current.rotation.y += (targetRotY - lift.current.rotation.y) * k;
-        lift.current.rotation.x += (targetRotX - lift.current.rotation.x) * k;
+        spin.current.rotation.y += (targetRotY - spin.current.rotation.y) * k;
+        spin.current.rotation.x += (targetRotX - spin.current.rotation.x) * k;
       }
     }
     // Gentle curling dance of katsuobushi bonito flakes in the heat.
@@ -409,39 +427,40 @@ function Ball({
           </mesh>
         )}
         <group ref={lift}>
-        <mesh position={[0, r * 0.5, 0]} castShadow receiveShadow>
-          <sphereGeometry args={[r, 48, 36]} />
-          <meshStandardMaterial
-            map={done ? cookedPbr.map : rawPbr.map}
-            bumpMap={done ? cookedPbr.bumpMap : rawPbr.bumpMap}
-            bumpScale={done ? 0.0055 : 0.0035}
-            roughnessMap={done ? cookedPbr.roughnessMap : rawPbr.roughnessMap}
-            roughness={done ? 0.72 : 0.68}
-            emissive={active ? "#ff9848" : "#000000"}
-            emissiveIntensity={active ? 0.24 : 0}
-          />
-        </mesh>
-
-        {done && (
-          <>
-            {/* Glossy physical takoyaki sauce cap with clearcoat + raised mayo bump relief */}
-            <mesh position={[0, r * 0.5, 0]} geometry={sauceGeo} castShadow>
-              <meshPhysicalMaterial
-                map={saucePbr.map}
-                bumpMap={saucePbr.bumpMap}
-                bumpScale={0.0045}
-                roughnessMap={saucePbr.roughnessMap}
-                roughness={0.44}
-                metalness={0.04}
-                clearcoat={0.78}
-                clearcoatRoughness={0.16}
-                emissive={active ? "#ff8b38" : "#000000"}
-                emissiveIntensity={active ? 0.14 : 0}
+          <group ref={spin} position={[0, r * 0.5, 0]}>
+            <mesh castShadow receiveShadow>
+              <sphereGeometry args={[r, 48, 36]} />
+              <meshStandardMaterial
+                map={done ? cookedPbr.map : rawPbr.map}
+                bumpMap={done ? cookedPbr.bumpMap : rawPbr.bumpMap}
+                bumpScale={done ? 0.0055 : 0.0035}
+                roughnessMap={done ? cookedPbr.roughnessMap : rawPbr.roughnessMap}
+                roughness={done ? 0.72 : 0.68}
+                emissive={active ? "#ff9848" : "#000000"}
+                emissiveIntensity={active ? 0.24 : 0}
               />
             </mesh>
 
-            {/* Translucent organically curled katsuobushi (bonito flakes) dancing on top */}
-            <group ref={flakesRef} position={[0, r * 1.54, 0]}>
+            {done && (
+              <>
+                {/* Glossy physical takoyaki sauce cap with clearcoat + raised mayo bump relief */}
+                <mesh geometry={sauceGeo} castShadow>
+                  <meshPhysicalMaterial
+                    map={saucePbr.map}
+                    bumpMap={saucePbr.bumpMap}
+                    bumpScale={0.0045}
+                    roughnessMap={saucePbr.roughnessMap}
+                    roughness={0.44}
+                    metalness={0.04}
+                    clearcoat={0.78}
+                    clearcoatRoughness={0.16}
+                    emissive={active ? "#ff8b38" : "#000000"}
+                    emissiveIntensity={active ? 0.14 : 0}
+                  />
+                </mesh>
+
+                {/* Translucent organically curled katsuobushi (bonito flakes) dancing on top */}
+                <group ref={flakesRef} position={[0, r * 1.04, 0]}>
               {BONITO_FLAKES.map(([fx, fy, fz, ry, sc], idx) => (
                 <mesh
                   key={idx}
@@ -463,6 +482,7 @@ function Ball({
           </>
         )}
 
+          </group>
         </group>
       </group>
     </group>

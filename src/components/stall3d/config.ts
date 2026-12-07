@@ -169,30 +169,28 @@ export const takoyaki = {
   hoverScale: 1.14,
 };
 
-// Cartoon Octopus Chef standing behind the griddle flipping back-row takoyaki.
-// Sized & placed cleanly in the window between the back-row balls and the noren,
-// well behind the interactive front-row project balls.
+// Rigged Blender GLB Octopus Chef standing on the rear pedestal behind the griddle,
+// flipping back-row well #3 cleanly below the noren and behind interactive front-row balls.
 export const octopusChef = {
-  position: [0.0, 1.72, -0.13] as [number, number, number],
-  // Whole-body scale; at 1.0 the griddle balls hid everything below the eyes.
-  scale: 1.3,
-  headRadius: 0.178,
-  headScale: [1.07, 0.95, 0.91] as [number, number, number],
-  eyeRadius: 0.025,
+  position: [0.0, 1.26, -0.345] as [number, number, number],
+  scale: 1.12,
+  headRadius: 0.194,
+  headScale: [1.0, 0.99, 0.97] as [number, number, number],
+  eyeRadius: 0.0242,
   eyeOffset: [0.068, -0.028, 0.152] as [number, number, number],
   cheekRadius: 0.022,
   cheekOffset: [0.106, -0.052, 0.132] as [number, number, number],
   smileRadius: 0.023,
-  smileTube: 0.0058,
+  smileTube: 0.0062,
   smileOffset: [0, -0.048, 0.156] as [number, number, number],
-  bobAmp: 0.016,
+  bobAmp: 0.008,
   bobSpeed: 2.1,
   blinkPeriod: 3.8,
   blinkDuration: 0.16,
   flipCycleSeconds: 2.2,
   clickDuration: 1.05,
-  clickHopHeight: 0.105,
-  hitRadius: 0.27,
+  clickHopHeight: 0.085,
+  hitRadius: 0.25,
 };
 
 export const plate = {
