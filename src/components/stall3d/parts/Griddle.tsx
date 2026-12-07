@@ -1,17 +1,37 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { RoundedBox } from "@react-three/drei";
+import { RoundedBox, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { colors, counterTop, griddle as G, octopusChef as O, takoyaki as K } from "../config";
 import { useScene } from "../context";
-import { batterPBR, castIronPBR, sauceCapPBR } from "../textures";
+import { castIronPBR } from "../textures";
 import { useHoverCursor } from "../cursor";
 
 import type { StallView } from "@/components/stall-shared";
 
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+const TAKOYAKI_MODEL_URL = `${BASE_PATH}/models/takoyaki-balls.glb`;
+
+const FLAVOR_BY_SLUG: Record<string, string> = {
+  skardi: "Ball_Skardi",
+  fluentflow: "Ball_FluentFlow",
+  glimmer: "Ball_Glimmer",
+  "agent-workspace": "Ball_AgentWorkspace",
+};
+
+const DONE_VARIANTS = [
+  "Ball_Skardi",
+  "Ball_FluentFlow",
+  "Ball_Glimmer",
+  "Ball_AgentWorkspace",
+] as const;
+
+useGLTF.preload(TAKOYAKI_MODEL_URL);
+
 export type BallInfo = {
+  slug?: string;
   done: boolean;
   label: string;
   row: 0 | 1;
@@ -29,80 +49,12 @@ export function ballPosition(i: number, n = G.cols): [number, number, number] {
   return slotPosition(0, i, n);
 }
 
-// Planar top-down UV-mapped hemispherical sauce cap so diagonal kewpie-mayo
-// ribbons drape crisply across the top of each takoyaki ball without polar pinching.
-// Every ball wears the same cap, so one geometry is built once and shared (module
-// lifetime, like the texture cache) instead of one copy per ball.
-let sharedSauceCap: THREE.BufferGeometry | null = null;
-function getSauceCapGeometry() {
-  if (!sharedSauceCap) sharedSauceCap = createSauceCapGeometry(K.radius * 1.032);
-  return sharedSauceCap;
+function pickVariantName(slug: string | undefined, done: boolean, chefFlip: boolean, seed: number): string {
+  if (chefFlip) return "Ball_Cooking_A";
+  if (!done) return seed % 2 === 0 ? "Ball_Cooking_A" : "Ball_Cooking_B";
+  if (slug && FLAVOR_BY_SLUG[slug]) return FLAVOR_BY_SLUG[slug];
+  return DONE_VARIANTS[Math.abs(seed) % DONE_VARIANTS.length];
 }
-
-function createSauceCapGeometry(radius: number) {
-  const geo = new THREE.SphereGeometry(radius, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.45);
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  const uv = geo.attributes.uv as THREE.BufferAttribute;
-  const maxR = Math.sin(Math.PI * 0.45) * radius;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const z = pos.getZ(i);
-    uv.setXY(i, x / (2 * maxR) + 0.5, z / (2 * maxR) + 0.5);
-  }
-  uv.needsUpdate = true;
-  return geo;
-}
-
-let sharedFlakeGeo: THREE.BufferGeometry | null = null;
-/** Organic curved & tapered katsuobushi (bonito) flake ribbon geometry. */
-export function getBonitoFlakeGeometry() {
-  if (sharedFlakeGeo) return sharedFlakeGeo;
-  const segsU = 8;
-  const segsV = 4;
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const indices: number[] = [];
-  const len = 0.048;
-  const maxW = 0.024;
-  for (let i = 0; i <= segsU; i++) {
-    const u = i / segsU;
-    const x = (u - 0.5) * len;
-    const taper = Math.sin(Math.pow(u, 0.85) * Math.PI) * 0.92 + 0.08;
-    const archY = Math.sin(u * Math.PI * 1.15) * 0.011 + Math.pow(u, 2.2) * 0.008;
-    for (let j = 0; j <= segsV; j++) {
-      const v = j / segsV - 0.5;
-      const z = v * maxW * taper;
-      const edgeCurl = v * v * 0.018 * (0.4 + u);
-      positions.push(x, archY + edgeCurl, z);
-      uvs.push(u, j / segsV);
-    }
-  }
-  const stride = segsV + 1;
-  for (let i = 0; i < segsU; i++) {
-    for (let j = 0; j < segsV; j++) {
-      const a = i * stride + j;
-      const b = (i + 1) * stride + j;
-      const c = (i + 1) * stride + (j + 1);
-      const d = i * stride + (j + 1);
-      indices.push(a, b, d, b, c, d);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  sharedFlakeGeo = geo;
-  return geo;
-}
-
-const BONITO_FLAKES: [number, number, number, number, number][] = [
-  [-0.022, 0.0, 0.01, 0.35, 1.0],
-  [0.02, 0.004, -0.008, -0.42, 0.92],
-  [0.002, 0.008, 0.018, 0.15, 0.88],
-  [-0.01, 0.006, -0.018, 1.05, 0.78],
-  [0.014, 0.002, 0.014, -1.12, 0.8],
-];
 
 // Seasoned cast-iron takoyaki griddle with oiled hemispherical well rims,
 // front brass trim, gas control knobs, faint burner ember vents, and two rows
@@ -272,6 +224,7 @@ export default function Griddle({
           <Ball
             key={`slot-${b.row}-${b.col}`}
             position={at}
+            slug={b.slug}
             done={b.done}
             seed={i + 10}
             active={hover === i}
@@ -285,8 +238,110 @@ export default function Griddle({
   );
 }
 
+/** Clones one flavor/cooking variant from takoyaki-balls.glb and animates its top garnish. */
+function TakoyakiBallModel({
+  slug,
+  done,
+  chefFlip,
+  seed,
+  active,
+  reduce,
+}: {
+  slug?: string;
+  done: boolean;
+  chefFlip: boolean;
+  seed: number;
+  active: boolean;
+  reduce: boolean;
+}) {
+  const { scene } = useGLTF(TAKOYAKI_MODEL_URL);
+  const variantName = pickVariantName(slug, done, chefFlip, seed);
+
+  const cloned = useMemo(() => {
+    const srcRoot = scene.getObjectByName(variantName) ?? scene.children[0];
+    if (!srcRoot) return null;
+    const root = srcRoot.clone(true);
+    root.position.set(0, 0, 0);
+
+    const mats: THREE.MeshStandardMaterial[] = [];
+    const matMap = new Map<THREE.Material, THREE.Material>();
+    const crowns: { obj: THREE.Object3D; baseRot: [number, number, number] }[] = [];
+
+    root.traverse((obj) => {
+      if (obj !== root && obj.name.startsWith("Crown_Garnish_")) {
+        crowns.push({
+          obj,
+          baseRot: [obj.rotation.x, obj.rotation.y, obj.rotation.z],
+        });
+      }
+      if (obj instanceof THREE.Mesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        const cloneMat = (m: THREE.Material) => {
+          let next = matMap.get(m);
+          if (!next) {
+            next = m.clone();
+            if (next instanceof THREE.MeshStandardMaterial) {
+              next.envMapIntensity = 0.82;
+              next.needsUpdate = true;
+              mats.push(next);
+            }
+            matMap.set(m, next);
+          }
+          return next;
+        };
+        obj.material = Array.isArray(obj.material) ? obj.material.map(cloneMat) : cloneMat(obj.material);
+      }
+    });
+
+    return { root, mats, crowns };
+  }, [scene, variantName]);
+
+  useEffect(() => {
+    return () => {
+      if (cloned) {
+        for (const m of cloned.mats) m.dispose();
+      }
+    };
+  }, [cloned]);
+
+  const hoverWarm = useMemo(() => new THREE.Color("#ff8f3a"), []);
+  const blackCol = useMemo(() => new THREE.Color("#000000"), []);
+
+  useEffect(() => {
+    if (!cloned) return;
+    for (const m of cloned.mats) {
+      m.emissive.copy(active ? hoverWarm : blackCol);
+      m.emissiveIntensity = active ? 0.16 : 0;
+    }
+  }, [cloned, active, hoverWarm, blackCol]);
+
+  useFrame(({ clock }) => {
+    if (!cloned || reduce || cloned.crowns.length === 0) return;
+    const t = clock.elapsedTime;
+    for (let i = 0; i < cloned.crowns.length; i += 1) {
+      const { obj, baseRot } = cloned.crowns[i];
+      obj.rotation.z = baseRot[2] + Math.sin(t * 3.1 + seed + i * 1.9) * 0.14;
+      obj.rotation.x = baseRot[0] + Math.cos(t * 2.4 + seed + i * 1.3) * 0.10;
+    }
+  });
+
+  // Subtle varied resting pose per well while keeping finished front designs oriented toward the viewer.
+  const restRotation = useMemo<[number, number, number]>(() => {
+    if (chefFlip) return [0, 0.3, 0];
+    if (!done) {
+      return [((seed % 3) - 1) * 0.24, seed * 0.85, ((seed % 2) - 0.5) * 0.22];
+    }
+    return [0, ((seed % 5) - 2) * 0.12, 0];
+  }, [done, chefFlip, seed]);
+
+  if (!cloned) return null;
+  return <primitive object={cloned.root} rotation={restRotation} />;
+}
+
 function Ball({
   position,
+  slug,
   done,
   seed,
   active = false,
@@ -296,6 +351,7 @@ function Ball({
   onClick,
 }: {
   position: [number, number, number];
+  slug?: string;
   done: boolean;
   seed: number;
   active?: boolean;
@@ -308,13 +364,7 @@ function Ball({
   const { reduce } = useScene();
   const lift = useRef<THREE.Group>(null);
   const spin = useRef<THREE.Group>(null);
-  const flakesRef = useRef<THREE.Group>(null);
   const scaleTarget = useRef(new THREE.Vector3(1, 1, 1));
-  const cookedPbr = useMemo(() => batterPBR(colors.batterCooked, true), []);
-  const rawPbr = useMemo(() => batterPBR(colors.batter, false), []);
-  const saucePbr = useMemo(() => sauceCapPBR(colors.sauce, colors.mayo, colors.aonori), []);
-  const sauceGeo = getSauceCapGeometry();
-  const flakeGeo = getBonitoFlakeGeometry();
   const r = K.radius;
   const interactive = Boolean(onClick);
 
@@ -357,20 +407,20 @@ function Ball({
         const s = active ? K.hoverScale : rawPulse;
         lift.current.position.y += (targetY - lift.current.position.y) * k;
         lift.current.scale.lerp(scaleTarget.current.set(s, s, s), k);
-        const targetRotY = active && !reduce ? Math.sin(t * 2.4) * 0.22 : (seed % 3 - 1) * 0.14;
+        const targetRotY = active && !reduce ? Math.sin(t * 2.4) * 0.22 : (seed % 3 - 1) * 0.08;
         const targetRotX = active && !reduce ? 0.14 : 0;
         spin.current.rotation.y += (targetRotY - spin.current.rotation.y) * k;
         spin.current.rotation.x += (targetRotX - spin.current.rotation.x) * k;
       }
     }
-    // Gentle curling dance of katsuobushi bonito flakes in the heat.
-    if (flakesRef.current && !reduce) {
-      flakesRef.current.children.forEach((child, idx) => {
-        child.rotation.z = Math.sin(t * 3.1 + seed + idx * 1.9) * 0.28;
-        child.rotation.x = 0.22 + Math.cos(t * 2.4 + seed + idx * 1.3) * 0.2;
-      });
-    }
   });
+
+  const fallbackSphere = (
+    <mesh castShadow receiveShadow>
+      <sphereGeometry args={[r, 24, 18]} />
+      <meshStandardMaterial color={done ? colors.batterCooked : colors.batter} roughness={0.68} />
+    </mesh>
+  );
 
   return (
     <group position={position}>
@@ -428,60 +478,16 @@ function Ball({
         )}
         <group ref={lift}>
           <group ref={spin} position={[0, r * 0.5, 0]}>
-            <mesh castShadow receiveShadow>
-              <sphereGeometry args={[r, 48, 36]} />
-              <meshStandardMaterial
-                map={done ? cookedPbr.map : rawPbr.map}
-                bumpMap={done ? cookedPbr.bumpMap : rawPbr.bumpMap}
-                bumpScale={done ? 0.0055 : 0.0035}
-                roughnessMap={done ? cookedPbr.roughnessMap : rawPbr.roughnessMap}
-                roughness={done ? 0.72 : 0.68}
-                emissive={active ? "#ff9848" : "#000000"}
-                emissiveIntensity={active ? 0.24 : 0}
+            <Suspense fallback={fallbackSphere}>
+              <TakoyakiBallModel
+                slug={slug}
+                done={done}
+                chefFlip={flippedByChef}
+                seed={seed}
+                active={active}
+                reduce={reduce}
               />
-            </mesh>
-
-            {done && (
-              <>
-                {/* Glossy physical takoyaki sauce cap with clearcoat + raised mayo bump relief */}
-                <mesh geometry={sauceGeo} castShadow>
-                  <meshPhysicalMaterial
-                    map={saucePbr.map}
-                    bumpMap={saucePbr.bumpMap}
-                    bumpScale={0.0045}
-                    roughnessMap={saucePbr.roughnessMap}
-                    roughness={0.44}
-                    metalness={0.04}
-                    clearcoat={0.78}
-                    clearcoatRoughness={0.16}
-                    emissive={active ? "#ff8b38" : "#000000"}
-                    emissiveIntensity={active ? 0.14 : 0}
-                  />
-                </mesh>
-
-                {/* Translucent organically curled katsuobushi (bonito flakes) dancing on top */}
-                <group ref={flakesRef} position={[0, r * 1.04, 0]}>
-              {BONITO_FLAKES.map(([fx, fy, fz, ry, sc], idx) => (
-                <mesh
-                  key={idx}
-                  geometry={flakeGeo}
-                  position={[fx, fy, fz]}
-                  rotation={[0.22, ry, 0]}
-                  scale={[sc, sc, sc]}
-                >
-                  <meshStandardMaterial
-                    color={idx % 2 === 1 ? "#e0a372" : colors.bonito}
-                    roughness={0.68}
-                    transparent
-                    opacity={0.92}
-                    side={THREE.DoubleSide}
-                  />
-                </mesh>
-              ))}
-            </group>
-          </>
-        )}
-
+            </Suspense>
           </group>
         </group>
       </group>

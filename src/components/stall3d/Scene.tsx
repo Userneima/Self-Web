@@ -183,10 +183,6 @@ export default function Scene(p: SceneProps) {
         <Stools />
         <NarrowAware>{(narrow) => !narrow && <MenuBoard items={p.menu} onSelect={p.onMenu} />}</NarrowAware>
 
-        {p.view === "counter" && !p.zoomTo && (
-          <CounterNameplates balls={p.balls} hover={p.hover} onHover={p.onHover} onSelect={p.onBall} />
-        )}
-
         {p.hover !== null && p.label && (
           <NarrowAware>
             {(narrow) => {
@@ -218,59 +214,6 @@ function ExposureSync({ exposure }: { exposure: number }) {
     gl.toneMappingExposure = exposure;
   }, [gl, exposure]);
   return null;
-}
-
-function CounterNameplates({
-  balls,
-  hover,
-  onHover,
-  onSelect,
-}: {
-  balls: BallInfo[];
-  hover: number | null;
-  onHover: (i: number | null) => void;
-  onSelect: (i: number, at: THREE.Vector3) => void;
-}) {
-  const { size } = useThree();
-  // Only show floating labels in Counter View when balls are spread wide enough
-  // on desktop/tablet; narrow viewports use a clean HTML tray above the footer.
-  if (size.width < 820) return null;
-
-  return (
-    <>
-      {balls.map((b, i) => {
-        if (!b.done || b.chefFlip) return null;
-        const isHovered = hover === i;
-        const [bx, by, bz] = slotPosition(b.row, b.col);
-        const yOffset = b.row === 0 ? 0.012 : 0.2;
-        const zOffset = b.row === 0 ? 0.165 : -0.02;
-        return (
-          <Html
-            key={`plate-${b.row}-${b.col}`}
-            position={[bx, by + yOffset, bz + zOffset]}
-            zIndexRange={[20, 0]}
-          >
-            <button
-              type="button"
-              onMouseEnter={() => onHover(i)}
-              onMouseLeave={() => onHover(null)}
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelect(i, new THREE.Vector3(bx, by, bz));
-              }}
-              style={{ transform: "translate(-50%, -100%)" }}
-              className={
-                "whitespace-nowrap rounded-full border border-[#dfc9a4] bg-[#fdfbf6]/[0.94] px-2.5 py-0.5 text-[11.5px] font-medium text-[#211a14] shadow-[0_6px_16px_-6px_rgba(12,6,18,0.55)] backdrop-blur-sm transition-all duration-150 hover:scale-105 hover:border-[#b87f3b] hover:bg-[#fff9ec]" +
-                (isHovered ? " opacity-0" : "")
-              }
-            >
-              {b.label}
-            </button>
-          </Html>
-        );
-      })}
-    </>
-  );
 }
 
 // Keeps the whole stall (or griddle in Counter View) in frame for any screen shape,

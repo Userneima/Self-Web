@@ -157,6 +157,7 @@ export default function Stall3D() {
   const balls = useMemo(
     () =>
       griddleSlots.map((s) => ({
+        slug: s.slug,
         done: Boolean(s.slug),
         label: s.title ?? "",
         row: s.row,
@@ -402,15 +403,25 @@ export default function Stall3D() {
         </nav>
       </div>
 
-      {/* On narrow screens in Counter View, show direct tappable project chips so
-          none of the labels collide over the zoomed griddle. */}
+      {/* Scheme A: show direct tappable project chips cleanly above the footer in Counter View
+          so desktop and narrow screens keep the griddle and custom takoyaki balls completely uncluttered. */}
       {view === "counter" && !zoomTo && (
         <div
           aria-label={t({ zh: "铁板作品快捷列表", en: "Griddle projects" })}
-          className="relative z-20 mx-auto mb-1 flex max-w-[92vw] flex-wrap items-center justify-center gap-1.5 px-3 min-[820px]:hidden"
+          className="relative z-20 mx-auto mb-1 flex max-w-[92vw] flex-wrap items-center justify-center gap-1.5 px-3"
         >
           {cookedSlots.map(({ slot, idx }) => {
             const active = hover === idx;
+            const flavorDotColor =
+              slot.slug === "skardi"
+                ? "#c83c26"
+                : slot.slug === "fluentflow"
+                  ? "#e87863"
+                  : slot.slug === "glimmer"
+                    ? "#eab032"
+                    : slot.slug === "agent-workspace"
+                      ? "#79a84f"
+                      : "#d4843a";
             return (
               <button
                 key={slot.slug}
@@ -419,7 +430,7 @@ export default function Stall3D() {
                 onMouseLeave={() => hoverBall(null)}
                 onClick={() => go(`/p/${slot.slug}`, new THREE.Vector3(...slotPosition(slot.row, slot.col)))}
                 className={
-                  "rounded-full border px-3 py-1 text-[12px] font-medium backdrop-blur-sm transition-colors " +
+                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-medium backdrop-blur-sm transition-colors " +
                   (active
                     ? "border-[#e6b36c] bg-[#fff4de] text-[#3a2209]"
                     : isDay
@@ -427,7 +438,12 @@ export default function Stall3D() {
                       : "border-white/20 bg-[#1d1526]/80 text-[#f3ece0] hover:border-[#e6b36c]/70")
                 }
               >
-                {slot.title}
+                <span
+                  aria-hidden
+                  className="inline-block h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: flavorDotColor }}
+                />
+                <span>{slot.title}</span>
               </button>
             );
           })}
