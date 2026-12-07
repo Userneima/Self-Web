@@ -10,20 +10,16 @@ import { useHoverCursor } from "../cursor";
 import { octopusHeadTextures, woodPBR } from "../textures";
 import { getBonitoFlakeGeometry } from "./Griddle";
 
-type SuctionCup = { pos: [number, number, number]; r: number };
-
-const SUCKER_COLOR = "#f5e3d6";
 const EYE_OPEN_Z = 0.014;
 
 /**
  * Builds a smoothly tapered organic tentacle mesh along a 3D Catmull-Rom curve,
- * capped cleanly at the tip, plus matching inner suction-cup bead positions.
+ * capped cleanly at the tip.
  */
 function createTaperedTentacle(
   pts: [number, number, number][],
   baseRadius: number,
   tipRadius: number,
-  suckerStops: number[] = [],
   tubularSegments = 28,
   radialSegments = 16,
 ) {
@@ -75,20 +71,7 @@ function createTaperedTentacle(
   geo.setIndex(indices);
   geo.computeVertexNormals();
 
-  // Compute slightly embedded suction cups facing downward/forward along the curve.
-  const pref = new THREE.Vector3(0, -0.58, 0.82).normalize();
-  const suckers: SuctionCup[] = suckerStops.map((t) => {
-    const p = curve.getPointAt(t);
-    const tang = curve.getTangentAt(t);
-    const out = pref.clone().addScaledVector(tang, -pref.dot(tang));
-    if (out.lengthSq() < 0.001) out.set(0, 0, 1);
-    out.normalize();
-    const localR = radiusAt(t);
-    const pos = p.clone().addScaledVector(out, localR * 0.82);
-    return { pos: [pos.x, pos.y, pos.z], r: Math.max(0.007, localR * 0.4) };
-  });
-
-  return { geo, suckers };
+  return geo;
 }
 
 /**
@@ -198,7 +181,6 @@ export default function OctopusChef({
         ],
         0.044,
         0.016,
-        [0.24, 0.44, 0.64, 0.82],
       ),
       innerLeft: createTaperedTentacle(
         [
@@ -209,7 +191,6 @@ export default function OctopusChef({
         ],
         0.038,
         0.015,
-        [0.28, 0.54, 0.78],
       ),
       outerRight: createTaperedTentacle(
         [
@@ -220,7 +201,6 @@ export default function OctopusChef({
         ],
         0.042,
         0.016,
-        [0.24, 0.45, 0.65, 0.82],
       ),
       workArm: createTaperedTentacle(
         [
@@ -231,7 +211,6 @@ export default function OctopusChef({
         ],
         0.04,
         0.019,
-        [0.3, 0.55, 0.78],
       ),
       backLeft: createTaperedTentacle(
         [
@@ -266,7 +245,7 @@ export default function OctopusChef({
     () => () => {
       mayo.tube.dispose();
       pickHandleGeo.dispose();
-      Object.values(tentacles).forEach((t) => t.geo.dispose());
+      Object.values(tentacles).forEach((geo) => geo.dispose());
     },
     [mayo.tube, pickHandleGeo, tentacles],
   );
@@ -458,14 +437,6 @@ export default function OctopusChef({
     clickStart.current = clockRef.current;
   };
 
-  const renderSuctionCups = (suckers: SuctionCup[], prefix: string) =>
-    suckers.map((s, idx) => (
-      <mesh key={`${prefix}-${idx}`} position={s.pos}>
-        <sphereGeometry args={[s.r, 10, 8]} />
-        <meshStandardMaterial color={SUCKER_COLOR} roughness={0.5} />
-      </mesh>
-    ));
-
   return (
     <group
       ref={rootRef}
@@ -583,40 +554,36 @@ export default function OctopusChef({
         <meshStandardMaterial color={colors.octopusTentacle} roughness={0.62} />
       </mesh>
 
-      {/* Curling left tentacles + suction cups */}
+      {/* Smooth curling left tentacles */}
       <group ref={leftWaveRef}>
-        <mesh geometry={tentacles.outerLeft.geo} castShadow>
+        <mesh geometry={tentacles.outerLeft} castShadow>
           <meshStandardMaterial color={colors.octopusTentacle} roughness={0.56} />
         </mesh>
-        {renderSuctionCups(tentacles.outerLeft.suckers, "ol")}
-        <mesh geometry={tentacles.innerLeft.geo} castShadow>
+        <mesh geometry={tentacles.innerLeft} castShadow>
           <meshStandardMaterial color={colors.octopusTentacle} roughness={0.56} />
         </mesh>
-        {renderSuctionCups(tentacles.innerLeft.suckers, "il")}
       </group>
 
-      {/* Curling outer right tentacle + suction cups */}
+      {/* Smooth curling outer right tentacle */}
       <group ref={rightWaveRef}>
-        <mesh geometry={tentacles.outerRight.geo} castShadow>
+        <mesh geometry={tentacles.outerRight} castShadow>
           <meshStandardMaterial color={colors.octopusTentacle} roughness={0.56} />
         </mesh>
-        {renderSuctionCups(tentacles.outerRight.suckers, "or")}
       </group>
 
       {/* Back stabilizing tentacles */}
-      <mesh geometry={tentacles.backLeft.geo} castShadow>
+      <mesh geometry={tentacles.backLeft} castShadow>
         <meshStandardMaterial color={colors.octopusSucker} roughness={0.65} />
       </mesh>
-      <mesh geometry={tentacles.backRight.geo} castShadow>
+      <mesh geometry={tentacles.backRight} castShadow>
         <meshStandardMaterial color={colors.octopusSucker} roughness={0.65} />
       </mesh>
 
-      {/* Right-front working tentacle + suction cups gripping the turned wooden takoyaki pick */}
+      {/* Smooth right-front working tentacle gripping the turned wooden takoyaki pick */}
       <group ref={workArmRef} position={[0.085, -0.11, 0.028]}>
-        <mesh geometry={tentacles.workArm.geo} castShadow>
+        <mesh geometry={tentacles.workArm} castShadow>
           <meshStandardMaterial color={colors.octopusTentacle} roughness={0.56} />
         </mesh>
-        {renderSuctionCups(tentacles.workArm.suckers, "wa")}
         <group ref={pickRef} position={[0.215, -0.025, 0.035]} rotation={[0.14, 0, -0.46]}>
           <mesh geometry={pickHandleGeo} castShadow>
             <meshStandardMaterial map={handleWood.map} roughness={0.54} />

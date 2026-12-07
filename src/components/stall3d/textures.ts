@@ -1088,7 +1088,7 @@ export function skyDomeTexture(zenith: string, mid: string, horizon: string) {
  * delicate aonori flecks, plus bumpMap and roughnessMap so sauce gleams while batter stays soft.
  */
 export function octopusHeadTextures(head: string, sauce: string, outline: string) {
-  const baseKey = `octoHead1024:${head}:${sauce}:${outline}`;
+  const baseKey = `octoHead1024v2:${head}:${sauce}:${outline}`;
   if (cache.has(`${baseKey}:map`)) {
     return {
       map: cache.get(`${baseKey}:map`)!,
@@ -1178,7 +1178,7 @@ export function octopusHeadTextures(head: string, sauce: string, outline: string
   // Delicate green aonori flecks atop the sauce crown
   for (let i = 0; i < 65; i++) {
     const ax = r() * w;
-    const ay = (18 + r() * 145) * sc;
+    const ay = (14 + r() * 64) * sc;
     g.save();
     g.translate(ax, ay);
     g.rotate(r() * Math.PI);
