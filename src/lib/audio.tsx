@@ -155,6 +155,7 @@ export function stampThud(ctx: AudioContext) {
 
 type AudioContextValue = {
   sound: boolean;
+  playing: boolean;
   mood: SoundMood;
   scene: BgmScene;
   track: BgmTrack;
@@ -167,7 +168,8 @@ type AudioContextValue = {
 };
 
 const AudioCtx = createContext<AudioContextValue>({
-  sound: false,
+  sound: true,
+  playing: false,
   mood: "night",
   scene: "stall",
   track: BGM_TRACKS.stall,
@@ -184,16 +186,20 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const scene = sceneForPath(pathname);
   const track = BGM_TRACKS[scene];
 
-  const [sound, setSound] = useState(false);
+  const [sound, setSound] = useState(true);
+  const [playing, setPlaying] = useState(false);
   const [mood, setMood] = useState<SoundMood>("night");
 
   const audioRef = useRef<AudioContext | null>(null);
   const decksRef = useRef<Partial<Record<BgmScene, HTMLAudioElement>>>({});
   const fadeRafRef = useRef<number | null>(null);
-  const soundRef = useRef(false);
+  const fadeSeqRef = useRef(0);
+  const soundRef = useRef(true);
+  const playingRef = useRef(false);
   const sceneRef = useRef<BgmScene>(scene);
 
   soundRef.current = sound;
+  playingRef.current = playing;
   sceneRef.current = scene;
 
   const ensureContext = useCallback((): AudioContext | null => {
@@ -215,15 +221,46 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
   const fadeTo = useCallback(
     (activeScene: BgmScene | null, durationMs = CROSSFADE_MS) => {
+      const seq = ++fadeSeqRef.current;
       if (fadeRafRef.current !== null) {
         cancelAnimationFrame(fadeRafRef.current);
         fadeRafRef.current = null;
       }
 
-      if (activeScene !== null) {
+      if (activeScene === null) {
+        playingRef.current = false;
+        setPlaying(false);
+      } else {
         const targetDeck = getDeck(activeScene);
         if (targetDeck) {
-          void targetDeck.play().catch(() => undefined);
+          const playPromise = targetDeck.play();
+          if (playPromise && typeof playPromise.then === "function") {
+            void playPromise
+              .then(() => {
+                if (fadeSeqRef.current !== seq || !soundRef.current || sceneRef.current !== activeScene) {
+                  if (!soundRef.current || sceneRef.current !== activeScene) {
+                    targetDeck.pause();
+                    targetDeck.volume = 0;
+                  }
+                  return;
+                }
+                playingRef.current = true;
+                setPlaying(true);
+              })
+              .catch(() => {
+                if (fadeSeqRef.current !== seq) return;
+                if (fadeRafRef.current !== null) {
+                  cancelAnimationFrame(fadeRafRef.current);
+                  fadeRafRef.current = null;
+                }
+                targetDeck.volume = 0;
+                playingRef.current = false;
+                setPlaying(false);
+              });
+          } else {
+            playingRef.current = true;
+            setPlaying(true);
+          }
         }
       }
 
@@ -272,14 +309,35 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     [getDeck],
   );
 
-  // Crossfade smoothly whenever navigating across routes while BGM is enabled.
+  // Start immediately when permitted by the browser, and crossfade smoothly across routes while enabled.
   useEffect(() => {
     if (!soundRef.current) return;
     fadeTo(scene, CROSSFADE_MS);
   }, [scene, fadeTo]);
 
+  // When autoplay is armed on load (`sound` is true) but blocked before user activation,
+  // unlock and fade in on the visitor's very first interaction anywhere on the page.
+  useEffect(() => {
+    if (!sound || playing) return;
+    const onFirstGesture = (e: Event) => {
+      if (!soundRef.current || playingRef.current) return;
+      if (e.target instanceof Element && e.target.closest("[data-sound-toggle]")) return;
+      ensureContext();
+      fadeTo(sceneRef.current, 900);
+    };
+    const events = ["pointerdown", "click", "touchend", "keydown"] as const;
+    for (const type of events) {
+      window.addEventListener(type, onFirstGesture, { capture: true, passive: true });
+    }
+    return () => {
+      for (const type of events) {
+        window.removeEventListener(type, onFirstGesture, { capture: true });
+      }
+    };
+  }, [sound, playing, ensureContext, fadeTo]);
+
   const toggleSound = useCallback(() => {
-    if (soundRef.current) {
+    if (soundRef.current && playingRef.current) {
       soundRef.current = false;
       setSound(false);
       fadeTo(null, 400);
@@ -289,7 +347,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     const ctx = ensureContext();
     soundRef.current = true;
     setSound(true);
-    fadeTo(sceneRef.current, 1100);
+    fadeTo(sceneRef.current, 900);
     if (ctx) {
       if (sceneRef.current === "stall") sizzle(ctx);
       else woodTap(ctx);
@@ -327,17 +385,22 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const playWoodTap = useCallback(() => {
-    if (soundRef.current && audioRef.current) woodTap(audioRef.current);
-  }, []);
+    if (!soundRef.current) return;
+    const ctx = audioRef.current ?? ensureContext();
+    if (ctx) woodTap(ctx);
+  }, [ensureContext]);
 
   const playStampThud = useCallback(() => {
-    if (soundRef.current && audioRef.current) stampThud(audioRef.current);
-  }, []);
+    if (!soundRef.current) return;
+    const ctx = audioRef.current ?? ensureContext();
+    if (ctx) stampThud(ctx);
+  }, [ensureContext]);
 
   return (
     <AudioCtx.Provider
       value={{
         sound,
+        playing,
         mood,
         scene,
         track,
@@ -365,7 +428,7 @@ export function SoundToggle({
   variant?: "dark" | "light";
   className?: string;
 }) {
-  const { sound, track, toggleSound } = useAudio();
+  const { sound, playing, track, toggleSound } = useAudio();
   const { t } = useLang();
   const isLight = variant === "light";
 
@@ -373,11 +436,14 @@ export function SoundToggle({
     <div className={`group relative inline-flex ${className}`}>
       <button
         type="button"
+        data-sound-toggle="true"
         onClick={toggleSound}
         aria-pressed={sound}
         aria-label={
           sound
-            ? t({ zh: `关闭背景音乐与音效（${track.title.zh}）`, en: `Mute BGM & sound (${track.title.en})` })
+            ? playing
+              ? t({ zh: `关闭背景音乐与音效（${track.title.zh}）`, en: `Mute BGM & sound (${track.title.en})` })
+              : t({ zh: `点击开始播放背景音乐（${track.title.zh}）`, en: `Click to start BGM (${track.title.en})` })
             : t({ zh: `打开背景音乐与音效（${track.title.zh}）`, en: `Play BGM & sound (${track.title.en})` })
         }
         className={
@@ -391,7 +457,7 @@ export function SoundToggle({
               : "border-white/25 bg-[#140e1a]/65 text-[#efe8dc] hover:border-white/40 hover:text-white")
         }
       >
-        {sound ? (
+        {sound && playing ? (
           <span aria-hidden className="flex h-3.5 items-end gap-[2px]">
             <span className="bgm-bar bgm-bar-1 w-[2px] rounded-full bg-current" />
             <span className="bgm-bar bgm-bar-2 w-[2px] rounded-full bg-current" />
@@ -445,8 +511,10 @@ export function SoundToggle({
           }
         >
           {sound
-            ? t({ zh: "正在播放", en: "Now playing" })
-            : t({ zh: "当前页面配乐", en: "Page BGM" })}
+            ? playing
+              ? t({ zh: "正在播放", en: "Now playing" })
+              : t({ zh: "点击任意处开始播放", en: "Click anywhere to start" })
+            : t({ zh: "当前页面配乐（已关闭）", en: "Page BGM (muted)" })}
         </p>
         <p className="mt-0.5 font-serif-zh text-[13px] font-semibold leading-snug">
           {t(track.title)}

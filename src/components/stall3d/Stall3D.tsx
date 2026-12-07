@@ -80,9 +80,10 @@ export default function Stall3D() {
   const timer = useRef<number | null>(null);
   // Ball a touch tap has already opened the label for (see tapBall).
   const armed = useRef<number | null>(null);
-  // Set by a ball tap during the current click, so the stage's click handler
-  // (which runs after the 3D scene's) knows not to close that ball's card.
+  // Set by a ball tap during the current click inside the 3D stage, so the stage's
+  // click handler (which runs after the 3D scene's) knows not to close that card.
   const ballTapped = useRef(false);
+  const lastPointerType = useRef<string>("");
   const fontProbe = useRef<HTMLSpanElement>(null);
 
   usePageTitle({ zh: "王愉超", en: "Wang Yuchao" });
@@ -263,12 +264,16 @@ export default function Stall3D() {
     timer.current = window.setTimeout(() => router.push(href), 850);
   }
 
-  // On touch screens the first tap shows the label, the second opens the project.
+  function isTouchInput(pointerType?: string) {
+    return pointerType === "touch" || window.matchMedia("(hover: none)").matches;
+  }
+
+  // On touch screens (or touch taps on hybrid devices) the first tap shows the label, the second opens the project.
   // Tracked apart from `hover` because a tap also fires pointer-over first.
-  function tapBall(i: number, at: THREE.Vector3 | null) {
-    ballTapped.current = true;
+  function tapBall(i: number, at: THREE.Vector3 | null, fromCanvas = true, pointerType?: string) {
+    if (fromCanvas) ballTapped.current = true;
     const b = griddleSlots[i];
-    const touch = window.matchMedia("(hover: none)").matches;
+    const touch = isTouchInput(pointerType ?? lastPointerType.current);
     if (!b?.slug || (touch && armed.current !== i)) {
       armed.current = i;
       hoverBall(i);
@@ -281,6 +286,9 @@ export default function Stall3D() {
 
   return (
     <main
+      onPointerDown={(e) => {
+        lastPointerType.current = e.pointerType;
+      }}
       className="relative flex h-[100svh] flex-col overflow-hidden transition-colors duration-500"
       style={{
         // CSS variables (globals.css) so the pre-hydration script picks day or
@@ -319,7 +327,7 @@ export default function Stall3D() {
           const tappedBall = ballTapped.current;
           ballTapped.current = false;
           if (tappedBall || armed.current === null) return;
-          if (!window.matchMedia("(hover: none)").matches) return;
+          if (!isTouchInput(lastPointerType.current)) return;
           armed.current = null;
           setHover(null);
         }}
@@ -443,9 +451,21 @@ export default function Stall3D() {
               <button
                 key={slot.slug}
                 type="button"
-                onMouseEnter={() => hoverBall(idx)}
-                onMouseLeave={() => hoverBall(null)}
-                onClick={() => go(`/p/${slot.slug}`, new THREE.Vector3(...slotPosition(slot.row, slot.col)))}
+                aria-pressed={active}
+                onMouseEnter={() => {
+                  if (window.matchMedia("(hover: hover)").matches) hoverBall(idx);
+                }}
+                onMouseLeave={() => {
+                  if (window.matchMedia("(hover: hover)").matches) hoverBall(null);
+                }}
+                onClick={(e) =>
+                  tapBall(
+                    idx,
+                    new THREE.Vector3(...slotPosition(slot.row, slot.col)),
+                    false,
+                    e.detail === 0 ? "keyboard" : lastPointerType.current,
+                  )
+                }
                 className={
                   "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-medium backdrop-blur-sm transition-colors " +
                   (active
