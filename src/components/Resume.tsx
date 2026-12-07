@@ -314,22 +314,14 @@ export default function Resume() {
         <div className="mb-10 flex items-center justify-center gap-4 text-left sm:mb-12">
           <OctopusSticker />
           <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1
-                className={
-                  "font-serif-zh text-[34px] font-semibold leading-tight text-[#1c1814] sm:text-[40px] " +
-                  (lang === "zh" ? "tracking-[0.06em]" : "tracking-[-0.02em]")
-                }
-              >
-                {t({ zh: "王愉超", en: "Wang Yuchao" })}
-              </h1>
-              <span
-                aria-hidden
-                className="font-serif-zh inline-block -rotate-6 rounded-[4px] border-[1.5px] border-[#c13b2a] bg-[#fffaf3]/[0.92] px-1.5 py-0.5 text-[11px] font-semibold leading-none tracking-[0.1em] text-[#c13b2a]"
-              >
-                {t({ zh: "愉超", en: "YC" })}
-              </span>
-            </div>
+            <h1
+              className={
+                "font-serif-zh text-[34px] font-semibold leading-tight text-[#1c1814] sm:text-[40px] " +
+                (lang === "zh" ? "tracking-[0.06em]" : "tracking-[-0.02em]")
+              }
+            >
+              {t({ zh: "王愉超", en: "Wang Yuchao" })}
+            </h1>
             <p className="font-mono-ui mt-1 text-[11.5px] tracking-[0.06em] text-[#7c7061]">
               {t({ zh: "AI 产品经理 · 杭州", en: "AI PRODUCT MANAGER · HANGZHOU" })}
             </p>
@@ -390,7 +382,7 @@ export default function Resume() {
                             onClick={() => copyEmail(val)}
                             className="print-hide rounded-full border border-[#d5b990] bg-[#faf2e2] px-2.5 py-0.5 text-[11.5px] font-medium text-[#7c4714] transition-colors hover:border-[#c13b2a] hover:bg-[#fff8ee] hover:text-[#c13b2a]"
                           >
-                            {copied ? t({ zh: "已复制 ✓", en: "Copied ✓" }) : t({ zh: "复制盖章", en: "Copy" })}
+                            {copied ? t({ zh: "已复制 ✓", en: "Copied ✓" }) : t({ zh: "复制", en: "Copy" })}
                           </button>
                         </ClickSpark>
                       ) : item.href ? (
