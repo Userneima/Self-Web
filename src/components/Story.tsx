@@ -12,6 +12,7 @@ import {
 import Link from "next/link";
 import { chapters, type Chapter, type Line } from "@/content/chapters";
 import { LangToggle, useLang, usePageTitle } from "@/lib/lang";
+import { SoundToggle } from "@/lib/audio";
 
 type Item = Line & { chapter: Chapter; chapterIndex: number; first: boolean };
 
@@ -244,6 +245,7 @@ export default function Story() {
                   {t({ zh: "跳到作品 ↓", en: "Works ↓" })}
                 </button>
 
+                <SoundToggle variant="dark" />
                 <LangToggle variant="dark" />
               </div>
 

@@ -132,6 +132,38 @@ body {
   55% { transform: translateY(-16px) scale(0.96, 1.05); } 100% { transform: translateY(0) scale(1, 1); }
 }
 
+/* Subtle sound-bar animation for the global BGM toggle when active. */
+.bgm-bar {
+  height: 9px;
+}
+.bgm-bar-1 {
+  height: 7px;
+}
+.bgm-bar-2 {
+  height: 12px;
+}
+.bgm-bar-3 {
+  height: 9px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bgm-bar {
+    transform-origin: bottom;
+    animation: bgm-eq 0.9s ease-in-out infinite alternate;
+  }
+  .bgm-bar-2 {
+    animation-delay: -0.35s;
+    animation-duration: 0.72s;
+  }
+  .bgm-bar-3 {
+    animation-delay: -0.6s;
+    animation-duration: 1.05s;
+  }
+}
+@keyframes bgm-eq {
+  from { transform: scaleY(0.42); }
+  to { transform: scaleY(1); }
+}
+
 /* Clean print formatting for /resume and /p/<slug> */
 @media print {
   @page {

@@ -30,13 +30,13 @@ const NOW = (start: string): T => ({ zh: `${start} — 至今`, en: `${start} �
 const same = (s: string): T => ({ zh: s, en: s });
 const img = (file: string) => `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/${file}`;
 
-export const info: { label: T; value: T; href?: string }[] = [
+export const info: { label: T; value: T; href?: string; copyable?: boolean }[] = [
   { label: { zh: "方向", en: "Focus" }, value: { zh: "AI 产品经理", en: "AI product manager" } },
   { label: { zh: "所在", en: "Based in" }, value: { zh: "杭州", en: "Hangzhou, China" } },
   {
     label: { zh: "邮箱", en: "Email" },
     value: same("wyc1186164839@gmail.com"),
-    href: "mailto:wyc1186164839@gmail.com",
+    copyable: true,
   },
 ];
 
@@ -146,11 +146,15 @@ export const projects: Entry[] = [
       heading: { zh: "FluentFlow 是怎么做出来的", en: "How FluentFlow took shape" },
       stages: [
         {
-          heading: { zh: "先把整节课记下来", en: "Notes for the whole lesson" },
+          heading: { zh: "从考研刷长视频说起", en: "Starting from long exam-prep lectures" },
           body: [
             {
-              zh: "我经常看很长的课程录屏，想把**一整节课讲过的知识点都记下来**，过段时间还能拿笔记回来复习。我调研了一圈，看到的工具主要都在做视频摘要，我没找到能从头到尾梳理一节课、把知识点留全的，就干脆自己做了一个。",
-              en: "I watch a lot of long course recordings, and I wanted **notes that covered the whole lesson** so I could come back and study it later. The tools I looked at mostly made video summaries. I couldn't find one that captured all the points covered in a lesson, so I built one myself.",
+              zh: "考研时经常要啃几个小时的长视频课。一开始我边看边写，**反复暂停、手打笔记**，几小时的课拖好几天才能看完；往往笔记终于记好了，前面讲的什么也忘得差不多了，非常低效。",
+              en: "While preparing for graduate entrance exams, I constantly had multi-hour lecture videos to get through. At first I took notes while watching, **pausing over and over to type everything out**—a few hours of video stretched across days, and by the time the notes were finished, I had already forgotten the beginning.",
+            },
+            {
+              zh: "后来试着用 AI 写笔记：先把视频导进剪映转录提取字幕，再把字幕发给 AI 整理。可剪映走的是云端转录，大视频光上传就很慢，只为了这一个功能开会员也不值当。搜了一圈替代工具，看到的又大多在做**视频摘要**，会漏掉很多案例和知识点，满足不了深入学习的需求，而且同样得传上云端转录，于是干脆自己搓了一个。",
+              en: "Later I tried an AI workflow: send the video to CapCut (Jianying) to extract captions, then feed the transcript to an AI. Because CapCut transcribes in the cloud, uploading large recordings crawled, and paying for a membership just for that wasn't worth it. Existing note tools I found mostly produced **broad summaries** that dropped examples and key details—too shallow for deep study, and still cloud-only—so I built my own.",
             },
           ],
         },

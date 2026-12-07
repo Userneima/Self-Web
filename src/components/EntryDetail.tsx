@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef } from "react";
 import { allEntries, type DetailSection, type Screenshot } from "@/content/resume";
 import { showStory } from "@/content/story";
+import { SoundToggle } from "@/lib/audio";
 import { LangToggle, useLang, usePageTitle } from "@/lib/lang";
 import NoteGenerationDiagram from "./NoteGenerationDiagram";
 import TaskCarryoverDiagram from "./TaskCarryoverDiagram";
@@ -43,12 +44,13 @@ export default function EntryDetail({ slug }: { slug: string }) {
               {t({ zh: "简历", en: "Resume" })}
             </Link>
           </nav>
-          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-3.5">
             {showStory && (
               <Link href="/story" className="link-draw hidden text-[13.5px] text-[#5e5548] hover:text-[#171512] sm:inline-block">
                 {t({ zh: "我的故事", en: "My story" })}
               </Link>
             )}
+            <SoundToggle variant="light" />
             <LangToggle variant="light" />
           </div>
         </div>

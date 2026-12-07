@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Newsreader, Noto_Serif_SC } from "next/font/google";
 import "lenis/dist/lenis.css";
 import "./globals.css";
+import { AudioProvider } from "@/lib/audio";
 import { LangProvider } from "@/lib/lang";
 
 // Self-hosted at build time by next/font, so visitors in mainland China never
@@ -66,7 +67,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         />
       </head>
       <body className="antialiased">
-        <LangProvider>{children}</LangProvider>
+        <LangProvider>
+          <AudioProvider>{children}</AudioProvider>
+        </LangProvider>
       </body>
     </html>
   );

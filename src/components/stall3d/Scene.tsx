@@ -9,6 +9,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Environment, Html, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
 import { camera as C, colors, lanterns, lights, sky } from "./config";
+import type { StallView } from "@/components/stall-shared";
 import { SceneCtx, type SceneInfo } from "./context";
 import { getGoldenFactor } from "./timeOfDay";
 import Body from "./parts/Body";
@@ -16,7 +17,7 @@ import Roof from "./parts/Roof";
 import Signboard from "./parts/Signboard";
 import Noren from "./parts/Noren";
 import Lantern from "./parts/Lantern";
-import Griddle, { ballPosition, type BallInfo } from "./parts/Griddle";
+import Griddle, { slotPosition, type BallInfo } from "./parts/Griddle";
 import OctopusChef from "./parts/OctopusChef";
 import MenuBoard, { type MenuItem } from "./parts/MenuBoard";
 import { FrontPlate, Stools, Wheel } from "./parts/Props";
@@ -24,6 +25,7 @@ import { CelestialBody, DayClouds, Ground, NightEmbers, SkyDome, Stars, Steam } 
 
 export type SceneProps = {
   info: SceneInfo;
+  view: StallView;
   balls: BallInfo[];
   hover: number | null;
   label: ReactNode; // shown above the hovered ball
@@ -31,6 +33,7 @@ export type SceneProps = {
   zoomTo: THREE.Vector3 | null;
   onHover: (i: number | null) => void;
   onBall: (i: number, at: THREE.Vector3) => void;
+  onEnterCounter?: () => void;
   onSign: (at: THREE.Vector3) => void;
   onMenu: (href: string, at: THREE.Vector3) => void;
   onToggleDayNight: () => void;
@@ -90,7 +93,7 @@ export default function Scene(p: SceneProps) {
         <ExposureSync exposure={palette.exposure} />
         <color attach="background" args={[isDay ? colors.skyDay : colors.sky]} />
         <fog attach="fog" args={[fogColor, 11, 24]} />
-        <CameraRig zoomTo={p.zoomTo} still={p.info.reduce} />
+        <CameraRig view={p.view} zoomTo={p.zoomTo} still={p.info.reduce} />
 
         {/* Local procedural IBL (no external HDR downloads) switching cleanly between night and day. */}
         <Environment key={isDay ? "env-day" : "env-night"} resolution={256} frames={1}>
@@ -167,23 +170,29 @@ export default function Scene(p: SceneProps) {
         {lanterns.positions.map((pos, i) => (
           <Lantern key={i} position={pos} phase={i * 1.7} />
         ))}
-        <Griddle balls={p.balls} hover={p.hover} onHover={p.onHover} onSelect={p.onBall} />
+        <Griddle balls={p.balls} view={p.view} hover={p.hover} onHover={p.onHover} onSelect={p.onBall} />
         <OctopusChef />
         <Steam />
-        <FrontPlate />
+        <FrontPlate onClick={p.view === "overview" ? p.onEnterCounter : undefined} />
         <Wheel />
         <Stools />
         <NarrowAware>{(narrow) => !narrow && <MenuBoard items={p.menu} onSelect={p.onMenu} />}</NarrowAware>
 
+        {p.view === "counter" && !p.zoomTo && (
+          <CounterNameplates balls={p.balls} hover={p.hover} onHover={p.onHover} onSelect={p.onBall} />
+        )}
+
         {p.hover !== null && p.label && (
           <NarrowAware>
             {(narrow) => {
-              const [bx, by, bz] = ballPosition(p.hover!, p.balls.length);
+              const slot = p.balls[p.hover!];
+              if (!slot) return null;
+              const [bx, by, bz] = slotPosition(slot.row, slot.col);
               // On narrow portrait screens, centre the card over the griddle so side balls never clip.
               const x = narrow ? 0 : bx;
               return (
                 <Html
-                  position={[x, by + 0.42, bz]}
+                  position={[x, by + (p.view === "counter" ? 0.36 : 0.42), bz]}
                   zIndexRange={[30, 0]}
                   style={{ pointerEvents: "none" }}
                 >
@@ -206,9 +215,58 @@ function ExposureSync({ exposure }: { exposure: number }) {
   return null;
 }
 
-// Keeps the whole stall in frame for any screen shape, nudges the view with
-// the mouse, and pushes in towards whatever was clicked.
-function CameraRig({ zoomTo, still }: { zoomTo: THREE.Vector3 | null; still: boolean }) {
+function CounterNameplates({
+  balls,
+  hover,
+  onHover,
+  onSelect,
+}: {
+  balls: BallInfo[];
+  hover: number | null;
+  onHover: (i: number | null) => void;
+  onSelect: (i: number, at: THREE.Vector3) => void;
+}) {
+  const { size } = useThree();
+  // Only show floating labels in Counter View when balls are spread wide enough
+  // on desktop/tablet; narrow viewports use a clean HTML tray above the footer.
+  if (size.width < 820) return null;
+
+  return (
+    <>
+      {balls.map((b, i) => {
+        if (!b.done || b.chefFlip || hover === i) return null;
+        const [bx, by, bz] = slotPosition(b.row, b.col);
+        const yOffset = b.row === 0 ? 0.18 : 0.25;
+        const zOffset = b.row === 0 ? 0.065 : -0.015;
+        return (
+          <Html
+            key={`plate-${b.row}-${b.col}`}
+            position={[bx, by + yOffset, bz + zOffset]}
+            zIndexRange={[20, 0]}
+          >
+            <button
+              type="button"
+              onMouseEnter={() => onHover(i)}
+              onMouseLeave={() => onHover(null)}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect(i, new THREE.Vector3(bx, by, bz));
+              }}
+              style={{ transform: "translate(-50%, -100%)" }}
+              className="whitespace-nowrap rounded-full border border-[#dfc9a4] bg-[#fdfbf6]/92 px-2.5 py-0.5 text-[11.5px] font-medium text-[#211a14] shadow-[0_6px_16px_-6px_rgba(12,6,18,0.45)] backdrop-blur-sm transition-transform duration-150 hover:scale-105 hover:border-[#b87f3b] hover:bg-[#fff9ec]"
+            >
+              {b.label}
+            </button>
+          </Html>
+        );
+      })}
+    </>
+  );
+}
+
+// Keeps the whole stall (or griddle in Counter View) in frame for any screen shape,
+// nudges the view with the mouse, and pushes in towards whatever was clicked.
+function CameraRig({ view, zoomTo, still }: { view: StallView; zoomTo: THREE.Vector3 | null; still: boolean }) {
   const { camera, size, pointer, scene } = useThree();
   const target = useRef(new THREE.Vector3(...C.target));
   const zoomStart = useRef<number | null>(null);
@@ -223,16 +281,29 @@ function CameraRig({ zoomTo, still }: { zoomTo: THREE.Vector3 | null; still: boo
     const cam = camera as THREE.PerspectiveCamera;
     const aspect = size.width / size.height;
     const narrow = aspect < C.narrowAspect;
-    const look = scratchLook.current.set(...C.target);
-    const dir = scratchDir.current.set(...C.position).sub(look);
+    const isCounter = view === "counter";
+    const baseTarget = isCounter ? C.counterTarget : C.target;
+    const basePos = isCounter ? C.counterPosition : C.position;
+    const look = scratchLook.current.set(...baseTarget);
+    const dir = scratchDir.current.set(...basePos).sub(look);
     if (narrow) {
-      look.x = C.narrowTargetX;
-      look.y = C.narrowTargetY;
+      if (isCounter) {
+        look.y = C.counterNarrowTargetY;
+      } else {
+        look.x = C.narrowTargetX;
+        look.y = C.narrowTargetY;
+      }
     }
     const baseDist = dir.length();
     dir.normalize();
     const hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(C.fov / 2)) * aspect);
-    const half = narrow ? C.fitHalfWidthNarrow : C.fitHalfWidth;
+    const half = narrow
+      ? isCounter
+        ? C.counterFitHalfWidthNarrow
+        : C.fitHalfWidthNarrow
+      : isCounter
+        ? C.counterFitHalfWidth
+        : C.fitHalfWidth;
     const dist = Math.max(baseDist, half / Math.tan(hfov / 2));
 
     if (scene.fog instanceof THREE.Fog) {
@@ -242,10 +313,11 @@ function CameraRig({ zoomTo, still }: { zoomTo: THREE.Vector3 | null; still: boo
 
     const desired = scratchDesired.current.copy(look).addScaledVector(dir, dist);
     const desiredLook = scratchDesiredLook.current.copy(look);
+    const parallax = isCounter ? C.counterParallax : C.parallax;
 
     if (!still) {
-      desired.x += pointer.x * C.parallax;
-      desired.y += pointer.y * C.parallax * 0.45;
+      desired.x += pointer.x * parallax;
+      desired.y += pointer.y * parallax * 0.45;
     }
 
     if (!initialized.current) {
@@ -261,10 +333,10 @@ function CameraRig({ zoomTo, still }: { zoomTo: THREE.Vector3 | null; still: boo
       const k = Math.min(1, (clock.elapsedTime - zoomStart.current) / C.zoomSeconds);
       const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
       const close = scratchClose.current
-        .set(...C.position)
+        .copy(desired)
         .sub(zoomTo)
         .normalize()
-        .multiplyScalar(0.72)
+        .multiplyScalar(isCounter ? 0.55 : 0.72)
         .add(zoomTo);
       desired.lerp(close, e);
       desiredLook.lerp(zoomTo, e);
@@ -272,7 +344,7 @@ function CameraRig({ zoomTo, still }: { zoomTo: THREE.Vector3 | null; still: boo
       target.current.copy(desiredLook);
     } else {
       zoomStart.current = null;
-      const k = still ? 1 : Math.min(1, dt * 3.2);
+      const k = still ? 1 : Math.min(1, dt * (isCounter ? 4.4 : 3.2));
       cam.position.lerp(desired, k);
       target.current.lerp(desiredLook, k);
     }

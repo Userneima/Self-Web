@@ -156,8 +156,10 @@ export const griddle = {
   depth: 0.66,
   height: 0.1,
   z: 0.07,
-  backRow: 5, // decorative balls behind the project row
-  flipBallIndex: 3, // back-row ball the octopus chef flips with its pick
+  cols: 5, // wells per row
+  rows: 2, // back decorative/overflow row + front interactive row
+  backRow: 5, // decorative/overflow wells behind the front row
+  flipBallIndex: 3, // back-row well the octopus chef flips with its pick
 };
 
 export const takoyaki = {
@@ -285,7 +287,8 @@ export const sky = {
 
 export const steam = { puffs: 9, height: 0.95 };
 
-// Camera: a fixed three-quarter view; the mouse nudges it gently.
+// Camera: a fixed three-quarter view plus a stepped-up Counter View looking
+// straight over the double-row griddle; the mouse nudges both gently.
 export const camera = {
   fov: 33,
   position: [0.95, 2.38, 9.2] as [number, number, number],
@@ -299,6 +302,13 @@ export const camera = {
   narrowTargetX: 0, // portrait: aim at the stall centre
   narrowTargetY: 1.62,
   narrowAspect: 0.8,
+  // Counter View ("拉近到板前"): tight overhead framing over both griddle rows.
+  counterPosition: [0, 1.98, 2.58] as [number, number, number],
+  counterTarget: [0, 1.4, 0.05] as [number, number, number],
+  counterNarrowTargetY: 1.06,
+  counterParallax: 0.12,
+  counterFitHalfWidth: 1.12,
+  counterFitHalfWidthNarrow: 0.94,
   zoomSeconds: 0.85,
 };
 

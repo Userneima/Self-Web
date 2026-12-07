@@ -6,7 +6,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { projects } from "@/content/resume";
 import { showStory } from "@/content/story";
 import { useLang, type T } from "@/lib/lang";
-import { BallLabel, CONTACT_ACTION, StallFooter, StallHeader, createAudio, sizzle, woodTap } from "@/components/stall-shared";
+import { BallLabel, CONTACT_ACTION, StallFooter, StallHeader } from "@/components/stall-shared";
+import { useAudio } from "@/lib/audio";
 import ContactCardModal from "@/components/ContactCardModal";
 import {
   getCelestialProgress,
@@ -137,18 +138,17 @@ export default function Stall() {
   const reduce = useReducedMotion();
   const [hover, setHover] = useState<number | null>(null);
   const [zoom, setZoom] = useState<Zoom>(null);
-  const [sound, setSound] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [mode, setMode] = useState<DayNightMode>("night");
   const [realHours, setRealHours] = useState<number>(21);
-  const audio = useRef<AudioContext | null>(null);
+  const { sound, setMood, audioRef: audio, playSizzle, playWoodTap } = useAudio();
   const manual = useRef(false);
   // Click counters for the decorative props; each bump replays that prop's animation.
   const [pokes, setPokes] = useState<Record<string, number>>({});
   const [menuHover, setMenuHover] = useState<number | null>(null);
   const poke = (id: string) => {
     setPokes((p) => ({ ...p, [id]: (p[id] ?? 0) + 1 }));
-    if (sound && audio.current) woodTap(audio.current);
+    playWoodTap();
   };
   const timer = useRef<number | null>(null);
   // Which ball a touch tap has already opened the label for.
@@ -188,7 +188,8 @@ export default function Stall() {
   // step with toggles so the CSS background variables follow.
   useEffect(() => {
     document.documentElement.dataset.time = mode;
-  }, [mode]);
+    setMood(mode);
+  }, [mode, setMood]);
   const celestialProgress = useMemo(() => getCelestialProgress(realHours, mode), [realHours, mode]);
   // Arc in SVG 1200x800 viewBox: left low (140, 175) -> center high (600, 26) -> right low (1060, 175)
   // x stays within 300..900 so a 390px phone (which shows ~275..925 of the 720px-min
@@ -226,12 +227,12 @@ export default function Stall() {
 
   function enter(i: number) {
     setHover(i);
-    if (sound && audio.current && balls[i].slug) sizzle(audio.current);
+    if (balls[i].slug) playSizzle();
   }
 
   function go(x: number, y: number, href: string) {
     if (href === CONTACT_ACTION) {
-      if (sound && audio.current) woodTap(audio.current);
+      playWoodTap();
       openContact();
       return;
     }
@@ -257,14 +258,6 @@ export default function Stall() {
     go(b.x, BALL_Y, `/p/${b.slug}`);
   }
 
-  function toggleSound() {
-    if (!audio.current) audio.current = createAudio();
-    if (!audio.current) return; // no Web Audio here: leave the sound off
-    const next = !sound;
-    setSound(next);
-    if (next) sizzle(audio.current);
-  }
-
   const hovered = hover !== null ? balls[hover] : null;
 
   return (
@@ -276,7 +269,7 @@ export default function Stall() {
         color: "var(--stall-ink)",
       }}
     >
-      <StallHeader sound={sound} onToggleSound={toggleSound} isDay={isDay} />
+      <StallHeader isDay={isDay} />
 
       <div className="relative flex-1">
         {/* Outer box centres the scene; the inner one scales for the push-in
@@ -595,7 +588,7 @@ export default function Stall() {
       <StallFooter
         isDay={isDay}
         onOpenContact={() => {
-          if (sound && audio.current) woodTap(audio.current);
+          playWoodTap();
           openContact();
         }}
       />

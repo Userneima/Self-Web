@@ -2,11 +2,21 @@
 
 import Link from "next/link";
 import { contacts, works } from "@/content/story";
+import { copyText } from "@/lib/clipboard";
 import { useLang } from "@/lib/lang";
+import { useState } from "react";
 
 export default function Works() {
   const { lang, t } = useLang();
+  const [copiedEmail, setCopiedEmail] = useState(false);
   const zh = lang === "zh";
+
+  async function handleCopyEmail(email: string) {
+    if (await copyText(email)) {
+      setCopiedEmail(true);
+      window.setTimeout(() => setCopiedEmail(false), 1800);
+    }
+  }
 
   return (
     <>
@@ -72,23 +82,40 @@ export default function Works() {
             {t({ zh: "想聊聊的话，可以在这些地方找到我。", en: "Want to talk? You can find me here." })}
           </p>
           <ul className="flex flex-wrap gap-x-6 gap-y-2">
-            {contacts.map((c) => (
-              <li key={c.href}>
-                <a
-                  href={c.href}
-                  target={c.href.startsWith("mailto:") ? undefined : "_blank"}
-                  rel="noreferrer"
-                  className="link-draw inline-flex items-center gap-1 py-2 text-[14px] text-[#cfc8bc] hover:text-[#fff6e8]"
-                >
-                  <span>{zh ? c.label : (c.labelEn ?? c.label)}</span>
-                  {!c.href.startsWith("mailto:") && (
-                    <span aria-hidden className="text-[11px] text-[#d9a35b]">
-                      ↗
-                    </span>
+            {contacts.map((c) => {
+              const isEmail = c.href.startsWith("mailto:");
+              return (
+                <li key={c.href}>
+                  {isEmail ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyEmail(c.href.replace(/^mailto:/, ""))}
+                      className="link-draw inline-flex items-center gap-1 py-2 text-[14px] text-[#cfc8bc] hover:text-[#fff6e8]"
+                    >
+                      <span>
+                        {copiedEmail
+                          ? t({ zh: "已复制邮箱 ✓", en: "Email copied ✓" })
+                          : zh
+                            ? c.label
+                            : (c.labelEn ?? c.label)}
+                      </span>
+                    </button>
+                  ) : (
+                    <a
+                      href={c.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="link-draw inline-flex items-center gap-1 py-2 text-[14px] text-[#cfc8bc] hover:text-[#fff6e8]"
+                    >
+                      <span>{zh ? c.label : (c.labelEn ?? c.label)}</span>
+                      <span aria-hidden className="text-[11px] text-[#d9a35b]">
+                        ↗
+                      </span>
+                    </a>
                   )}
-                </a>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         </div>
       </footer>

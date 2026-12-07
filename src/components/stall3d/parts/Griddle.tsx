@@ -9,11 +9,24 @@ import { useScene } from "../context";
 import { batterTexture, castIronPBR, sauceCapTexture } from "../textures";
 import { useHoverCursor } from "../cursor";
 
-export type BallInfo = { done: boolean; label: string };
+import type { StallView } from "@/components/stall-shared";
 
-/** Where front-row ball `i` of `n` sits (bottom of the ball, on the iron). */
-export function ballPosition(i: number, n: number): [number, number, number] {
-  return [(i - (n - 1) / 2) * K.gap, counterTop + G.height, G.z + G.depth / 4];
+export type BallInfo = {
+  done: boolean;
+  label: string;
+  row: 0 | 1;
+  col: number;
+  chefFlip?: boolean;
+};
+
+/** World coordinates of well (`row`, `col`) on the griddle deck (`row 0` is front). */
+export function slotPosition(row: 0 | 1, col: number, cols = G.cols): [number, number, number] {
+  return [(col - (cols - 1) / 2) * K.gap, counterTop + G.height, row === 0 ? G.z + G.depth / 4 : G.z - G.depth / 4];
+}
+
+/** Backwards-compatible helper for front-row coordinates. */
+export function ballPosition(i: number, n = G.cols): [number, number, number] {
+  return slotPosition(0, i, n);
 }
 
 // Planar top-down UV-mapped hemispherical sauce cap so diagonal kewpie-mayo
@@ -45,18 +58,18 @@ function createSauceCapGeometry(radius: number) {
 // of golden-brown takoyaki balls (front row interactive with dancing bonito flakes).
 export default function Griddle({
   balls,
+  view,
   hover,
   onHover,
   onSelect,
 }: {
   balls: BallInfo[];
+  view: StallView;
   hover: number | null;
   onHover: (i: number | null) => void;
   onSelect: (i: number, at: THREE.Vector3) => void;
 }) {
   const surface = counterTop + G.height;
-  const backZ = G.z - G.depth / 4;
-  const xsBack = Array.from({ length: G.backRow }, (_, i) => (i - (G.backRow - 1) / 2) * K.gap);
 
   const ironBody = useMemo(() => castIronPBR(colors.iron), []);
   const ironDeck = useMemo(() => castIronPBR(colors.ironPlate), []);
@@ -132,27 +145,30 @@ export default function Griddle({
         </mesh>
       ))}
 
-      {xsBack.map((x, i) => (
-        <Ball
-          key={`b${x}`}
-          position={[x, surface, backZ]}
-          done={false}
-          seed={i + 1}
-          flippedByChef={i === G.flipBallIndex}
-        />
-      ))}
       {balls.map((b, i) => {
-        const at = ballPosition(i, balls.length);
+        const at = slotPosition(b.row, b.col);
+        if (b.chefFlip) {
+          return (
+            <Ball
+              key={`slot-${b.row}-${b.col}`}
+              position={at}
+              done={false}
+              seed={b.col + 1}
+              flippedByChef
+            />
+          );
+        }
+        const interactive = view === "counter" || b.row === 0 || b.done;
         return (
           <Ball
-            key={`f${i}`}
+            key={`slot-${b.row}-${b.col}`}
             position={at}
             done={b.done}
             seed={i + 10}
             active={hover === i}
-            onOver={() => onHover(i)}
-            onOut={() => onHover(null)}
-            onClick={() => onSelect(i, new THREE.Vector3(...at))}
+            onOver={interactive ? () => onHover(i) : undefined}
+            onOut={interactive ? () => onHover(null) : undefined}
+            onClick={interactive ? () => onSelect(i, new THREE.Vector3(...at)) : undefined}
           />
         );
       })}

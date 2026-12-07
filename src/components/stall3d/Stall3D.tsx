@@ -8,7 +8,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import type * as THREE from "three";
+import * as THREE from "three";
 import Stall from "@/components/Stall";
 import ContactCardModal from "@/components/ContactCardModal";
 import {
@@ -16,14 +16,13 @@ import {
   CONTACT_ACTION,
   StallFooter,
   StallHeader,
-  ballData,
-  createAudio,
+  griddleSlots,
   menuItems,
-  sizzle,
-  woodTap,
+  type StallView,
 } from "@/components/stall-shared";
+import { useAudio } from "@/lib/audio";
 import { useLang, usePageTitle } from "@/lib/lang";
-import { colors } from "./config";
+import { slotPosition } from "./parts/Griddle";
 import { resetHoverCursor } from "./cursor";
 import {
   getCelestialProgress,
@@ -68,12 +67,12 @@ export default function Stall3D() {
   const [sceneReady, setSceneReady] = useState(false);
   const [font, setFont] = useState("serif");
   const [hover, setHover] = useState<number | null>(null);
+  const [view, setView] = useState<StallView>("overview");
   const [zoomTo, setZoomTo] = useState<THREE.Vector3 | null>(null);
-  const [sound, setSound] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [mode, setMode] = useState<DayNightMode>("night");
   const [realHours, setRealHours] = useState<number>(21);
-  const audio = useRef<AudioContext | null>(null);
+  const { sound, setMood, audioRef: audio, playSizzle, playWoodTap } = useAudio();
   const manual = useRef(false);
   const timer = useRef<number | null>(null);
   // Ball a touch tap has already opened the label for (see tapBall).
@@ -139,10 +138,11 @@ export default function Stall3D() {
 
   const isDay = mode === "day";
   // The inline script in app/layout.tsx sets this before first paint; keep it in
-  // step with toggles so the CSS background variables follow.
+  // step with toggles and audio mood so colors and BGM filter stay aligned.
   useEffect(() => {
     document.documentElement.dataset.time = mode;
-  }, [mode]);
+    setMood(mode);
+  }, [mode, setMood]);
   const celestialProgress = useMemo(() => getCelestialProgress(realHours, mode), [realHours, mode]);
 
   const toggleDayNight = useCallback(() => {
@@ -154,12 +154,62 @@ export default function Stall3D() {
     });
   }, []);
 
-  const balls = useMemo(() => ballData.map((b) => ({ done: Boolean(b.slug), label: b.title ?? "" })), []);
+  const balls = useMemo(
+    () =>
+      griddleSlots.map((s) => ({
+        done: Boolean(s.slug),
+        label: s.title ?? "",
+        row: s.row,
+        col: s.col,
+        chefFlip: s.chefFlip,
+      })),
+    [],
+  );
+  const cookedSlots = useMemo(
+    () =>
+      griddleSlots
+        .map((s, idx) => ({ slot: s, idx }))
+        .filter((item): item is { slot: (typeof griddleSlots)[number] & { slug: string; title: string }; idx: number } =>
+          Boolean(item.slot.slug && item.slot.title),
+        ),
+    [],
+  );
   const info = useMemo(
     () => ({ lang, t, font, reduce, mode, isDay, celestialProgress }),
     [lang, t, font, reduce, mode, isDay, celestialProgress],
   );
   const handleSceneReady = useCallback(() => setSceneReady(true), []);
+
+  const toggleView = useCallback(() => {
+    playWoodTap();
+    armed.current = null;
+    setHover(null);
+    resetHoverCursor();
+    setView((prev) => (prev === "overview" ? "counter" : "overview"));
+  }, [playWoodTap]);
+
+  const enterCounter = useCallback(() => {
+    playWoodTap();
+    armed.current = null;
+    setHover(null);
+    resetHoverCursor();
+    setView("counter");
+  }, [playWoodTap]);
+
+  useEffect(() => {
+    if (contactOpen || view !== "counter") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        armed.current = null;
+        setHover(null);
+        resetHoverCursor();
+        setView("overview");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [contactOpen, view]);
 
   const openContact = useCallback(() => {
     armed.current = null;
@@ -181,12 +231,12 @@ export default function Stall3D() {
   }, []);
 
   function hoverBall(i: number | null) {
-    if (i !== null && i !== hover && sound && audio.current && ballData[i].slug) sizzle(audio.current);
+    if (i !== null && i !== hover && griddleSlots[i]?.slug) playSizzle();
     setHover(i);
   }
 
   function go(href: string, at: THREE.Vector3 | null) {
-    if (sound && audio.current) woodTap(audio.current);
+    playWoodTap();
     if (href === CONTACT_ACTION) {
       openContact();
       return;
@@ -205,22 +255,14 @@ export default function Stall3D() {
   // Tracked apart from `hover` because a tap also fires pointer-over first.
   function tapBall(i: number, at: THREE.Vector3 | null) {
     ballTapped.current = true;
-    const b = ballData[i];
+    const b = griddleSlots[i];
     const touch = window.matchMedia("(hover: none)").matches;
-    if (!b.slug || (touch && armed.current !== i)) {
+    if (!b?.slug || (touch && armed.current !== i)) {
       armed.current = i;
       hoverBall(i);
       return;
     }
     go(`/p/${b.slug}`, at);
-  }
-
-  function toggleSound() {
-    if (!audio.current) audio.current = createAudio();
-    if (!audio.current) return; // no Web Audio here: leave the sound off
-    const next = !sound;
-    setSound(next);
-    if (next) sizzle(audio.current);
   }
 
   if (webgl === false) return <Stall />;
@@ -252,7 +294,7 @@ export default function Stall3D() {
       <span ref={fontProbe} aria-hidden className="font-serif-zh pointer-events-none absolute opacity-0">
         字A
       </span>
-      <StallHeader sound={sound} onToggleSound={toggleSound} isDay={isDay} />
+      <StallHeader isDay={isDay} />
 
       <div className="flex-1" />
 
@@ -274,9 +316,10 @@ export default function Stall3D() {
           <SceneBoundary onError={() => setWebgl(false)}>
             <Scene
               info={info}
+              view={view}
               balls={balls}
               hover={hover}
-              label={hover !== null ? <BallLabel ball={ballData[hover]} /> : null}
+              label={hover !== null && griddleSlots[hover] ? <BallLabel ball={griddleSlots[hover]} /> : null}
               menu={menuItems}
               zoomTo={zoomTo}
               onHover={(i) => {
@@ -284,12 +327,16 @@ export default function Stall3D() {
                 if (window.matchMedia("(hover: hover)").matches) hoverBall(i);
               }}
               onBall={(i, at) => tapBall(i, at)}
+              onEnterCounter={enterCounter}
               onSign={(at) => go("/resume", at)}
               onMenu={(href, at) => go(href, at)}
               onToggleDayNight={toggleDayNight}
               onMiss={() => {
                 armed.current = null;
                 setHover(null);
+                if (view === "counter" && window.matchMedia("(hover: hover)").matches) {
+                  setView("overview");
+                }
               }}
               onReady={handleSceneReady}
             />
@@ -314,11 +361,20 @@ export default function Stall3D() {
           <button
             type="button"
             className="sr-only rounded-full border border-[#e6b36c]/60 bg-[#18121f]/90 px-3.5 py-1.5 text-xs text-[#fff4e0] backdrop-blur-md focus-visible:not-sr-only"
+            onClick={toggleView}
+          >
+            {view === "counter"
+              ? t({ zh: "退回摊子全景", en: "Return to full stall" })
+              : t({ zh: "拉近到板前看全部作品", en: "Zoom to counter view" })}
+          </button>
+          <button
+            type="button"
+            className="sr-only rounded-full border border-[#e6b36c]/60 bg-[#18121f]/90 px-3.5 py-1.5 text-xs text-[#fff4e0] backdrop-blur-md focus-visible:not-sr-only"
             onClick={() => go("/resume", null)}
           >
             {t({ zh: "招牌：看简历", en: "Signboard: open resume" })}
           </button>
-          {ballData.map(
+          {griddleSlots.map(
             (b, i) =>
               b.slug && (
                 <button
@@ -346,13 +402,47 @@ export default function Stall3D() {
         </nav>
       </div>
 
+      {/* On narrow screens in Counter View, show direct tappable project chips so
+          none of the labels collide over the zoomed griddle. */}
+      {view === "counter" && !zoomTo && (
+        <div
+          aria-label={t({ zh: "铁板作品快捷列表", en: "Griddle projects" })}
+          className="relative z-20 mx-auto mb-1 flex max-w-[92vw] flex-wrap items-center justify-center gap-1.5 px-3 min-[820px]:hidden"
+        >
+          {cookedSlots.map(({ slot, idx }) => {
+            const active = hover === idx;
+            return (
+              <button
+                key={slot.slug}
+                type="button"
+                onMouseEnter={() => hoverBall(idx)}
+                onMouseLeave={() => hoverBall(null)}
+                onClick={() => go(`/p/${slot.slug}`, new THREE.Vector3(...slotPosition(slot.row, slot.col)))}
+                className={
+                  "rounded-full border px-3 py-1 text-[12px] font-medium backdrop-blur-sm transition-colors " +
+                  (active
+                    ? "border-[#e6b36c] bg-[#fff4de] text-[#3a2209]"
+                    : isDay
+                      ? "border-[#5a4834]/30 bg-[#fffaf0]/88 text-[#2c2015] hover:border-[#b87f3b]"
+                      : "border-white/20 bg-[#1d1526]/80 text-[#f3ece0] hover:border-[#e6b36c]/70")
+                }
+              >
+                {slot.title}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* The 3D menu board is hidden below aspect 0.8 (config camera.narrowAspect),
           e.g. a portrait iPad at >=768px, so the footer links must show there too. */}
       <StallFooter
         isDay={isDay}
+        view={view}
+        onToggleView={toggleView}
         showMenuLinks="md:hidden [@media(max-aspect-ratio:4/5)]:!flex"
         onOpenContact={() => {
-          if (sound && audio.current) woodTap(audio.current);
+          playWoodTap();
           openContact();
         }}
       />

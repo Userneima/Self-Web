@@ -78,7 +78,7 @@ export function LangToggle({
         "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium tracking-[0.04em] transition-all duration-200 " +
         (isLight
           ? "border-[#dfd6c6] bg-[#faf6ee]/80 text-[#5c5346] hover:border-[#bba98c] hover:text-[#171512] "
-          : "border-white/15 bg-black/30 text-[#d8d0c3] backdrop-blur-sm hover:border-[#e6b36c]/60 hover:text-[#fff6e8] ") +
+          : "border-white/25 bg-[#140e1a]/65 text-[#efe8dc] backdrop-blur-sm hover:border-[#e6b36c]/60 hover:text-[#fff6e8] ") +
         className
       }
     >

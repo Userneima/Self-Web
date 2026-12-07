@@ -5,6 +5,8 @@ import { forwardRef, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useSpring, type MotionValue } from "framer-motion";
 import { education, experience, info, projects, skills, type Entry } from "@/content/resume";
 import { contacts, showStory } from "@/content/story";
+import { SoundToggle } from "@/lib/audio";
+import { copyText } from "@/lib/clipboard";
 import { LangToggle, useLang, usePageTitle } from "@/lib/lang";
 
 // Editorial layout inspired by lawted.tech/resume: centred serif name, warm
@@ -202,14 +204,11 @@ export default function Resume() {
   }
 
   function copyEmail(email: string) {
-    if (!navigator.clipboard) return;
-    navigator.clipboard
-      .writeText(email)
-      .then(() => {
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1800);
-      })
-      .catch(() => undefined);
+    void copyText(email).then((ok) => {
+      if (!ok) return;
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    });
   }
 
   return (
@@ -219,7 +218,7 @@ export default function Resume() {
           <Link href="/" className="link-draw text-[13.5px] text-[#5e5548] hover:text-[#171512]">
             {t({ zh: "← 回到摊子", en: "← Back to the stall" })}
           </Link>
-          <div className="flex items-center gap-4 sm:gap-5">
+          <div className="flex items-center gap-3 sm:gap-4">
             {showStory && (
               <Link href="/story" className="link-draw text-[13.5px] text-[#5e5548] hover:text-[#171512]">
                 {t({ zh: "我的故事", en: "My story" })}
@@ -232,6 +231,7 @@ export default function Resume() {
             >
               {t({ zh: "打印", en: "Print" })}
             </button>
+            <SoundToggle variant="light" />
             <LangToggle variant="light" />
           </div>
         </div>
@@ -261,7 +261,7 @@ export default function Resume() {
           <dl className="grid gap-x-10 gap-y-2.5 text-[15px] sm:grid-cols-2">
             {info.map((item) => {
               const val = t(item.value);
-              const isEmail = Boolean(item.href?.startsWith("mailto:"));
+              const isEmail = Boolean(item.copyable || item.href?.startsWith("mailto:"));
               return (
                 <div
                   key={item.label.en}
@@ -272,7 +272,16 @@ export default function Resume() {
                     {t({ zh: "：", en: ":" })}
                   </dt>
                   <dd className="flex flex-wrap items-center gap-2 text-[#171512]">
-                    {item.href ? (
+                    {isEmail ? (
+                      <button
+                        type="button"
+                        onClick={() => copyEmail(val)}
+                        title={t({ zh: "点击复制邮箱", en: "Click to copy email" })}
+                        className="link-draw font-mono-ui text-left text-[14px]"
+                      >
+                        {val}
+                      </button>
+                    ) : item.href ? (
                       <a href={item.href} className="link-draw font-mono-ui text-[14px]">
                         {val}
                       </a>

@@ -12,8 +12,9 @@ import { useScene } from "../context";
 import { textTexture, woodPBR } from "../textures";
 import { useHoverCursor } from "../cursor";
 
-export function FrontPlate() {
+export function FrontPlate({ onClick }: { onClick?: () => void }) {
   const { t, font, lang } = useScene();
+  const cursor = useHoverCursor();
   const frameWood = useMemo(() => woodPBR(colors.woodDark, 3, [1, 1], 89, true), []);
   const face = useMemo(
     () =>
@@ -46,7 +47,26 @@ export function FrontPlate() {
   );
 
   return (
-    <group position={[0, P.y, front + 0.028]}>
+    <group
+      position={[0, P.y, front + 0.028]}
+      onPointerOver={
+        onClick
+          ? (e) => {
+              e.stopPropagation();
+              cursor.over();
+            }
+          : undefined
+      }
+      onPointerOut={onClick ? () => cursor.out() : undefined}
+      onClick={
+        onClick
+          ? (e) => {
+              e.stopPropagation();
+              onClick();
+            }
+          : undefined
+      }
+    >
       <RoundedBox args={[P.width + 0.075, P.height + 0.075, 0.036]} radius={0.01} smoothness={3} castShadow receiveShadow>
         <meshStandardMaterial map={frameWood.map} bumpMap={frameWood.bumpMap} bumpScale={0.008} roughness={0.74} />
       </RoundedBox>

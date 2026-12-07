@@ -4,36 +4,10 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring, useTransform } from "framer-motion";
 import { buildVCard, contactProfile, socialLinks } from "@/content/contact";
 import { stampThud, woodTap } from "@/components/stall-shared";
+import { copyText } from "@/lib/clipboard";
 import { useLang } from "@/lib/lang";
 
 type StampState = { id: number; kind: "copied" | "saved" } | null;
-
-async function copyText(text: string): Promise<boolean> {
-  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // Fallback below handles restricted contexts or older browsers.
-    }
-  }
-  if (typeof document === "undefined") return false;
-  try {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.left = "-9999px";
-    area.style.opacity = "0";
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(area);
-    return ok;
-  } catch {
-    return false;
-  }
-}
 
 function triggerVCardDownload() {
   const blob = new Blob([buildVCard()], { type: "text/vcard;charset=utf-8" });
@@ -331,9 +305,15 @@ export default function ContactCardModal({
                               {t({ zh: "邮箱", en: "Email" })}
                             </p>
                             <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-mono-ui min-w-0 break-all text-[12.5px] text-[#241c15] sm:text-[13.5px]">
+                              <button
+                                type="button"
+                                tabIndex={flipped ? -1 : undefined}
+                                onClick={() => void handleCopy(contactProfile.email, "email")}
+                                title={t({ zh: "点击复制邮箱", en: "Click to copy email" })}
+                                className="font-mono-ui min-w-0 break-all text-left text-[12.5px] text-[#241c15] transition-colors hover:text-[#8f4c14] sm:text-[13.5px]"
+                              >
                                 {contactProfile.email}
-                              </span>
+                              </button>
                               <div className="flex shrink-0 items-center gap-1.5">
                                 <button
                                   type="button"
@@ -345,18 +325,6 @@ export default function ContactCardModal({
                                     ? t({ zh: "已复制 ✓", en: "Copied ✓" })
                                     : t({ zh: "复制", en: "Copy" })}
                                 </button>
-                                <a
-                                  href={`mailto:${contactProfile.email}`}
-                                  tabIndex={flipped ? -1 : undefined}
-                                  aria-label={t({ zh: "打开邮件客户端发送邮件", en: "Open email app" })}
-                                  title={t({ zh: "发邮件", en: "Send email" })}
-                                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#e3d4b8] bg-[#fffaf0] text-[#785e42] transition-colors hover:border-[#b87f3b] hover:text-[#3d260c]"
-                                >
-                                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                                    <rect x="3" y="5" width="18" height="14" rx="2" />
-                                    <path d="m3 7 9 6 9-6" />
-                                  </svg>
-                                </a>
                               </div>
                             </div>
                             {copyError && (

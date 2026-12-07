@@ -5,10 +5,14 @@
 
 import Link from "next/link";
 import { projects } from "@/content/resume";
+import { SoundToggle, createAudio, sizzle, stampThud, woodTap } from "@/lib/audio";
 import { LangToggle, useLang, type T } from "@/lib/lang";
 import { showStory } from "@/content/story";
 
+export { createAudio, sizzle, stampThud, woodTap };
+
 export const CONTACT_ACTION = "#contact";
+export type StallView = "overview" | "counter";
 
 export const menuItems: { label: T; href: string }[] = [
   { label: { zh: "简历", en: "Resume" }, href: "/resume" },
@@ -16,7 +20,9 @@ export const menuItems: { label: T; href: string }[] = [
   { label: { zh: "联系我", en: "Contact" }, href: CONTACT_ACTION },
 ].filter((m) => showStory || m.href !== "/story");
 
-// Balls on the griddle: one per project, with a raw one at each end.
+// Balls on the griddle: 5 columns x 2 rows = 10 wells total.
+// Back-row index 3 is reserved for the octopus chef flipping a ball; the remaining
+// 9 wells accommodate up to 9 projects automatically as projects are added.
 export type BallData = {
   slug?: string;
   title?: string;
@@ -25,113 +31,61 @@ export type BallData = {
   tags?: string[];
 };
 
-export const ballData: BallData[] = [
-  {},
-  ...projects.map((p) => ({
+export type GriddleSlot = BallData & {
+  row: 0 | 1;
+  col: number;
+  chefFlip?: boolean;
+};
+
+const COLS = 5;
+const CHEF_COL = 3;
+// Fill center front row first, then outer front wells, then back row around the chef.
+const PROJECT_FILL_ORDER: [0 | 1, number][] = [
+  [0, 1],
+  [0, 2],
+  [0, 3],
+  [0, 0],
+  [0, 4],
+  [1, 1],
+  [1, 2],
+  [1, 0],
+  [1, 4],
+];
+
+const slotByKey = new Map<string, BallData>();
+projects.forEach((p, idx) => {
+  const target = PROJECT_FILL_ORDER[idx];
+  if (!target) return;
+  slotByKey.set(`${target[0]}-${target[1]}`, {
     slug: p.slug,
     title: p.title,
     role: p.role,
     preview: p.preview,
     tags: p.tags,
+  });
+});
+
+export const griddleSlots: GriddleSlot[] = [
+  ...Array.from({ length: COLS }, (_, col) => ({
+    row: 0 as const,
+    col,
+    ...slotByKey.get(`0-${col}`),
   })),
-  {},
+  ...Array.from({ length: COLS }, (_, col) => ({
+    row: 1 as const,
+    col,
+    chefFlip: col === CHEF_COL,
+    ...(col === CHEF_COL ? {} : slotByKey.get(`1-${col}`)),
+  })),
 ];
 
-// A warm short griddle sizzle made from band-passed crackle noise, so no audio file is needed.
-/** A Web Audio context, or null where the browser has none (old or locked-down browsers). */
-export function createAudio(): AudioContext | null {
-  if (typeof window === "undefined") return null;
-  const Ctor =
-    window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctor) return null;
-  try {
-    return new Ctor();
-  } catch {
-    return null;
-  }
-}
-
-export function sizzle(ctx: AudioContext) {
-  if (ctx.state === "suspended") void ctx.resume();
-  const dur = 0.48;
-  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < data.length; i++) {
-    const env = Math.sin(Math.min(1, i / (ctx.sampleRate * 0.04)) * (Math.PI / 2)) * (1 - i / data.length);
-    const crackle = Math.random() < 0.025 ? 2.8 : 1;
-    data[i] = (Math.random() * 2 - 1) * crackle * env;
-  }
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
-  const band = ctx.createBiquadFilter();
-  band.type = "bandpass";
-  band.frequency.value = 3400;
-  band.Q.value = 0.75;
-  const gain = ctx.createGain();
-  gain.gain.value = 0.16;
-  src.connect(band).connect(gain).connect(ctx.destination);
-  src.start();
-}
-
-/** Subtle wooden tap synthesized with Web Audio when sound is on. */
-export function woodTap(ctx: AudioContext) {
-  if (ctx.state === "suspended") void ctx.resume();
-  const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(520, now);
-  osc.frequency.exponentialRampToValueAtTime(190, now + 0.065);
-  gain.gain.setValueAtTime(0.08, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
-  osc.connect(gain).connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.08);
-}
-
-/** Soft tactile thump + paper contact burst synthesized with Web Audio for ink-stamp feedback. */
-export function stampThud(ctx: AudioContext) {
-  if (ctx.state === "suspended") void ctx.resume();
-  const now = ctx.currentTime;
-
-  const osc = ctx.createOscillator();
-  const thudGain = ctx.createGain();
-  osc.type = "sine";
-  osc.frequency.setValueAtTime(155, now);
-  osc.frequency.exponentialRampToValueAtTime(58, now + 0.09);
-  thudGain.gain.setValueAtTime(0.12, now);
-  thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-  osc.connect(thudGain).connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.105);
-
-  const dur = 0.045;
-  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
-  const data = buf.getChannelData(0);
-  for (let i = 0; i < data.length; i++) {
-    const env = 1 - i / data.length;
-    data[i] = (Math.random() * 2 - 1) * env;
-  }
-  const noise = ctx.createBufferSource();
-  noise.buffer = buf;
-  const band = ctx.createBiquadFilter();
-  band.type = "bandpass";
-  band.frequency.value = 1200;
-  band.Q.value = 1.1;
-  const noiseGain = ctx.createGain();
-  noiseGain.gain.setValueAtTime(0.08, now);
-  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-  noise.connect(band).connect(noiseGain).connect(ctx.destination);
-  noise.start(now);
-}
+export const ballData: BallData[] = griddleSlots.filter((s) => s.row === 0);
 
 export function StallHeader({
-  sound,
-  onToggleSound,
   isDay = false,
 }: {
-  sound: boolean;
-  onToggleSound: () => void;
+  sound?: boolean;
+  onToggleSound?: () => void;
   isDay?: boolean;
 }) {
   const { t } = useLang();
@@ -152,49 +106,7 @@ export function StallHeader({
         <span className="sr-only">{t({ zh: "王愉超", en: "Wang Yuchao" })}</span>
       </span>
       <div className="pointer-events-auto flex items-center gap-2.5">
-        {/* Sound toggle styled after lawted.tech: a translucent block with a crisp speaker icon. */}
-        <button
-          type="button"
-          onClick={onToggleSound}
-          aria-pressed={sound}
-          aria-label={sound ? t({ zh: "关闭声音", en: "Mute" }) : t({ zh: "打开声音", en: "Unmute" })}
-          title={sound ? t({ zh: "声音已开", en: "Sound on" }) : t({ zh: "打开声音", en: "Enable sound" })}
-          className={
-            "flex h-8 items-center justify-center rounded-full border px-3 backdrop-blur-sm transition-all duration-200 " +
-            (isDay
-              ? sound
-                ? "border-[#b8732a]/60 bg-[#fff5e2]/85 text-[#8a4d12]"
-                : "border-[#5a4834]/20 bg-[#fffaf0]/75 text-[#4a3c2d] hover:border-[#5a4834]/45 hover:text-[#1f1812]"
-              : sound
-                ? "border-[#e6b36c]/60 bg-[#2a1d14]/70 text-[#ffda9c]"
-                : "border-white/15 bg-black/35 text-[#e6dfd3] hover:border-white/35 hover:text-white")
-          }
-        >
-          <svg
-            viewBox="0 0 24 24"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-          >
-            <path d="M11 5 6 9H2v6h4l5 4V5z" fill="currentColor" />
-            {sound ? (
-              <>
-                <path d="M15.5 8.5a5 5 0 0 1 0 7" />
-                <path d="M18.5 5.5a9 9 0 0 1 0 13" />
-              </>
-            ) : (
-              <>
-                <line x1="16" y1="9" x2="22" y2="15" />
-                <line x1="22" y1="9" x2="16" y2="15" />
-              </>
-            )}
-          </svg>
-        </button>
+        <SoundToggle variant={isDay ? "light" : "dark"} />
         <LangToggle variant={isDay ? "light" : "dark"} />
       </div>
     </header>
@@ -204,24 +116,99 @@ export function StallHeader({
 export function StallFooter({
   showMenuLinks = "md:hidden",
   isDay = false,
+  view = "overview",
+  onToggleView,
   onOpenContact,
 }: {
   showMenuLinks?: string;
   isDay?: boolean;
+  view?: StallView;
+  onToggleView?: () => void;
   onOpenContact?: () => void;
 }) {
   const { t } = useLang();
+  const inCounter = view === "counter";
   return (
     <footer className="relative z-20 flex flex-col items-center gap-2.5 px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-2 text-center">
-      <p className={"text-[12px] tracking-[0.02em] " + (isDay ? "text-[#4a3e32]" : "text-[#a59a8e]")}>
-        <span className="hidden md:inline">
-          {t({ zh: "悬停铁板上的作品，点招牌进简历", en: "Hover over the griddle, or click the sign for my resume" })}
-        </span>
-        <span className="md:hidden">
-          {t({ zh: "点铁板上的一颗看看，点招牌进简历", en: "Tap one on the griddle, or tap the sign for resume" })}
-        </span>
+      <p
+        className={
+          "text-[12px] tracking-[0.02em] " +
+          (inCounter
+            ? "rounded-full border px-3.5 py-1 backdrop-blur-md shadow-sm " +
+              (isDay
+                ? "border-[#8c5a28]/25 bg-[#fffaf0]/88 text-[#3e2f20]"
+                : "border-white/15 bg-[#16101d]/80 text-[#f2e8d8]")
+            : isDay
+              ? "text-[#4a3e32]"
+              : "text-[#a59a8e]")
+        }
+      >
+        {inCounter ? (
+          <>
+            <span className="hidden md:inline">
+              {t({
+                zh: "点一颗章鱼烧进详情，点空白或按 Esc 退回全景",
+                en: "Click a takoyaki to view, or click outside / Esc for full stall",
+              })}
+            </span>
+            <span className="md:hidden">
+              {t({ zh: "点铁板上的作品或下方标签查看详情", en: "Tap a takoyaki or chip below to open" })}
+            </span>
+          </>
+        ) : onToggleView ? (
+          <>
+            <span className="hidden md:inline">
+              {t({ zh: "悬停铁板上的作品，或拉近到板前查看", en: "Hover over the griddle, or step up to the counter" })}
+            </span>
+            <span className="md:hidden">
+              {t({ zh: "点铁板上的一颗看看，或拉近到板前", en: "Tap the griddle, or step up to the counter" })}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="hidden md:inline">
+              {t({ zh: "悬停铁板上的作品，点招牌进简历", en: "Hover over the griddle, or click the sign for my resume" })}
+            </span>
+            <span className="md:hidden">
+              {t({ zh: "点铁板上的一颗看看，点招牌进简历", en: "Tap one on the griddle, or tap the sign for resume" })}
+            </span>
+          </>
+        )}
       </p>
-      <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5">
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:gap-x-4">
+        {onToggleView && (
+          <button
+            type="button"
+            onClick={onToggleView}
+            aria-pressed={inCounter}
+            className={
+              "inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-[13px] font-medium backdrop-blur-sm transition-all duration-200 " +
+              (inCounter
+                ? isDay
+                  ? "border-[#8c5a28]/70 bg-[#fff3da]/95 text-[#4a2b0d] shadow-sm hover:bg-[#ffe9be]"
+                  : "border-[#e6b36c]/75 bg-[#2e1e15]/90 text-[#ffe0ad] shadow-sm hover:border-[#f0c784] hover:bg-[#3a2519]"
+                : isDay
+                  ? "border-[#5a4834]/30 bg-[#fffaf0]/80 text-[#3f3123] hover:border-[#8c5a28]/65 hover:bg-[#fffaf0] hover:text-[#1f160d]"
+                  : "border-white/20 bg-[#1a1322]/65 text-[#ede5d8] hover:border-[#e6b36c]/60 hover:bg-[#241a29]/85 hover:text-[#fff6e8]")
+            }
+          >
+            {inCounter ? (
+              <>
+                <span aria-hidden>←</span>
+                <span>{t({ zh: "退回全景", en: "Full stall" })}</span>
+              </>
+            ) : (
+              <>
+                <svg viewBox="0 0 24 24" width="13.5" height="13.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m21 21-4.3-4.3" />
+                  <path d="M11 8v6M8 11h6" />
+                </svg>
+                <span>{t({ zh: "拉近到板前", en: "Counter view" })}</span>
+              </>
+            )}
+          </button>
+        )}
         <Link
           href="/resume"
           className={

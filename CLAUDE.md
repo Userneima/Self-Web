@@ -3,7 +3,7 @@
 - 目的：让点进来的人了解王愉超是一个什么样的人，不只是求职用的简历页。
 - 线上：https://yuchao.tech 、https://self-web-omega.vercel.app （Vercel 项目 self-web，`vercel --prod --yes` 部署；部署要他点头）。国内走免备案边缘托管。
 - 页面：
-  - `/` 章鱼烧摊首屏（`src/components/Stall.tsx`）：整张图是一个内联 SVG（viewBox 1200×800），可点的地方是叠在图上的 HTML 按钮，按同样的百分比定位。招牌和菜单板进简历，每颗带酱的章鱼烧是一个项目（悬停浮起、弹标签，点了推镜头进项目页），两头没酱的是「还在烤」。底部常驻「直接看简历」。声音默认关，滋滋声用噪声现场合成，不用音频文件。
+  - `/` 章鱼烧摊首屏（`src/components/stall3d/Stall3D.tsx` 3D 场景为主，不支持 WebGL 时回退到 `src/components/Stall.tsx`）：招牌进简历，菜单板可点「简历 / 联系我」，底部提供「拉近到板前」特写视角（双排 10 孔铁板最多放 9 个作品）和「直接看简历」。全局昼夜轻音乐 BGM 与音效默认关闭，由 `src/lib/audio.tsx` 用 Web Audio 现场合成并在切页间保持播放（设 `NEXT_PUBLIC_BGM_URL` 或换入 `public/audio/bgm.mp3` 即可切换音频）。
   - `/resume`（`Resume.tsx`）：照 lawted.tech/resume 的版式；有详情页的条目悬停时鼠标旁弹预览卡，触屏上预览文字直接显示在条目下。
   - `/p/<slug>`：项目和实习详情页。
   - `/story`：第一版的一屏一句滚动故事（`Story.tsx`、`Works.tsx`），文案在 `src/content/story.ts`，文字还要改。
@@ -17,4 +17,4 @@
 - 章鱼烧这个词只留在招牌和铁板上的章鱼烧（作品）上，简历只留副标题一处（2026-12-05 他定，嫌出现太多次）。视觉改动按他说的做，没说清改哪几处先问。
 - 作品配图在 `public/images/`，`resume.ts` 的 `image` 同时用于简历预览和详情页，`detail[].image` 用于对应小节。图片地址经 `img()` 加 GitHub Pages 的路径前缀。截图不能露出私人内容：Glimmer 使用本机空实例里的示例日记，FluentFlow 使用演示课的转写与图文笔记，以及示例处理记录中的剪辑报告。Agent workspace 还没配图。
 - 手机上菜单板在屏幕外，「我的故事」「联系我」在底部重复了一份；点击「联系我」打开交互名片弹窗（`ContactCardModal.tsx`，联系方式、微信号及微信/小红书二维码在 `src/content/contact.ts`，访问 `/#contact` 也会直接打开）。触屏点章鱼烧第一下出标签、第二下才进（Chromium 点一下会先触发鼠标进入，所以用单独的 `armed` 记）。
-- 还没做：Agent workspace 配图、3D 场景、域名、真机和 Safari 上看一遍、AI 心路历程和工具介绍两个新板块。`.github/workflows/deploy.yml` 是旧的 GitHub Pages 部署，还在跑。
+- 还没做：Agent workspace 配图、域名 `yuchao.tech`（已接入 EdgeOne Makers 免备案托管，待生效复核）、真机和 Safari 上看一遍、AI 心路历程和工具介绍两个新板块。`.github/workflows/deploy.yml` 是旧的 GitHub Pages 部署，还在跑。
