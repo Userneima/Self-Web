@@ -218,7 +218,7 @@ export default function ContactCardModal({
           }}
           className={
             "fixed inset-0 z-50 flex overflow-y-auto p-4 focus:outline-none focus-visible:outline-none sm:p-6 " +
-            (isDay ? "bg-[#221910]/45 backdrop-blur-[5px]" : "bg-[#0d0814]/72 backdrop-blur-[6px]")
+            (isDay ? "bg-[#221910]/45 backdrop-blur-[5px]" : "bg-[#0d0814]/[0.72] backdrop-blur-[6px]")
           }
         >
           <motion.div

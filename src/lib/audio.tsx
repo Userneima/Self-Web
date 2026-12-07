@@ -591,7 +591,7 @@ export function SoundToggle({
             ? "border-[#c13b2a]/45 bg-[#fdf1e8] text-[#9b3424]"
             : "border-[#dfd2bc] bg-[#faf4e8]/85 text-[#5c5346] hover:border-[#bba98c] hover:text-[#1c1814]"
           : sound
-            ? "border-[#e6b36c]/65 bg-[#2a1d14]/82 text-[#ffda9c]"
+            ? "border-[#e6b36c]/65 bg-[#2a1d14]/[0.82] text-[#ffda9c]"
             : "border-white/25 bg-[#140e1a]/65 text-[#efe8dc] hover:border-white/40 hover:text-white") +
         (className ? ` ${className}` : "")
       }

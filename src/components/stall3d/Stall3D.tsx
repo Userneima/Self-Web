@@ -423,7 +423,7 @@ export default function Stall3D() {
                   (active
                     ? "border-[#e6b36c] bg-[#fff4de] text-[#3a2209]"
                     : isDay
-                      ? "border-[#5a4834]/30 bg-[#fffaf0]/88 text-[#2c2015] hover:border-[#b87f3b]"
+                      ? "border-[#5a4834]/30 bg-[#fffaf0]/[0.88] text-[#2c2015] hover:border-[#b87f3b]"
                       : "border-white/20 bg-[#1d1526]/80 text-[#f3ece0] hover:border-[#e6b36c]/70")
                 }
               >

@@ -244,7 +244,7 @@ export default function Resume() {
     <div className="paper-surface relative min-h-screen text-[#1c1814]" onMouseMove={onMove}>
       <div aria-hidden className="paper-grain-overlay fixed inset-0" />
 
-      <header className="print-hide sticky top-0 z-30 border-b border-[#dfd2bc]/80 bg-[#faf6ee]/88 backdrop-blur-md">
+      <header className="print-hide sticky top-0 z-30 border-b border-[#dfd2bc]/80 bg-[#faf6ee]/[0.88] backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-[960px] items-center justify-between px-5 sm:px-6 md:px-10">
           <Link href="/" className="link-draw text-[13.5px] text-[#5e5548] hover:text-[#1c1814]">
             {t({ zh: "← 回到摊子", en: "← Back to the stall" })}
@@ -325,7 +325,7 @@ export default function Resume() {
               </h1>
               <span
                 aria-hidden
-                className="font-serif-zh inline-block -rotate-6 rounded-[4px] border-[1.5px] border-[#c13b2a] bg-[#fffaf3]/92 px-1.5 py-0.5 text-[11px] font-semibold leading-none tracking-[0.1em] text-[#c13b2a]"
+                className="font-serif-zh inline-block -rotate-6 rounded-[4px] border-[1.5px] border-[#c13b2a] bg-[#fffaf3]/[0.92] px-1.5 py-0.5 text-[11px] font-semibold leading-none tracking-[0.1em] text-[#c13b2a]"
               >
                 {t({ zh: "愉超", en: "YC" })}
               </span>
@@ -338,7 +338,7 @@ export default function Resume() {
 
         <section
           aria-labelledby="resume-about-heading"
-          className="relative rounded-xl border border-[#dfd2bc] bg-[#fffdf8]/82 px-5 py-5 sm:px-6 sm:py-6"
+          className="relative rounded-xl border border-[#dfd2bc] bg-[#fffdf8]/[0.82] px-5 py-5 sm:px-6 sm:py-6"
         >
           <div aria-hidden className="pointer-events-none absolute inset-[5px] rounded-[8px] border border-[#e6d8c0]/60" />
           <HankoStamp visible={copied} reduce={reduce} />

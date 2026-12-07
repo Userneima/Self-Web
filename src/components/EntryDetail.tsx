@@ -31,7 +31,7 @@ export default function EntryDetail({ slug }: { slug: string }) {
       <div aria-hidden className="paper-grain-overlay fixed inset-0" />
 
       {/* Sticky header always preserves a direct visible link back home AND back to resume. */}
-      <header className="print-hide sticky top-0 z-30 border-b border-[#dfd2bc]/80 bg-[#faf6ee]/88 backdrop-blur-md">
+      <header className="print-hide sticky top-0 z-30 border-b border-[#dfd2bc]/80 bg-[#faf6ee]/[0.88] backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-[960px] items-center justify-between px-5 sm:px-6 md:px-10">
           <nav aria-label={t({ zh: "页面导航", en: "Breadcrumb" })} className="flex items-center gap-2 text-[13.5px] text-[#5e5548]">
             <Link href="/" className="link-draw hover:text-[#1c1814]">

@@ -162,7 +162,7 @@ export function StallFooter({
           (inCounter
             ? "rounded-full border px-3.5 py-1 backdrop-blur-md shadow-sm " +
               (isDay
-                ? "border-[#8c5a28]/25 bg-[#fffaf0]/88 text-[#3e2f20]"
+                ? "border-[#8c5a28]/25 bg-[#fffaf0]/[0.88] text-[#3e2f20]"
                 : "border-white/15 bg-[#16101d]/80 text-[#f2e8d8]")
             : isDay
               ? "text-[#4a3e32]"
