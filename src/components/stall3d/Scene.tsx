@@ -242,8 +242,8 @@ function CounterNameplates({
         if (!b.done || b.chefFlip) return null;
         const isHovered = hover === i;
         const [bx, by, bz] = slotPosition(b.row, b.col);
-        const yOffset = b.row === 0 ? 0.18 : 0.25;
-        const zOffset = b.row === 0 ? 0.065 : -0.015;
+        const yOffset = b.row === 0 ? 0.012 : 0.2;
+        const zOffset = b.row === 0 ? 0.165 : -0.02;
         return (
           <Html
             key={`plate-${b.row}-${b.col}`}
@@ -260,7 +260,7 @@ function CounterNameplates({
               }}
               style={{ transform: "translate(-50%, -100%)" }}
               className={
-                "whitespace-nowrap rounded-full border border-[#dfc9a4] bg-[#fdfbf6]/92 px-2.5 py-0.5 text-[11.5px] font-medium text-[#211a14] shadow-[0_6px_16px_-6px_rgba(12,6,18,0.45)] backdrop-blur-sm transition-all duration-150 hover:scale-105 hover:border-[#b87f3b] hover:bg-[#fff9ec]" +
+                "whitespace-nowrap rounded-full border border-[#dfc9a4] bg-[#fdfbf6]/[0.94] px-2.5 py-0.5 text-[11.5px] font-medium text-[#211a14] shadow-[0_6px_16px_-6px_rgba(12,6,18,0.55)] backdrop-blur-sm transition-all duration-150 hover:scale-105 hover:border-[#b87f3b] hover:bg-[#fff9ec]" +
                 (isHovered ? " opacity-0" : "")
               }
             >
@@ -292,7 +292,7 @@ function CameraRig({ view, zoomTo, still }: { view: StallView; zoomTo: THREE.Vec
     const narrow = aspect < C.narrowAspect;
     const isCounter = view === "counter";
     const baseTarget = isCounter ? C.counterTarget : C.target;
-    const basePos = isCounter ? C.counterPosition : C.position;
+    const basePos = isCounter ? (narrow ? C.counterPositionNarrow : C.counterPosition) : C.position;
     const look = scratchLook.current.set(...baseTarget);
     const dir = scratchDir.current.set(...basePos).sub(look);
     if (narrow) {

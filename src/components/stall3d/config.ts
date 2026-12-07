@@ -302,13 +302,14 @@ export const camera = {
   narrowTargetX: 0, // portrait: aim at the stall centre
   narrowTargetY: 1.62,
   narrowAspect: 0.8,
-  // Counter View ("拉近到板前"): tight overhead framing over both griddle rows.
-  counterPosition: [0, 1.98, 2.58] as [number, number, number],
-  counterTarget: [0, 1.4, 0.05] as [number, number, number],
-  counterNarrowTargetY: 1.06,
+  // Counter View ("拉近到板前"): elevated framing over both griddle rows while keeping the chef visible below the noren.
+  counterPosition: [0, 2.22, 2.18] as [number, number, number],
+  counterPositionNarrow: [0, 2.12, 2.44] as [number, number, number],
+  counterTarget: [0, 1.32, 0.06] as [number, number, number],
+  counterNarrowTargetY: 1.12,
   counterParallax: 0.12,
-  counterFitHalfWidth: 1.12,
-  counterFitHalfWidthNarrow: 0.94,
+  counterFitHalfWidth: 1.08,
+  counterFitHalfWidthNarrow: 0.96,
   zoomSeconds: 0.85,
 };
 
