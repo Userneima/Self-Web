@@ -50,7 +50,7 @@ export const contactProfile: ContactProfile = {
   wechatQr: "/images/wechat-qr.png",
   xiaohongshuQr: "/images/xiaohongshu-qr.jpg",
   phone: null,
-  website: "https://self-web-omega.vercel.app",
+  website: "https://yuchao.tech",
   backNote: {
     zh: "聊聊 AI 产品、开源，或一起做点有意思的东西。",
     en: "Always up to chat about AI products, open source, or building something new.",

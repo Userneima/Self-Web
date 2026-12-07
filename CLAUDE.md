@@ -1,7 +1,7 @@
 # Self-Web 个人网站
 
 - 目的：让点进来的人了解王愉超是一个什么样的人，不只是求职用的简历页。
-- 线上：https://self-web-omega.vercel.app （Vercel 项目 self-web，`vercel --prod --yes` 部署；部署要他点头）。国内访问稳定性没实测，域名还没买。
+- 线上：https://yuchao.tech 、https://self-web-omega.vercel.app （Vercel 项目 self-web，`vercel --prod --yes` 部署；部署要他点头）。国内走免备案边缘托管。
 - 页面：
   - `/` 章鱼烧摊首屏（`src/components/Stall.tsx`）：整张图是一个内联 SVG（viewBox 1200×800），可点的地方是叠在图上的 HTML 按钮，按同样的百分比定位。招牌和菜单板进简历，每颗带酱的章鱼烧是一个项目（悬停浮起、弹标签，点了推镜头进项目页），两头没酱的是「还在烤」。底部常驻「直接看简历」。声音默认关，滋滋声用噪声现场合成，不用音频文件。
   - `/resume`（`Resume.tsx`）：照 lawted.tech/resume 的版式；有详情页的条目悬停时鼠标旁弹预览卡，触屏上预览文字直接显示在条目下。
