@@ -6,6 +6,7 @@ import { allEntries, type DetailSection, type Screenshot } from "@/content/resum
 import { showStory } from "@/content/story";
 import { LangToggle, useLang, usePageTitle } from "@/lib/lang";
 import NoteGenerationDiagram from "./NoteGenerationDiagram";
+import TaskCarryoverDiagram from "./TaskCarryoverDiagram";
 
 // Role split documented in resume.ts for agent-workspace (no invented facts).
 const multiModelSplit = [
@@ -214,6 +215,7 @@ function DetailSectionBody({ section }: { section: DetailSection }) {
         ))}
       </div>
       {section.diagram === "note-generation" && <NoteGenerationDiagram />}
+      {section.diagram === "task-carryover" && <TaskCarryoverDiagram />}
       {section.image && <ScreenshotFigure image={section.image} className="mt-6" lazy />}
     </>
   );

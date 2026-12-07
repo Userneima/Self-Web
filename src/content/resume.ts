@@ -9,7 +9,7 @@ export type Link = { label: T; href: string };
 
 export type Screenshot = { src: string; caption: T };
 
-export type DetailSection = { heading: T; body: T[]; image?: Screenshot; diagram?: "note-generation" };
+export type DetailSection = { heading: T; body: T[]; image?: Screenshot; diagram?: "note-generation" | "task-carryover" };
 
 export type Entry = {
   slug: string; // detail page at /p/<slug>
@@ -210,7 +210,10 @@ export const projects: Entry[] = [
   },
   {
     slug: "glimmer",
-    image: { src: img("glimmer.png"), caption: { zh: "Glimmer 的日记界面（截图里是示例内容）", en: "Glimmer's diary view (sample content)" } },
+    image: {
+      src: img("glimmer-diary.webp"),
+      caption: { zh: "日记上方是长期在做的事，正文里是今天的记录和待办。图中为示例内容。", en: "Long-term projects sit above the diary. The entry holds the day's writing and checklist. Sample content shown." },
+    },
     title: "Glimmer",
     role: { zh: "独立开发", en: "Solo build" },
     time: NOW("2026.01"),
@@ -232,16 +235,44 @@ export const projects: Entry[] = [
           },
         ],
       },
-      {
-        heading: { zh: "为什么做", en: "Why I built it" },
-        body: [
-          {
-            zh: "2026 年寒假，我第一次用 agent 自己写了这个日记软件。那种很快就能看到结果的感觉让我欲罢不能，后来做的东西都是从这里开始的。",
-            en: "In the 2026 winter break I built this diary app with an agent, my first time doing that. Seeing results that fast hooked me, and everything I've built since started here.",
-          },
-        ],
-      },
     ],
+    timeline: {
+      heading: { zh: "Glimmer 是怎么长成现在这样的", en: "How Glimmer took shape" },
+      stages: [
+        {
+          heading: { zh: "第一次用 Agent 做了个日记软件", en: "Building my first diary app with an agent" },
+          body: [
+            {
+              zh: "2026 年寒假，我第一次用 agent 自己写了这个日记软件。那种**很快就能看到结果**的感觉让我欲罢不能，后来做的东西都是从这里开始的。",
+              en: "In the 2026 winter break I built this diary app with an agent, my first time doing that. **Seeing results that fast** hooked me, and everything I've built since started here.",
+            },
+          ],
+        },
+        {
+          heading: { zh: "把待办放回日记正文", en: "Moving the checklist into the diary" },
+          body: [
+            {
+              zh: "早期做过独立的任务面板，日常用得更顺手的是直接在日记正文里勾选。后来我把面板去掉。打开最新的日记时，Glimmer 会问要不要**把以前没做完的事项挪到今天**。确认后，做完的部分留在原来的日记里，没做完的进这篇的「今日计划」。挪错了也可以撤销。",
+              en: "I built a separate task panel early on. In daily use, checking things off inside the diary felt easier, so I removed the panel. When I open the latest entry, Glimmer offers to **carry unfinished items forward**. Once I confirm, completed work stays in the original entry and the rest moves into this entry's plan. I can undo the move.",
+            },
+          ],
+          diagram: "task-carryover",
+          image: {
+            src: img("glimmer-carryover.webp"),
+            caption: { zh: "在示例日记里，昨天未完成的「给河边路线补两张照片」已经挪入今日计划，可以撤销。", en: "In this sample entry, yesterday's unfinished photo task has moved into today's plan and can be undone." },
+          },
+        },
+        {
+          heading: { zh: "每篇日记都能看见长期任务的下一步", en: "Seeing what comes next for longer projects" },
+          body: [
+            {
+              zh: "每天的日记只写今天要做的事。持续几周、几个月的事，我放在一篇「长期任务」里。Glimmer 把**每件事的下一步**显示在日记上方，写今天的计划时就能顺手看一眼。",
+              en: "The daily entry holds what I plan to do today. I keep work that takes weeks or months in a separate document. Glimmer shows **the next step for each project** above the entry, where I can glance at it while planning the day.",
+            },
+          ],
+        },
+      ],
+    },
   },
   {
     slug: "agent-workspace",
