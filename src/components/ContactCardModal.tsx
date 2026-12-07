@@ -90,6 +90,7 @@ export default function ContactCardModal({
   const { t } = useLang();
   const reduce = Boolean(useReducedMotion());
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+  const xiaohongshuHref = socialLinks.find((s) => s.id === "xiaohongshu")?.href;
 
   const [flipped, setFlipped] = useState(false);
   const [stamp, setStamp] = useState<StampState>(null);
@@ -398,7 +399,7 @@ export default function ContactCardModal({
                                   onClick={handleFlip}
                                   className={pillBtnClass}
                                 >
-                                  {t({ zh: "翻面看二维码 ↻", en: "Flip for QR ↻" })}
+                                  {t({ zh: "看二维码 ↻", en: "Show QR ↻" })}
                                 </button>
                               </div>
                             </div>
@@ -493,52 +494,80 @@ export default function ContactCardModal({
                     <HankoStamp stamp={flipped ? stamp : null} reduce={reduce} />
 
                     <div className="relative z-10 flex h-full flex-col justify-between">
-                      <div className="my-auto flex flex-col items-center gap-5 py-2 sm:flex-row sm:items-center">
-                        <div className="flex h-36 w-36 shrink-0 items-center justify-center rounded-xl border border-[#decba9] bg-white p-2.5 shadow-sm sm:h-40 sm:w-40">
-                          {contactProfile.wechatQr ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={`${basePath}${contactProfile.wechatQr}`}
-                              alt={t({ zh: "王愉超的微信二维码", en: "Wang Yuchao's WeChat QR code" })}
-                              className="h-full w-full rounded-md object-contain"
-                            />
-                          ) : (
-                            <div className="flex h-full w-full flex-col items-center justify-center rounded-lg border border-dashed border-[#d7c4a2] bg-[#fcf8ef] px-3 text-center">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={`${basePath}/images/logo.png`} alt="" width={34} height={34} className="h-8 w-8 object-contain opacity-30" />
-                              <span className="mt-2 text-[11.5px] font-medium leading-snug text-[#736350]">
-                                {t({ zh: "微信二维码待上传", en: "WeChat QR coming soon" })}
-                              </span>
-                            </div>
-                          )}
+                      <div>
+                        <div className="pr-16">
+                          <h3 className="font-serif-zh text-[19px] font-semibold text-[#1a140f]">
+                            {t({ zh: "扫码联系", en: "Scan to connect" })}
+                          </h3>
+                          <p className="mt-1 text-[12.5px] leading-relaxed text-[#6b5d4e]">{t(contactProfile.backNote)}</p>
                         </div>
 
-                        <div className="min-w-0 flex-1 text-center sm:text-left">
-                          <h3 className="font-serif-zh text-[19px] font-semibold text-[#1a140f]">
-                            {t({ zh: "微信扫码联系", en: "Scan for WeChat" })}
-                          </h3>
-                          <p className="mt-2 text-[13px] leading-relaxed text-[#5c5043]">{t(contactProfile.backNote)}</p>
-                          {!contactProfile.wechatQr && (
-                            <p className="mt-2.5 text-[12px] leading-relaxed text-[#887662]">
-                              {t({ zh: "可先通过正面邮箱或小红书联系", en: "Reach me via email or social on the front" })}
-                            </p>
-                          )}
-                          {contactProfile.wechatId && (
-                            <div className="mt-3 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-[#e3d4b8] bg-[#fffcf6]/80 px-3 py-1 sm:justify-start">
-                              <span className="text-[11px] text-[#8a7a66]">{t({ zh: "微信号", en: "ID" })}</span>
-                              <span className="font-mono-ui text-[12px] text-[#241c15]">{contactProfile.wechatId}</span>
+                        <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4">
+                          <div className="flex flex-col items-center text-center">
+                            <div className="mx-auto aspect-square w-full max-w-[144px] rounded-xl border border-[#decba9] bg-white p-2 shadow-sm">
+                              {contactProfile.wechatQr ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={`${basePath}${contactProfile.wechatQr}`}
+                                  alt={t({ zh: "王愉超的微信二维码", en: "Wang Yuchao's WeChat QR code" })}
+                                  className="h-full w-full rounded-[4px] object-contain"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full flex-col items-center justify-center rounded-lg border border-dashed border-[#d7c4a2] bg-[#fcf8ef] px-2 text-center">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img src={`${basePath}/images/logo.png`} alt="" width={28} height={28} className="h-7 w-7 object-contain opacity-30" />
+                                  <span className="mt-1.5 text-[11px] font-medium leading-snug text-[#736350]">
+                                    {t({ zh: "微信二维码待上传", en: "QR coming soon" })}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                            <p className="mt-2 text-[12.5px] font-medium text-[#241c15]">{t({ zh: "微信", en: "WeChat" })}</p>
+                            {contactProfile.wechatId && (
                               <button
                                 type="button"
                                 tabIndex={!flipped ? -1 : undefined}
                                 onClick={() => void handleCopy(contactProfile.wechatId!, "wechat")}
-                                className="text-[11.5px] font-medium text-[#b5671e] hover:text-[#7c400a]"
+                                className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-[#e3d4b8] bg-[#fffcf6]/85 px-2.5 py-0.5 text-[11px] transition-colors hover:border-[#b87f3b] hover:bg-[#f5e7cf]"
                               >
-                                {copiedTarget === "wechat"
-                                  ? t({ zh: "已复制 ✓", en: "Copied ✓" })
-                                  : t({ zh: "复制", en: "Copy" })}
+                                <span className="font-mono-ui text-[#3a2f24]">{contactProfile.wechatId}</span>
+                                <span className="font-medium text-[#b5671e]">
+                                  {copiedTarget === "wechat" ? t({ zh: "已复制 ✓", en: "Copied ✓" }) : t({ zh: "复制", en: "Copy" })}
+                                </span>
                               </button>
+                            )}
+                          </div>
+
+                          <div className="flex flex-col items-center text-center">
+                            <div className="mx-auto aspect-square w-full max-w-[144px] rounded-xl border border-[#decba9] bg-white p-2 shadow-sm">
+                              {contactProfile.xiaohongshuQr ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={`${basePath}${contactProfile.xiaohongshuQr}`}
+                                  alt={t({ zh: "王愉超的小红书二维码", en: "Wang Yuchao's Xiaohongshu QR code" })}
+                                  className="h-full w-full rounded-[4px] object-contain"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full flex-col items-center justify-center rounded-lg border border-dashed border-[#d7c4a2] bg-[#fcf8ef] px-2 text-center">
+                                  <span className="text-[11px] font-medium leading-snug text-[#736350]">
+                                    {t({ zh: "小红书二维码待上传", en: "QR coming soon" })}
+                                  </span>
+                                </div>
+                              )}
                             </div>
-                          )}
+                            <p className="mt-2 text-[12.5px] font-medium text-[#241c15]">{t({ zh: "小红书", en: "Xiaohongshu" })}</p>
+                            {xiaohongshuHref && (
+                              <a
+                                href={xiaohongshuHref}
+                                target="_blank"
+                                rel="noreferrer"
+                                tabIndex={!flipped ? -1 : undefined}
+                                className="mt-1 inline-flex items-center gap-1 rounded-full border border-[#e3d4b8] bg-[#fffcf6]/85 px-2.5 py-0.5 text-[11px] font-medium text-[#6e4a1f] transition-colors hover:border-[#b87f3b] hover:bg-[#f5e7cf]"
+                              >
+                                <span>{t({ zh: "打开主页 ↗", en: "Profile ↗" })}</span>
+                              </a>
+                            )}
+                          </div>
                         </div>
                       </div>
 

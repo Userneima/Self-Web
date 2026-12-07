@@ -35,6 +35,7 @@ export type ContactProfile = {
   wechatId: string | null;
   // Set to "/images/wechat-qr.png" once the image is added to public/images/wechat-qr.png.
   wechatQr: string | null;
+  xiaohongshuQr: string | null;
   // Intentionally left null on a public site unless explicitly added later.
   phone: string | null;
   website: string;
@@ -45,8 +46,9 @@ export const contactProfile: ContactProfile = {
   name: { zh: "王愉超", en: "Wang Yuchao" },
   role: { zh: "AI 产品经理 · 杭州", en: "AI Product Manager · Hangzhou" },
   email: contactEmail,
-  wechatId: null,
-  wechatQr: null,
+  wechatId: "Mixwyc",
+  wechatQr: "/images/wechat-qr.png",
+  xiaohongshuQr: "/images/xiaohongshu-qr.jpg",
   phone: null,
   website: "https://self-web-omega.vercel.app",
   backNote: {
