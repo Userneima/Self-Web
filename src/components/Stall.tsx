@@ -6,7 +6,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { projects } from "@/content/resume";
 import { showStory } from "@/content/story";
 import { useLang, type T } from "@/lib/lang";
-import { BallLabel, StallFooter, StallHeader, contactHref, createAudio, sizzle, woodTap } from "@/components/stall-shared";
+import { BallLabel, CONTACT_ACTION, StallFooter, StallHeader, createAudio, sizzle, woodTap } from "@/components/stall-shared";
+import ContactCardModal from "@/components/ContactCardModal";
 import {
   getCelestialProgress,
   getLocalHours,
@@ -40,7 +41,7 @@ const balls: Ball[] = [
 const menu: { label: T; href: string; y: number }[] = [
   { label: { zh: "简历", en: "Resume" }, href: "/resume" },
   { label: { zh: "我的故事", en: "My story" }, href: "/story" },
-  { label: { zh: "联系我", en: "Contact" }, href: contactHref },
+  { label: { zh: "联系我", en: "Contact" }, href: CONTACT_ACTION },
 ]
   .filter((m) => showStory || m.href !== "/story")
   .map((m, i) => ({ ...m, y: 560 + i * 44 }));
@@ -137,6 +138,7 @@ export default function Stall() {
   const [hover, setHover] = useState<number | null>(null);
   const [zoom, setZoom] = useState<Zoom>(null);
   const [sound, setSound] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
   const [mode, setMode] = useState<DayNightMode>("night");
   const [realHours, setRealHours] = useState<number>(21);
   const audio = useRef<AudioContext | null>(null);
@@ -154,6 +156,13 @@ export default function Stall() {
 
   useEffect(() => () => {
     if (timer.current) window.clearTimeout(timer.current);
+  }, []);
+
+  useEffect(() => {
+    const syncHash = () => setContactOpen(window.location.hash === CONTACT_ACTION);
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
   }, []);
 
   useEffect(() => {
@@ -197,14 +206,33 @@ export default function Stall() {
     });
   }, []);
 
+  const openContact = useCallback(() => {
+    armed.current = null;
+    setHover(null);
+    setContactOpen(true);
+    try {
+      if (window.location.hash !== CONTACT_ACTION) window.history.replaceState(null, "", CONTACT_ACTION);
+    } catch {}
+  }, []);
+
+  const closeContact = useCallback(() => {
+    setContactOpen(false);
+    try {
+      if (window.location.hash === CONTACT_ACTION) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
+    } catch {}
+  }, []);
+
   function enter(i: number) {
     setHover(i);
     if (sound && audio.current && balls[i].slug) sizzle(audio.current);
   }
 
   function go(x: number, y: number, href: string) {
-    if (href.startsWith("mailto:")) {
-      window.location.href = href;
+    if (href === CONTACT_ACTION) {
+      if (sound && audio.current) woodTap(audio.current);
+      openContact();
       return;
     }
     if (reduce) {
@@ -564,7 +592,15 @@ export default function Stall() {
         </div>
       </div>
 
-      <StallFooter isDay={isDay} />
+      <StallFooter
+        isDay={isDay}
+        onOpenContact={() => {
+          if (sound && audio.current) woodTap(audio.current);
+          openContact();
+        }}
+      />
+
+      <ContactCardModal open={contactOpen} onClose={closeContact} isDay={isDay} sound={sound} audioRef={audio} />
 
       {/* Fade to the resume's paper colour at the end of the push-in. */}
       <AnimatePresence>

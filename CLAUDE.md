@@ -16,5 +16,5 @@
 - 中英双语：文案写成 `{zh, en}`，`useLang()` 取当前语言，右上角按钮切换，存在 localStorage 的 `lang`。新加文案两种都写。
 - 章鱼烧这个词只留在招牌和铁板上的章鱼烧（作品）上，简历只留副标题一处（2026-12-05 他定，嫌出现太多次）。视觉改动按他说的做，没说清改哪几处先问。
 - 作品配图在 `public/images/`，`resume.ts` 的 `image` 同时用于简历预览和详情页，`detail[].image` 用于对应小节。图片地址经 `img()` 加 GitHub Pages 的路径前缀。截图不能露出私人内容：Glimmer 使用本机空实例里的示例日记，FluentFlow 使用演示课的转写与图文笔记，以及示例处理记录中的剪辑报告。Agent workspace 还没配图。
-- 手机上菜单板在屏幕外，「我的故事」「联系我」在底部重复了一份；触屏点章鱼烧第一下出标签、第二下才进（Chromium 点一下会先触发鼠标进入，所以用单独的 `armed` 记）。
+- 手机上菜单板在屏幕外，「我的故事」「联系我」在底部重复了一份；点击「联系我」打开交互名片弹窗（`ContactCardModal.tsx`，联系方式和待补二维码在 `src/content/contact.ts`，访问 `/#contact` 也会直接打开）。触屏点章鱼烧第一下出标签、第二下才进（Chromium 点一下会先触发鼠标进入，所以用单独的 `armed` 记）。
 - 还没做：Agent workspace 配图、3D 场景、域名、真机和 Safari 上看一遍、AI 心路历程和工具介绍两个新板块。`.github/workflows/deploy.yml` 是旧的 GitHub Pages 部署，还在跑。

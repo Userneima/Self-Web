@@ -10,8 +10,10 @@ import { Component, useCallback, useEffect, useMemo, useRef, useState, type Reac
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import type * as THREE from "three";
 import Stall from "@/components/Stall";
+import ContactCardModal from "@/components/ContactCardModal";
 import {
   BallLabel,
+  CONTACT_ACTION,
   StallFooter,
   StallHeader,
   ballData,
@@ -22,6 +24,7 @@ import {
 } from "@/components/stall-shared";
 import { useLang, usePageTitle } from "@/lib/lang";
 import { colors } from "./config";
+import { resetHoverCursor } from "./cursor";
 import {
   getCelestialProgress,
   getLocalHours,
@@ -67,6 +70,7 @@ export default function Stall3D() {
   const [hover, setHover] = useState<number | null>(null);
   const [zoomTo, setZoomTo] = useState<THREE.Vector3 | null>(null);
   const [sound, setSound] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
   const [mode, setMode] = useState<DayNightMode>("night");
   const [realHours, setRealHours] = useState<number>(21);
   const audio = useRef<AudioContext | null>(null);
@@ -83,6 +87,13 @@ export default function Stall3D() {
 
   useEffect(() => setWebgl(hasWebGL()), []);
   useEffect(() => () => void (timer.current && window.clearTimeout(timer.current)), []);
+
+  useEffect(() => {
+    const syncHash = () => setContactOpen(window.location.hash === CONTACT_ACTION);
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
+  }, []);
 
   // Resolve initial day/night from localStorage override or visitor's local clock,
   // and refresh the clock position every minute.
@@ -150,6 +161,25 @@ export default function Stall3D() {
   );
   const handleSceneReady = useCallback(() => setSceneReady(true), []);
 
+  const openContact = useCallback(() => {
+    armed.current = null;
+    setHover(null);
+    resetHoverCursor();
+    setContactOpen(true);
+    try {
+      if (window.location.hash !== CONTACT_ACTION) window.history.replaceState(null, "", CONTACT_ACTION);
+    } catch {}
+  }, []);
+
+  const closeContact = useCallback(() => {
+    setContactOpen(false);
+    try {
+      if (window.location.hash === CONTACT_ACTION) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
+    } catch {}
+  }, []);
+
   function hoverBall(i: number | null) {
     if (i !== null && i !== hover && sound && audio.current && ballData[i].slug) sizzle(audio.current);
     setHover(i);
@@ -157,8 +187,8 @@ export default function Stall3D() {
 
   function go(href: string, at: THREE.Vector3 | null) {
     if (sound && audio.current) woodTap(audio.current);
-    if (href.startsWith("mailto:")) {
-      window.location.href = href;
+    if (href === CONTACT_ACTION) {
+      openContact();
       return;
     }
     if (reduce || !at) {
@@ -318,7 +348,16 @@ export default function Stall3D() {
 
       {/* The 3D menu board is hidden below aspect 0.8 (config camera.narrowAspect),
           e.g. a portrait iPad at >=768px, so the footer links must show there too. */}
-      <StallFooter isDay={isDay} showMenuLinks="md:hidden [@media(max-aspect-ratio:4/5)]:!flex" />
+      <StallFooter
+        isDay={isDay}
+        showMenuLinks="md:hidden [@media(max-aspect-ratio:4/5)]:!flex"
+        onOpenContact={() => {
+          if (sound && audio.current) woodTap(audio.current);
+          openContact();
+        }}
+      />
+
+      <ContactCardModal open={contactOpen} onClose={closeContact} isDay={isDay} sound={sound} audioRef={audio} />
 
       {/* Fade gently into the destination page's warm paper tone at the end of the camera push-in. */}
       <AnimatePresence>

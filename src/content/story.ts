@@ -1,3 +1,5 @@
+import { contactEmail, socialLinks } from "./contact";
+
 // The story page is hidden until its text is rewritten (2026-12-06). Flip to
 // true to bring back every link to /story and the page itself.
 export const showStory = false;
@@ -35,8 +37,10 @@ export const works: Work[] = [
 ];
 
 export const contacts: { label: string; labelEn?: string; href: string }[] = [
-  { label: "邮箱", labelEn: "Email", href: "mailto:wyc1186164839@gmail.com" },
-  { label: "GitHub", href: "https://github.com/Userneima" },
-  { label: "小红书", labelEn: "Xiaohongshu", href: "https://www.xiaohongshu.com/user/profile/611a5a3f0000000001003361" },
-  { label: "LinkedIn", href: "https://www.linkedin.com/in/%E6%84%89%E8%B6%85-%E7%8E%8B-0041073a2/" },
+  { label: "邮箱", labelEn: "Email", href: `mailto:${contactEmail}` },
+  ...socialLinks.map((s) => ({
+    label: s.label.zh,
+    ...(s.label.en !== s.label.zh ? { labelEn: s.label.en } : {}),
+    href: s.href,
+  })),
 ];

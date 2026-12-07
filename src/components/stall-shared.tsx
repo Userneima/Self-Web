@@ -8,12 +8,12 @@ import { projects } from "@/content/resume";
 import { LangToggle, useLang, type T } from "@/lib/lang";
 import { showStory } from "@/content/story";
 
-export const contactHref = "mailto:wyc1186164839@gmail.com";
+export const CONTACT_ACTION = "#contact";
 
 export const menuItems: { label: T; href: string }[] = [
   { label: { zh: "简历", en: "Resume" }, href: "/resume" },
   { label: { zh: "我的故事", en: "My story" }, href: "/story" },
-  { label: { zh: "联系我", en: "Contact" }, href: contactHref },
+  { label: { zh: "联系我", en: "Contact" }, href: CONTACT_ACTION },
 ].filter((m) => showStory || m.href !== "/story");
 
 // Balls on the griddle: one per project, with a raw one at each end.
@@ -87,6 +87,42 @@ export function woodTap(ctx: AudioContext) {
   osc.connect(gain).connect(ctx.destination);
   osc.start(now);
   osc.stop(now + 0.08);
+}
+
+/** Soft tactile thump + paper contact burst synthesized with Web Audio for ink-stamp feedback. */
+export function stampThud(ctx: AudioContext) {
+  if (ctx.state === "suspended") void ctx.resume();
+  const now = ctx.currentTime;
+
+  const osc = ctx.createOscillator();
+  const thudGain = ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(155, now);
+  osc.frequency.exponentialRampToValueAtTime(58, now + 0.09);
+  thudGain.gain.setValueAtTime(0.12, now);
+  thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+  osc.connect(thudGain).connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.105);
+
+  const dur = 0.045;
+  const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    const env = 1 - i / data.length;
+    data[i] = (Math.random() * 2 - 1) * env;
+  }
+  const noise = ctx.createBufferSource();
+  noise.buffer = buf;
+  const band = ctx.createBiquadFilter();
+  band.type = "bandpass";
+  band.frequency.value = 1200;
+  band.Q.value = 1.1;
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.setValueAtTime(0.08, now);
+  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  noise.connect(band).connect(noiseGain).connect(ctx.destination);
+  noise.start(now);
 }
 
 export function StallHeader({
@@ -168,9 +204,11 @@ export function StallHeader({
 export function StallFooter({
   showMenuLinks = "md:hidden",
   isDay = false,
+  onOpenContact,
 }: {
   showMenuLinks?: string;
   isDay?: boolean;
+  onOpenContact?: () => void;
 }) {
   const { t } = useLang();
   return (
@@ -210,9 +248,13 @@ export function StallFooter({
               <span aria-hidden className={isDay ? "text-black/20" : "text-white/20"}>·</span>
             </>
           )}
-          <a href={contactHref} className={`link-draw py-1.5 ${isDay ? "hover:text-[#1c140e]" : "hover:text-[#fff6e8]"}`}>
+          <button
+            type="button"
+            onClick={onOpenContact}
+            className={`link-draw py-1.5 ${isDay ? "hover:text-[#1c140e]" : "hover:text-[#fff6e8]"}`}
+          >
             {t({ zh: "联系我", en: "Contact" })}
-          </a>
+          </button>
         </div>
       </div>
     </footer>

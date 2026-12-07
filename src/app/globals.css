@@ -148,3 +148,30 @@ body {
     background: #fff !important;
   }
 }
+
+/* ---- Interactive shop-card business card ---- */
+.card-scene {
+  perspective: 1200px;
+}
+
+.card-3d {
+  transform-style: preserve-3d;
+}
+
+.card-face {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transform: translateZ(1px);
+}
+
+.card-face-back {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  transform: rotateY(180deg) translateZ(1px);
+}
+
+.card-paper-grain {
+  opacity: 0.045;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='p'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.25  0 0 0 0 0.16  0 0 0 0 0.08  0 0 0 0.65 0'/></filter><rect width='100%' height='100%' filter='url(%23p)'/></svg>");
+}

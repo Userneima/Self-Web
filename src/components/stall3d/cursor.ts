@@ -17,6 +17,12 @@ function apply() {
   document.body.style.cursor = any ? "pointer" : "";
 }
 
+/** Clear all hover counts (e.g., when opening a modal over the 3D stage). */
+export function resetHoverCursor() {
+  counts.clear();
+  apply();
+}
+
 export function useHoverCursor() {
   const id = useRef<symbol>(Symbol("hover"));
   useEffect(() => {
