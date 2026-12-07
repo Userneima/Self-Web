@@ -42,11 +42,11 @@ export default function MenuBoard({
         lines: [
           {
             text: t(M.title),
-            size: lang === "zh" ? 104 : 92,
+            size: lang === "zh" ? 132 : 124,
             y: canvasH * 0.155,
             color: colors.chalkText,
-            weight: 600,
-            spacing: lang === "zh" ? 10 : 8,
+            weight: 400,
+            spacing: lang === "zh" ? 16 : 4,
           },
         ],
       }),
@@ -174,18 +174,27 @@ function HangingTag({
   const wiggleStart = useRef<number | null>(null);
   const wasActive = useRef(false);
 
-  const face = useMemo(
-    () =>
-      textTexture({
-        aspect: G.width / G.height,
-        bg: colors.plate,
-        style: "plate",
-        font,
-        border: "rgba(90,55,25,0.55)",
-        lines: [{ text: `${label}  →`, size: lang === "zh" ? 150 : 128, y: 160, color: colors.plateText, weight: 700, spacing: lang === "zh" ? 8 : 2 }],
-      }),
-    [G.width, G.height, font, label, lang],
-  );
+  const face = useMemo(() => {
+    const aspect = G.width / G.height;
+    const canvasH = 1024 / aspect;
+    return textTexture({
+      aspect,
+      bg: colors.plate,
+      style: "plate",
+      font,
+      border: "rgba(90,55,25,0.55)",
+      lines: [
+        {
+          text: `${label}  →`,
+          size: lang === "zh" ? 132 : 114,
+          y: canvasH * 0.52,
+          color: colors.plateText,
+          weight: 400,
+          spacing: lang === "zh" ? 12 : 2,
+        },
+      ],
+    });
+  }, [G.width, G.height, font, label, lang]);
 
   // Strings run from the nail to two points on the tag's top edge.
   const strings = useMemo(() => {

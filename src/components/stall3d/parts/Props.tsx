@@ -29,11 +29,11 @@ export function FrontPlate({ onClick }: { onClick?: () => void }) {
         lines: [
           {
             text: t(P.title),
-            size: lang === "zh" ? 168 : 136,
+            size: lang === "zh" ? 196 : 158,
             y: Math.round(canvasH * 0.52),
             color: colors.plateText,
-            weight: 600,
-            spacing: lang === "zh" ? 20 : 2,
+            weight: 400,
+            spacing: lang === "zh" ? 32 : 4,
           },
         ],
       }),

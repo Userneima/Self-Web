@@ -67,8 +67,8 @@ export default function Stall3D() {
   const reduce = useReducedMotion();
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
-  const [font, setFont] = useState("serif");
-  const [signboardFont, setSignboardFont] = useState("serif");
+  const [serifFont, setSerifFont] = useState("serif");
+  const [displayFontsReady, setDisplayFontsReady] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   const [view, setView] = useState<StallView>("overview");
   const [zoomTo, setZoomTo] = useState<THREE.Vector3 | null>(null);
@@ -117,31 +117,29 @@ export default function Stall3D() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Sign & chalkboard text is drawn onto canvases, so wait for both the Latin
-  // and Chinese serif fonts to load the glyphs we need, then redraw crisply.
+  // Sign, plaque, chalkboard, and hanging-tag text is drawn onto canvases, so
+  // wait for the calligraphy/hand-script fonts and serif arrow fallback to load
+  // all required glyphs before drawing crisply.
   useEffect(() => {
     const el = fontProbe.current;
     if (!el) return;
     const family = getComputedStyle(el).fontFamily;
     if (!document.fonts?.load) {
-      setFont(family); // no Font Loading API: draw with whatever has loaded
-      setSignboardFont('"Ma Shan Zheng", "Kaushan Script", serif');
+      setSerifFont(family); // no Font Loading API: draw with whatever has loaded
+      setDisplayFontsReady(true);
       return;
     }
-    const sampleZh = "章鱼烧作品今日菜单简历联系我";
-    const sampleEn = "Takoyaki Works MENU Resume Contact";
+    const sampleZh = "章鱼烧作品今日菜单简历我的故事联系我";
+    const sampleEn = "Takoyaki Works Menu Resume My story Contact";
     Promise.all([
-      document.fonts.load(`600 64px ${family}`, sampleZh),
-      document.fonts.load(`500 64px ${family}`, sampleZh),
-      document.fonts.load(`600 64px ${family}`, sampleEn),
-      document.fonts.load(`500 64px ${family}`, sampleEn),
-      document.fonts.load('400 120px "Ma Shan Zheng"', "章鱼烧"),
-      document.fonts.load('400 120px "Kaushan Script"', "Takoyaki"),
+      document.fonts.load(`400 64px ${family}`, "→"),
+      document.fonts.load('400 120px "Ma Shan Zheng"', sampleZh),
+      document.fonts.load('400 120px "Kaushan Script"', sampleEn),
     ])
       .catch(() => undefined)
       .then(() => {
-        setFont(family);
-        setSignboardFont('"Ma Shan Zheng", "Kaushan Script", serif');
+        setSerifFont(family);
+        setDisplayFontsReady(true);
       });
   }, [webgl]);
 
@@ -184,9 +182,13 @@ export default function Stall3D() {
         ),
     [],
   );
+  const stallFont = useMemo(() => {
+    if (!displayFontsReady) return serifFont;
+    return lang === "zh" ? `"Ma Shan Zheng", ${serifFont}` : `"Kaushan Script", ${serifFont}`;
+  }, [displayFontsReady, lang, serifFont]);
   const info = useMemo(
-    () => ({ lang, t, font, signboardFont, reduce, mode, isDay, celestialProgress }),
-    [lang, t, font, signboardFont, reduce, mode, isDay, celestialProgress],
+    () => ({ lang, t, font: stallFont, reduce, mode, isDay, celestialProgress }),
+    [lang, t, stallFont, reduce, mode, isDay, celestialProgress],
   );
   const handleSceneReady = useCallback(() => setSceneReady(true), []);
 

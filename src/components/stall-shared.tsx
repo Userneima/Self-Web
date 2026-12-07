@@ -14,12 +14,20 @@ export const menuItems: { label: T; href: string }[] = [
   { label: { zh: "联系我", en: "Contact" }, href: CONTACT_ACTION },
 ];
 
+export type BallKind = "internship" | "solo";
+
+const BALL_KIND_LABEL: Record<BallKind, T> = {
+  internship: { zh: "实习项目", en: "Internship" },
+  solo: { zh: "独立项目", en: "Solo project" },
+};
+
 // Balls on the griddle: 5 columns x 2 rows = 10 wells total.
 // Back-row index 3 is reserved for the octopus chef flipping a ball; the remaining
 // 9 wells accommodate up to 9 entries automatically as entries are added.
 export type BallData = {
   slug?: string;
   title?: string;
+  kind?: BallKind;
   role?: T;
   preview?: T;
 };
@@ -45,7 +53,10 @@ const PROJECT_FILL_ORDER: [0 | 1, number][] = [
   [1, 4],
 ];
 
-const stallEntries = [...projects, ...experience];
+const stallEntries = [
+  ...projects.map((p) => ({ ...p, kind: "solo" as const })),
+  ...experience.map((p) => ({ ...p, kind: "internship" as const })),
+];
 
 const slotByKey = new Map<string, BallData>();
 stallEntries.forEach((p, idx) => {
@@ -54,6 +65,7 @@ stallEntries.forEach((p, idx) => {
   slotByKey.set(`${target[0]}-${target[1]}`, {
     slug: p.slug,
     title: p.title,
+    kind: p.kind,
     role: p.role,
     preview: p.preview,
   });
@@ -191,7 +203,7 @@ export function BallLabel({
   const { t: langT } = useLang();
   const t = translate ?? langT;
   const cardClass =
-    "w-[min(264px,80vw)] rounded-xl border border-[#e5dac6] bg-[#fdfbf6]/95 px-4 py-3 text-left text-[#1d1915] shadow-[0_18px_40px_-14px_rgba(8,4,14,0.72)] backdrop-blur-md " +
+    "w-[min(276px,82vw)] rounded-xl border border-[#e5dac6] bg-[#fdfbf6]/95 px-4 py-3 text-left text-[#1d1915] shadow-[0_18px_40px_-14px_rgba(8,4,14,0.72)] backdrop-blur-md " +
     className;
 
   if (!ball.slug) {
@@ -204,9 +216,23 @@ export function BallLabel({
 
   const content = (
     <>
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="font-serif-zh text-[16.5px] font-semibold leading-tight text-[#171310]">{ball.title}</p>
-        <span aria-hidden className="text-[13px] text-[#c13b2a]">↗</span>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <p className="font-serif-zh text-[16.5px] font-semibold leading-tight text-[#171310]">{ball.title}</p>
+          {ball.kind && (
+            <span
+              className={
+                "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none " +
+                (ball.kind === "internship"
+                  ? "border-[#c13b2a]/25 bg-[#c13b2a]/[0.08] text-[#a63022]"
+                  : "border-[#b89566]/45 bg-[#f4ead5] text-[#6d4820]")
+              }
+            >
+              {t(BALL_KIND_LABEL[ball.kind])}
+            </span>
+          )}
+        </div>
+        <span aria-hidden className="shrink-0 pt-0.5 text-[13px] text-[#c13b2a]">↗</span>
       </div>
       {ball.preview && (
         <p className="mt-1.5 text-[12.5px] leading-[1.6] text-[#575046]">{t(ball.preview)}</p>

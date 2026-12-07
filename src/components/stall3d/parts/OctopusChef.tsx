@@ -13,15 +13,18 @@ import { useHoverCursor } from "../cursor";
 
 const MODEL_URL = assetPath("/models/octopus-chef.glb");
 
-function waveAmount(react: number, reduce: boolean, cycles = 4) {
-  if (reduce) return 0.12 * Math.sin(react * Math.PI);
-  return Math.sin(react * Math.PI * cycles) * 0.34 * (1 - react * 0.4) + 0.18 * Math.sin(react * Math.PI);
+function waveAmount(react: number, reduce: boolean, cycles = 3) {
+  const env = Math.sin(react * Math.PI);
+  if (reduce) return 0.1 * env;
+  const osc = 0.5 + 0.5 * Math.sin(react * Math.PI * cycles * 2 - Math.PI / 2);
+  return env * (0.1 + 0.18 * osc);
 }
 
 type RigHandles = {
   body: THREE.Object3D | null;
   head: THREE.Object3D | null;
   fl1: THREE.Object3D | null;
+  fl2: THREE.Object3D | null;
   eyePivotL: THREE.Object3D | null;
   eyePivotR: THREE.Object3D | null;
   openEyeL: THREE.Object3D | null;
@@ -57,7 +60,9 @@ function OctopusChefModel({
   const scratchEuler = useRef(new THREE.Euler(0, 0, 0, "YXZ"));
   const scratchQuat = useRef(new THREE.Quaternion());
   const scratchFl1Quat = useRef(new THREE.Quaternion());
+  const scratchFl2Quat = useRef(new THREE.Quaternion());
   const fl1RestLocalAxis = useRef(new THREE.Vector3(0, 0, 1));
+  const fl2RestLocalAxis = useRef(new THREE.Vector3(0, 0, 1));
   const headRestQuat = useRef(new THREE.Quaternion());
   const bodyRestQuat = useRef(new THREE.Quaternion());
   const smoothedHeadQuat = useRef(new THREE.Quaternion());
@@ -76,9 +81,17 @@ function OctopusChefModel({
     if (happyR) happyR.visible = false;
 
     const fl1 = clonedScene.getObjectByName("Tentacle_FL_1") ?? null;
+    const fl2 = clonedScene.getObjectByName("Tentacle_FL_2") ?? null;
+    clonedScene.updateMatrixWorld(true);
+    const worldQ = new THREE.Quaternion();
     if (fl1) {
       // Transform world-rig +Z bend axis into Tentacle_FL_1 rest local space once
-      fl1RestLocalAxis.current.set(0, 0, 1).applyQuaternion(fl1.quaternion.clone().invert()).normalize();
+      fl1.getWorldQuaternion(worldQ);
+      fl1RestLocalAxis.current.set(0, 0, 1).applyQuaternion(worldQ.invert()).normalize();
+    }
+    if (fl2) {
+      fl2.getWorldQuaternion(worldQ);
+      fl2RestLocalAxis.current.set(0, 0, 1).applyQuaternion(worldQ.invert()).normalize();
     }
 
     const bonitos: THREE.Object3D[] = [];
@@ -91,6 +104,7 @@ function OctopusChefModel({
       body: clonedScene.getObjectByName("Body") ?? null,
       head: clonedScene.getObjectByName("Head") ?? null,
       fl1,
+      fl2,
       eyePivotL: clonedScene.getObjectByName("EyePivot_L") ?? null,
       eyePivotR: clonedScene.getObjectByName("EyePivot_R") ?? null,
       openEyeL: clonedScene.getObjectByName("OpenEye_L") ?? null,
@@ -214,10 +228,9 @@ function OctopusChefModel({
           sy = 1 + stretch;
           rotZ = Math.sin(react * Math.PI * 4) * 0.14 * (1 - react);
         } else if (reactionKind.current === 1) {
-          hop = Math.sin(react * Math.PI) * O.clickHopHeight * 0.75;
-          const spinEase = 1 - Math.pow(1 - react, 3);
-          rotY = spinEase * Math.PI * 2;
-          rotZ = Math.sin(react * Math.PI * 2) * 0.07;
+          hop = Math.sin(react * Math.PI) * O.clickHopHeight * 0.85;
+          rotY = Math.sin(react * Math.PI * 3) * 0.2 * (1 - react);
+          rotZ = Math.sin(react * Math.PI * 3) * 0.09 * (1 - react);
         } else {
           hop = Math.abs(Math.sin(react * Math.PI * 2)) * O.clickHopHeight * 0.92;
           const stretch = Math.sin(react * Math.PI * 4) * 0.065 * (1 - react);
@@ -281,15 +294,22 @@ function OctopusChefModel({
     }
 
     // 4. Expressive extra wave on front-left curling tentacle for greet, hover & click reactions.
-    if (handles.fl1 && !reduce) {
+    if ((handles.fl1 || handles.fl2) && !reduce) {
       const flourish = slowPhase > 0.44 && slowPhase < 0.54 ? Math.sin(((slowPhase - 0.44) / 0.1) * Math.PI) * 0.09 : 0;
       const hoverPresent = hoverPos && hoverPos[0] <= 0.15 ? 0.14 : 0;
-      const greetWave = greet > 0 ? Math.sin(greet * Math.PI * 3) * 0.24 * (1 - greet * 0.35) + 0.12 * Math.sin(greet * Math.PI) : 0;
-      const reactWave = react > 0 ? waveAmount(react, reduce, reactionKind.current === 2 ? 6 : 4) : 0;
-      const extraLift = flourish + hoverPresent + greetWave + reactWave * 0.55;
-      if (Math.abs(extraLift) > 1e-4) {
-        scratchFl1Quat.current.setFromAxisAngle(fl1RestLocalAxis.current, -extraLift);
-        handles.fl1.quaternion.multiply(scratchFl1Quat.current);
+      const greetEnv = greet > 0 ? Math.sin(greet * Math.PI) : 0;
+      const greetWave = greetEnv * (0.1 + 0.16 * (0.5 + 0.5 * Math.sin(greet * Math.PI * 5 - Math.PI / 2)));
+      const reactWave = react > 0 ? waveAmount(react, reduce, reactionKind.current === 2 ? 4 : 3) : 0;
+      const extraLift = Math.max(0, Math.min(0.32, flourish + hoverPresent + greetWave + reactWave * 0.85));
+      if (extraLift > 1e-4) {
+        if (handles.fl1) {
+          scratchFl1Quat.current.setFromAxisAngle(fl1RestLocalAxis.current, -extraLift * 0.5);
+          handles.fl1.quaternion.multiply(scratchFl1Quat.current);
+        }
+        if (handles.fl2) {
+          scratchFl2Quat.current.setFromAxisAngle(fl2RestLocalAxis.current, -extraLift * 0.65);
+          handles.fl2.quaternion.multiply(scratchFl2Quat.current);
+        }
       }
     }
 

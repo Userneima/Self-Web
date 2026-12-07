@@ -233,15 +233,15 @@ export const menuBoard = {
   width: 0.94,
   height: 1.22,
   legHeight: 1.76,
-  title: { zh: "今日菜单", en: "MENU" } as T,
+  title: { zh: "今日菜单", en: "Menu" } as T,
   // Each menu entry is its own wooden tag hanging from a brass nail on the
   // board. y values are measured from the board's centre.
   tag: {
     width: 0.66,
-    height: 0.2,
-    firstNailY: 0.2, // nail of the top tag
-    spacing: 0.34, // nail-to-nail distance between tags
-    drop: 0.07, // string length from nail to the tag's top edge
+    height: 0.18,
+    firstNailY: 0.225, // nail of the top tag
+    spacing: 0.272, // nail-to-nail distance between tags
+    drop: 0.05, // string length from nail to the tag's top edge
     swayDeg: 2.2, // idle swing either side
     hoverLift: 0.06, // how far the pointed tag comes off the board
     wiggleDeg: 9, // the little shake when the pointer arrives
