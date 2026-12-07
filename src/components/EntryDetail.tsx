@@ -6,17 +6,10 @@ import { allEntries, type DetailSection, type Screenshot } from "@/content/resum
 import { showStory } from "@/content/story";
 import { SoundToggle } from "@/lib/audio";
 import { LangToggle, useLang, usePageTitle } from "@/lib/lang";
+import AgentSystemDiagram from "./AgentSystemDiagram";
 import DailyBriefDiagram from "./DailyBriefDiagram";
 import NoteGenerationDiagram from "./NoteGenerationDiagram";
 import TaskCarryoverDiagram from "./TaskCarryoverDiagram";
-
-// Role split documented in resume.ts for agent-workspace (no invented facts).
-const multiModelSplit = [
-  { model: "Claude", role: { zh: "判断和验收", en: "Judges & accepts" } },
-  { model: "DeepSeek", role: { zh: "执行", en: "Executes" } },
-  { model: "Codex", role: { zh: "审查", en: "Reviews" } },
-  { model: "Gemini", role: { zh: "起稿", en: "Drafts" } },
-];
 
 export default function EntryDetail({ slug }: { slug: string }) {
   const { lang, t } = useLang();
@@ -105,30 +98,7 @@ export default function EntryDetail({ slug }: { slug: string }) {
         {entry.image ? (
           <ScreenshotFigure image={entry.image} className="mt-10" />
         ) : (
-          entry.slug === "agent-workspace" && (
-            <figure className="mt-10 rounded-2xl border border-[#e7dfd0] bg-[#f7f2e8]/80 p-5 sm:p-6">
-              <p className="font-mono-ui text-[11px] uppercase tracking-[0.14em] text-[#8d7d67]">
-                {t({ zh: "多模型分工", en: "Multi-model split" })}
-              </p>
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {multiModelSplit.map((m) => (
-                  <div
-                    key={m.model}
-                    className="rounded-xl border border-[#e6dccb] bg-[#fffdf8] px-3.5 py-3 shadow-[0_6px_18px_-12px_rgba(60,40,12,0.2)]"
-                  >
-                    <p className="font-mono-ui text-[13px] font-medium text-[#171512]">{m.model}</p>
-                    <p className="mt-1 text-[12.5px] text-[#7c5627]">{t(m.role)}</p>
-                  </div>
-                ))}
-              </div>
-              <figcaption className="mt-3.5 text-[12.5px] text-[#7c7162]">
-                {t({
-                  zh: "规则、skill 与自动检查放在同一个 git 仓库，多台电脑、多个 agent 共用。",
-                  en: "Rules, skills and automatic checks live in one git repo shared across machines and agents.",
-                })}
-              </figcaption>
-            </figure>
-          )
+          entry.slug === "agent-workspace" && <AgentSystemDiagram className="mt-10" />
         )}
 
         <div className="mt-12 space-y-12 border-t border-[#ebe3d5] pt-10">
@@ -220,6 +190,7 @@ function DetailSectionBody({ section }: { section: DetailSection }) {
       {section.diagram === "note-generation" && <NoteGenerationDiagram />}
       {section.diagram === "task-carryover" && <TaskCarryoverDiagram />}
       {section.diagram === "daily-brief" && <DailyBriefDiagram />}
+      {section.diagram === "agent-system" && <AgentSystemDiagram />}
       {section.image && <ScreenshotFigure image={section.image} className="mt-6" lazy />}
     </>
   );

@@ -20,7 +20,7 @@ export type DetailSection = {
   heading: T;
   body: T[];
   image?: Screenshot;
-  diagram?: "note-generation" | "task-carryover" | "daily-brief";
+  diagram?: "note-generation" | "task-carryover" | "daily-brief" | "agent-system";
 };
 
 export type Entry = {
@@ -44,8 +44,10 @@ const same = (s: string): T => ({ zh: s, en: s });
 const img = (file: string) => `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/${file}`;
 
 export const info: { label: T; value: T; href?: string; copyable?: boolean }[] = [
+  { label: { zh: "花名", en: "Nickname" }, value: { zh: "章鱼烧", en: "Takoyaki" } },
   { label: { zh: "方向", en: "Focus" }, value: { zh: "AI 产品经理", en: "AI product manager" } },
   { label: { zh: "所在", en: "Based in" }, value: { zh: "杭州", en: "Hangzhou, China" } },
+  { label: { zh: "MBTI", en: "MBTI" }, value: same("INTP/INTJ") },
   {
     label: { zh: "邮箱", en: "Email" },
     value: same("wyc1186164839@gmail.com"),
@@ -329,35 +331,100 @@ export const projects: Entry[] = [
     role: { zh: "个人 Agent 工作环境 · 自己用 · 也在改", en: "My own agent setup · in daily use · still changing" },
     time: NOW("2026.07"),
     preview: {
-      zh: "每天同时用 Claude Code 和 Codex 推进多个项目。规则、skill 和自动检查放在一个仓库里，多台电脑、多个 agent 共用，靠测来决定哪些规则留下。",
-      en: "I run several projects a day across Claude Code and Codex. Rules, skills and automatic checks live in one repo shared by every machine and agent, and testing decides which rules stay.",
+      zh: "把自己当成一个系统来用 AI 优化。跨多台设备和多个 agent 共用同一套记忆、分层规则、自动护栏与多模型分工，再靠真实长对话评测决定哪些规则留下。",
+      en: "Treating my own workflow as a system optimized with AI. Shared memory, layered rules, automatic hooks, and multi-model collaboration across machines and agents, with real long-context evals deciding what stays.",
     },
-    tags: ["Claude Code", "Codex", "Evals", "Multi-model"],
-    links: [],
+    tags: ["Claude Code", "Codex", "Hooks", "Rule Evals"],
+    links: [
+      { label: { zh: "规则评测指南", en: "Rule Evals Guide" }, href: "https://github.com/Userneima/agent-rule-evals" },
+      { label: { zh: "公开 Skills", en: "Public Skills" }, href: "https://github.com/Userneima/agent-skills" },
+      { label: { zh: "缓存倒计时工具", en: "Cache Menubar" }, href: "https://github.com/Userneima/claude-cache-menubar" },
+    ],
     detail: [
       {
         heading: { zh: "它是什么", en: "What it is" },
         body: [
           {
-            zh: "我每天同时用 Claude Code 和 Codex 推进好几个项目。agent 跨对话会丢上下文，长对话压缩后会丢结论，这和 Skardi 用户遇到的是同一类问题。我把规则、skill 和自动检查放在一个 git 仓库里，多台电脑、多个 agent 共用。",
-            en: "I push several projects forward each day with Claude Code and Codex. Agents lose context between chats and drop conclusions when long chats get compressed, the same kind of problem Skardi's users have. I keep rules, skills and automatic checks in one git repo shared across machines and agents.",
-          },
-        ],
-      },
-      {
-        heading: { zh: "规则有没有用，靠测", en: "Rules earn their place by testing" },
-        body: [
-          {
-            zh: "我从自己的聊天记录里找出纠正 agent 的地方做错误分析，再把规则要防的事故还原成真实任务，让 agent 带着、不带着这条规则各跑几次，测出没用的就删掉。",
-            en: "I mine my own chat history for the moments I corrected an agent and analyse the errors. Then I rebuild the incident a rule is meant to prevent as a real task, run the agent several times with and without the rule, and delete rules that make no difference.",
+            zh: "我平时做事的习惯，是**把自己当成一个系统来用 AI 优化**：每天哪些环节重复、卡在哪一步，能交给 agent 的直接交，交不出去的就自己写工具或脚本兜住，边用边改。",
+            en: "My habit is to **treat my own workflow as a system and optimize it with AI**. Whenever part of my day repeats or stalls, I hand it to an agent if I can, or build a tool or script to catch it if I can't, refining it in daily use.",
           },
           {
-            zh: "多模型分工也是按测出来的问题调的：Claude 做判断和验收，DeepSeek 执行，Codex 审查，Gemini 起稿。几个模型审同一段改动，找到的问题几乎不重叠，所以审查和执行用不同家的模型。",
-            en: "The split between models came from testing too: Claude judges and accepts work, DeepSeek executes, Codex reviews, Gemini drafts. When several models reviewed the same change, the problems they found barely overlapped, so review and execution use models from different vendors.",
+            zh: "每天在 Mac 和 Windows 上同时开着 Claude Code、Codex、Antigravity 等多个 agent 推进不同项目，很快就会撞上同一批问题：换了对话或换了电脑就失忆、长对话压缩后丢结论、规则越写越长却没人照做、多对话共用目录互相踩改动。这套工作环境，就是为了解决这些问题一点点长出来的个人系统。",
+            en: "Running several projects a day across Mac and Windows with Claude Code, Codex, and Antigravity quickly runs into the same failure modes: losing context across chats or machines, dropping decisions after compaction, bloated rules that get ignored, and parallel sessions stepping on each other's files. This workspace is the personal system I built bit by bit to fix them.",
           },
         ],
       },
     ],
+    timeline: {
+      heading: { zh: "这套个人 AI 系统是怎么搭起来的", en: "How I built and share this AI system" },
+      stages: [
+        {
+          heading: { zh: "记忆与进度：不靠每次从头交代背景", en: "Memory and checkpoints: never re-explaining context" },
+          body: [
+            {
+              zh: "不同 agent 之间本来各存各的记忆，换台电脑或者换个工具就得重新交代一遍我是谁、项目做到哪了。我的做法是把个人档案、项目清单、阶段决策和每项任务的当前进度，全部写成纯 Markdown 放进私有 Git 仓库，由系统定时自动同步到每台设备。",
+              en: "Different agents normally keep isolated memories, so switching machines or tools meant re-explaining who I am and where each project stood. I moved my profile, project index, settled decisions, and active task checkpoints into plain Markdown Git repos that sync automatically across devices.",
+            },
+            {
+              zh: "开新对话时，钩子会自动拉取最新进度，把**当前项目的状态文件、最近一次对话的收尾记录**直接放进上下文；对话快到压缩线之前，系统会提醒先把刚定下的结论落盘、保存临时进度，再继续往下做。上下文压缩只压缩过程，定论留在文件里。",
+              en: "When a new session starts, a hook pulls the latest state and injects **the current project's progress file and the tail of the previous session**. Before context compaction hits, another check prompts the agent to persist settled conclusions first. Compaction trims the chatter, while decisions stay in files.",
+            },
+          ],
+        },
+        {
+          heading: { zh: "规则与技能分层：只给当下这一步要看的东西", en: "Layered rules and skills: load only what this step needs" },
+          body: [
+            {
+              zh: "早期我把所有踩过的坑都塞进一份全局规则，结果文件越滚越长，不仅每轮白占上下文，模型还越来越容易忽略。后来把整个配置改成了**一份正本、按需加载**：全局只留跨所有场景都成立的原则，其余按文件类型拆分（改代码、改界面、写技能、做交付，读到对应文件才注入），同时通过软链和生成脚本同步给 Claude Code、Codex、Antigravity 等多家工具。",
+              en: "Early on I dumped every hard-won lesson into one global instruction file. It grew bloated, burned context on every turn, and got ignored more often. I refactored it into a **single source of truth with on-demand loading**: global rules hold only universal principles, while specialized rules for code, UI, skills, and delivery inject only when matching files are touched, synced via symlinks and build scripts across Claude Code, Codex, and Antigravity.",
+            },
+            {
+              zh: "常用工作流拆成独立的 skill，再按频率分成全局常驻、项目分层和仅手动调用三档。只有需要模型自己判断触发时机的才常驻，其余不占日常上下文预算；一部分通用的中文写作、文章配图和录屏整理 skill 也已经脱敏开源在 GitHub。",
+              en: "Repeatable workflows live as standalone skills split into three tiers: always-on global, project-scoped, and manual-only. Only workflows the model needs to self-trigger stay always-on, keeping daily context lean. A public subset for Chinese writing, article figures, and recording-to-notes is open-sourced on GitHub.",
+            },
+          ],
+        },
+        {
+          heading: { zh: "硬性护栏（Hooks）：靠自觉一定会漏的，改成程序拦", en: "Programmatic hooks: enforce what willpower misses" },
+          body: [
+            {
+              zh: "用久了发现一个分界线：skill 是写给模型看的建议，只要对话一长，靠模型自觉遵守的约束迟早会失守。所以凡是出过事、又能用程序判定的规则，我都改成了在固定时机自动运行的 hook 脚本，跨 agent 复用同一套逻辑。",
+              en: "Daily use exposed a clear boundary: skills are advice for the model, and in long sessions anything relying on willpower eventually slips. Every recurring failure that code can detect became a lifecycle hook script shared across agents.",
+            },
+            {
+              zh: "比如多对话共用目录时拦掉全量暂存和会清掉别人改动的 git 命令；退出进程或删挪文件前先查有没有录音、渲染在跑；替我起草对外文字前先核对是否加载了写作规范；喊「做完了」之前检查真实运行记录里有没有跑过校验、改了界面有没有看过**改前改后同窗口对比图**；单轮子 agent 数量到上限就停下来防烧额度。",
+              en: "Hooks block broad git staging or destructive resets when parallel sessions share a checkout, check for active recordings or renders before stopping processes or moving files, verify the writing guide was loaded before sending outbound copy, check actual tool logs for tests and **before/after UI comparisons** before claiming completion, and cap subagents per turn to prevent quota blowups.",
+            },
+          ],
+        },
+        {
+          heading: { zh: "多模型分工与交叉审查：谁擅长什么就接什么", en: "Multi-model routing and cross-vendor review" },
+          body: [
+            {
+              zh: "按「要不要品味和判断」把活分档，而不是按代码行数分。方案设计、核心代码实现和最终验收留给主力强模型；成功标准能写死的机械批处理和大文件读取派给高性价比的轻量模型；对外起草和长技术报告转述交给表达更自然的模型。",
+              en: "Work is routed by whether it needs taste and judgment, not by size. Architecture, core code, and acceptance stay with the strongest primary model; mechanical batch tasks and heavy file reading with crisp pass criteria go to fast, low-cost models; external copy drafting uses models with more natural tone.",
+            },
+            {
+              zh: "交付前的代码审查刻意换成**不同厂商的模型来做**。实测同一段改动交给几家模型各自审一遍，各自挑出的真实问题几乎不重叠。仓库里还接了推送前自动审查钩子，交付推送时自动扫一遍上次交付以来的全部改动，并单列出涉及权限、数据流向、密钥和删除的高风险变化，让我不用逐行读代码也能把关。",
+              en: "Pre-delivery code review intentionally uses a **model from a different vendor**. Testing the same diff across multiple model families showed their real bug findings barely overlapped. Personal repos also run a pre-push review hook on delivery pushes that audits every commit since the last release and highlights high-risk changes around permissions, data flow, secrets, and deletions.",
+            },
+          ],
+        },
+        {
+          heading: { zh: "评测驱动精简：规则管不管用，拿真实长对话测", en: "Eval-driven pruning: test rules in real long conversations" },
+          body: [
+            {
+              zh: "规则库最容易只加不删。我先给每条规则分成三类：事实（过时就改）、偏好（看带着会不会照做）、补丁（纠模型当下毛病，模型变强后可能不再需要），再定下全局规则**「只减不增」**的硬约束，要加新条款就得先合并或删掉同等篇幅。",
+              en: "Rule files naturally grow forever. I first classify every rule into facts (update when stale), preferences (test compliance), or patches (workarounds for current model habits that may become obsolete), and enforce a **strict size ceiling** on global rules so adding a new line requires pruning or merging an equal amount.",
+            },
+            {
+              zh: "为了验证补丁规则到底还有没有用，我自费搭了评测框架（已开源在 agent-rule-evals）：从自己真实纠正过 agent 的聊天记录里出题，带上和不带规则对照跑，只按实际操作结果判分。实测发现短小干净的任务测不出差别，19 道补丁短题里弱模型不带规则也能做对 18 道；把真实工作会话截出数万到十万级 token 的前文接上去，长对话下的失守才露出来。平时还会定期统计技能使用率和纠正率、回放历史对话体检护栏的误报率，没用的直接下线。",
+              en: "To verify whether patch rules still earn their keep, I built a self-funded eval suite (open-sourced as agent-rule-evals) from real moments I corrected an agent, running A/B trials graded strictly on actual side effects. Clean short tasks barely caught anything: even small models passed 18 of 19 short patch cases without the rule. Prepending tens of thousands of tokens from real work transcripts exposed where rules actually hold or break. Alongside evals, I periodically audit skill usage, correction rates, and hook false positives, retiring anything that stops helping.",
+            },
+          ],
+        },
+      ],
+    },
   },
 ];
 

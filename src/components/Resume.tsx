@@ -252,9 +252,6 @@ export default function Resume() {
           >
             {t({ zh: "王愉超", en: "Wang Yuchao" })}
           </h1>
-          <p className="mt-2.5 text-[14px] text-[#7c7163]">
-            {t({ zh: "也可以叫我章鱼烧", en: "Or just call me Takoyaki" })}
-          </p>
         </div>
 
         <Section title={t({ zh: "个人信息", en: "About" })}>

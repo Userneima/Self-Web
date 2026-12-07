@@ -30,9 +30,13 @@ export const works: Work[] = [
   {
     slug: "agent-workspace",
     name: "Agent workspace",
-    zh: "每天同时用 Claude Code 和 Codex 推进多个项目，规则、skill 和自动检查放在一个仓库里，靠测来决定留下哪些。",
-    en: "I run several projects a day across Claude Code and Codex. Rules, skills and checks live in one shared repo, and testing decides which rules stay.",
-    links: [],
+    zh: "把自己当成一个系统来用 AI 优化：跨多台设备和多个 agent 共用记忆、分层规则、自动护栏与多模型分工，再靠真实长对话评测决定哪些规则留下。",
+    en: "Treating my own workflow as a system optimized with AI: shared memory, layered rules, automatic hooks, and multi-model collaboration across machines and agents, with real long-context evals deciding what stays.",
+    links: [
+      { label: "规则评测指南", labelEn: "Rule Evals Guide", href: "https://github.com/Userneima/agent-rule-evals" },
+      { label: "公开 Skills", labelEn: "Public Skills", href: "https://github.com/Userneima/agent-skills" },
+      { label: "缓存倒计时工具", labelEn: "Cache Menubar", href: "https://github.com/Userneima/claude-cache-menubar" },
+    ],
   },
 ];
 
