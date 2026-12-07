@@ -243,8 +243,8 @@ export const projects: Entry[] = [
           heading: { zh: "第一次用 Agent 做了个日记软件", en: "Building my first diary app with an agent" },
           body: [
             {
-              zh: "2026 年寒假，我第一次用 agent 自己写了这个日记软件。那种**很快就能看到结果**的感觉让我欲罢不能，后来做的东西都是从这里开始的。",
-              en: "In the 2026 winter break I built this diary app with an agent, my first time doing that. **Seeing results that fast** hooked me, and everything I've built since started here.",
+              zh: "2026 年寒假，我第一次用 agent 自己写了这个日记软件。**快速的正反馈**让我欲罢不能，同时这也是后续一切的起点。",
+              en: "During the 2026 winter break, I built this diary app myself with an agent for the first time. **Seeing progress so quickly** hooked me, and this was the starting point for everything I built afterward.",
             },
           ],
         },
