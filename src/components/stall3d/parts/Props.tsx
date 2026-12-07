@@ -27,7 +27,7 @@ export function FrontPlate({ onClick }: { onClick?: () => void }) {
         lines: [
           {
             text: t(P.title),
-            size: lang === "zh" ? 124 : 96,
+            size: lang === "zh" ? 124 : 92,
             y: 172,
             color: colors.plateText,
             weight: 600,
@@ -35,11 +35,11 @@ export function FrontPlate({ onClick }: { onClick?: () => void }) {
           },
           {
             text: t(P.subtitle),
-            size: lang === "zh" ? 48 : 46,
+            size: lang === "zh" ? 50 : 46,
             y: 320,
             color: colors.plateSubText,
             weight: 500,
-            spacing: lang === "zh" ? 3 : 0.5,
+            spacing: lang === "zh" ? 4 : 0.5,
           },
         ],
       }),

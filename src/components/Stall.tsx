@@ -3,10 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { projects } from "@/content/resume";
 import { showStory } from "@/content/story";
 import { useLang, type T } from "@/lib/lang";
-import { BallLabel, CONTACT_ACTION, StallFooter, StallHeader } from "@/components/stall-shared";
+import { BallLabel, CONTACT_ACTION, StallFooter, StallHeader, stallEntries2D, type BallData } from "@/components/stall-shared";
 import { useAudio } from "@/lib/audio";
 import ContactCardModal from "@/components/ContactCardModal";
 import {
@@ -27,16 +26,23 @@ const W = 1200;
 const H = 800;
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
-// Balls on the griddle. Projects get toppings; the two ends are still raw batter.
-type Ball = { x: number; slug?: string; title?: string; preview?: T; tags?: string[] };
+// Balls on the griddle. Entries get toppings; the two ends are still raw batter.
+type Ball = BallData & { x: number };
 const BALL_Y = 424;
 const BALL_R = 24;
 const GAP = 62;
-const first = 600 - ((projects.length + 1) / 2) * GAP;
+const first = 600 - ((stallEntries2D.length + 1) / 2) * GAP;
 const balls: Ball[] = [
   { x: first },
-  ...projects.map((p, i) => ({ x: first + (i + 1) * GAP, slug: p.slug, title: p.title, preview: p.preview, tags: p.tags })),
-  { x: first + (projects.length + 1) * GAP },
+  ...stallEntries2D.map((p, i) => ({
+    x: first + (i + 1) * GAP,
+    slug: p.slug,
+    kind: p.kind,
+    title: p.title,
+    preview: p.preview,
+    tags: p.tags,
+  })),
+  { x: first + (stallEntries2D.length + 1) * GAP },
 ];
 
 const menu: { label: T; href: string; y: number }[] = [
@@ -392,11 +398,11 @@ export default function Stall() {
                 <line key={i} x1={354 + i * 49} y1={492} x2={354 + i * 49} y2={674} stroke="#5e381e" strokeWidth={2} />
               ))}
               <rect x={500} y={506} width={200} height={92} rx={3} fill="#efe3c8" />
-              <text x={600} y={548} textAnchor="middle" fontSize={t({ zh: "26", en: "22" })} fill="#3a2416" className="svg-serif">
-                {t({ zh: "现烤作品", en: "Fresh projects" })}
+              <text x={600} y={548} textAnchor="middle" fontSize={t({ zh: "26", en: "20" })} fill="#3a2416" className="svg-serif">
+                {t({ zh: "来个丸子", en: "Try a takoyaki" })}
               </text>
-              <text x={600} y={578} textAnchor="middle" fontSize={13} fill="#8a5a34" letterSpacing={t({ zh: "3", en: "1" })}>
-                {t({ zh: "每一颗都是自己做的", en: "every one made by me" })}
+              <text x={600} y={578} textAnchor="middle" fontSize={13} fill="#8a5a34" letterSpacing={t({ zh: "2.5", en: "0.5" })}>
+                {t({ zh: "看看我都搓过啥", en: "See what I've built" })}
               </text>
 
               {/* Wheel and leg */}

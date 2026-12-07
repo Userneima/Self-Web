@@ -6,7 +6,7 @@ import { RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import { colors, counterTop, griddle as G, octopusChef as O, takoyaki as K } from "../config";
 import { useScene } from "../context";
-import { batterTexture, castIronPBR, sauceCapTexture } from "../textures";
+import { batterPBR, castIronPBR, sauceCapPBR } from "../textures";
 import { useHoverCursor } from "../cursor";
 
 import type { StallView } from "@/components/stall-shared";
@@ -40,7 +40,7 @@ function getSauceCapGeometry() {
 }
 
 function createSauceCapGeometry(radius: number) {
-  const geo = new THREE.SphereGeometry(radius, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.45);
+  const geo = new THREE.SphereGeometry(radius, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.45);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const uv = geo.attributes.uv as THREE.BufferAttribute;
   const maxR = Math.sin(Math.PI * 0.45) * radius;
@@ -52,6 +52,57 @@ function createSauceCapGeometry(radius: number) {
   uv.needsUpdate = true;
   return geo;
 }
+
+let sharedFlakeGeo: THREE.BufferGeometry | null = null;
+/** Organic curved & tapered katsuobushi (bonito) flake ribbon geometry. */
+export function getBonitoFlakeGeometry() {
+  if (sharedFlakeGeo) return sharedFlakeGeo;
+  const segsU = 8;
+  const segsV = 4;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const len = 0.048;
+  const maxW = 0.024;
+  for (let i = 0; i <= segsU; i++) {
+    const u = i / segsU;
+    const x = (u - 0.5) * len;
+    const taper = Math.sin(Math.pow(u, 0.85) * Math.PI) * 0.92 + 0.08;
+    const archY = Math.sin(u * Math.PI * 1.15) * 0.011 + Math.pow(u, 2.2) * 0.008;
+    for (let j = 0; j <= segsV; j++) {
+      const v = j / segsV - 0.5;
+      const z = v * maxW * taper;
+      const edgeCurl = v * v * 0.018 * (0.4 + u);
+      positions.push(x, archY + edgeCurl, z);
+      uvs.push(u, j / segsV);
+    }
+  }
+  const stride = segsV + 1;
+  for (let i = 0; i < segsU; i++) {
+    for (let j = 0; j < segsV; j++) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1);
+      const d = i * stride + (j + 1);
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  sharedFlakeGeo = geo;
+  return geo;
+}
+
+const BONITO_FLAKES: [number, number, number, number, number][] = [
+  [-0.022, 0.0, 0.01, 0.35, 1.0],
+  [0.02, 0.004, -0.008, -0.42, 0.92],
+  [0.002, 0.008, 0.018, 0.15, 0.88],
+  [-0.01, 0.006, -0.018, 1.05, 0.78],
+  [0.014, 0.002, 0.014, -1.12, 0.8],
+];
 
 // Seasoned cast-iron takoyaki griddle with oiled hemispherical well rims,
 // front brass trim, gas control knobs, faint burner ember vents, and two rows
@@ -70,9 +121,19 @@ export default function Griddle({
   onSelect: (i: number, at: THREE.Vector3) => void;
 }) {
   const surface = counterTop + G.height;
+  const { reduce } = useScene();
+  const emberMats = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
 
   const ironBody = useMemo(() => castIronPBR(colors.iron), []);
   const ironDeck = useMemo(() => castIronPBR(colors.ironPlate), []);
+
+  useFrame(({ clock }) => {
+    if (reduce) return;
+    const pulse = 1.2 + Math.sin(clock.elapsedTime * 2.6) * 0.22;
+    emberMats.current.forEach((m) => {
+      if (m) m.emissiveIntensity = pulse;
+    });
+  });
 
   return (
     <group>
@@ -121,28 +182,76 @@ export default function Griddle({
         </mesh>
       ))}
 
-      {/* Subtle brass front trim, two gas burner control knobs & warm ember heat vents */}
-      <mesh position={[0, counterTop + G.height * 0.72, G.z + G.depth / 2 + 0.004]}>
+      {/* Subtle brass front trim, side wrought-iron handles, knurled gas knobs & louvered burner ember vents */}
+      <mesh position={[0, counterTop + G.height * 0.74, G.z + G.depth / 2 + 0.004]}>
         <boxGeometry args={[G.width - 0.14, 0.012, 0.006]} />
-        <meshStandardMaterial color={colors.brass} metalness={0.78} roughness={0.32} />
+        <meshStandardMaterial color={colors.brass} metalness={0.82} roughness={0.28} />
       </mesh>
-      {[-0.58, 0.58].map((kx) => (
-        <group key={kx} position={[kx, counterTop + G.height * 0.42, G.z + G.depth / 2 + 0.012]} rotation={[Math.PI / 2, 0, 0]}>
-          <mesh>
-            <cylinderGeometry args={[0.022, 0.025, 0.022, 16]} />
-            <meshStandardMaterial color="#1f1e22" roughness={0.4} metalness={0.3} />
+      {[-1, 1].map((sx) => (
+        <group key={`handle-${sx}`} position={[sx * (G.width / 2 + 0.018), counterTop + G.height * 0.55, G.z]}>
+          <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
+            <cylinderGeometry args={[0.01, 0.01, 0.24, 12]} />
+            <meshStandardMaterial color={colors.metal} metalness={0.75} roughness={0.34} />
           </mesh>
-          <mesh position={[0, 0.012, 0]}>
-            <cylinderGeometry args={[0.014, 0.014, 0.006, 12]} />
-            <meshStandardMaterial color={colors.brass} metalness={0.8} roughness={0.28} />
+          {[-0.1, 0.1].map((hz) => (
+            <group key={hz} position={[0, 0, hz]}>
+              <mesh position={[-sx * 0.011, 0, 0]}>
+                <boxGeometry args={[0.026, 0.018, 0.018]} />
+                <meshStandardMaterial color={colors.metal} metalness={0.74} roughness={0.36} />
+              </mesh>
+              <mesh position={[-sx * 0.018, 0.011, 0]}>
+                <sphereGeometry args={[0.006, 8, 8]} />
+                <meshStandardMaterial color={colors.brass} metalness={0.85} roughness={0.26} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      ))}
+      {[-0.58, 0.58].map((kx) => (
+        <group key={kx} position={[kx, counterTop + G.height * 0.42, G.z + G.depth / 2 + 0.01]} rotation={[Math.PI / 2, 0, 0]}>
+          <mesh>
+            <cylinderGeometry args={[0.029, 0.031, 0.008, 24]} />
+            <meshStandardMaterial color={colors.ironRim} metalness={0.78} roughness={0.28} />
+          </mesh>
+          <mesh position={[0, 0.011, 0]}>
+            <cylinderGeometry args={[0.021, 0.024, 0.018, 18]} />
+            <meshStandardMaterial color="#1a1a1f" roughness={0.38} metalness={0.35} />
+          </mesh>
+          <mesh position={[0, 0.021, 0]}>
+            <cylinderGeometry args={[0.013, 0.013, 0.005, 16]} />
+            <meshStandardMaterial color={colors.brass} metalness={0.84} roughness={0.24} />
+          </mesh>
+          <mesh position={[0, 0.023, -0.008]}>
+            <boxGeometry args={[0.004, 0.004, 0.008]} />
+            <meshStandardMaterial color={colors.ember} emissive={colors.ember} emissiveIntensity={0.6} />
           </mesh>
         </group>
       ))}
-      {[-0.2, 0, 0.2].map((vx) => (
-        <mesh key={vx} position={[vx, counterTop + G.height * 0.36, G.z + G.depth / 2 + 0.003]}>
-          <boxGeometry args={[0.095, 0.016, 0.006]} />
-          <meshStandardMaterial color={colors.ember} emissive={colors.ember} emissiveIntensity={1.25} roughness={0.5} />
-        </mesh>
+      {[-0.2, 0, 0.2].map((vx, idx) => (
+        <group key={vx} position={[vx, counterTop + G.height * 0.36, G.z + G.depth / 2 + 0.002]}>
+          <mesh position={[0, 0, -0.001]}>
+            <boxGeometry args={[0.108, 0.024, 0.006]} />
+            <meshStandardMaterial color="#1a1b1f" metalness={0.65} roughness={0.42} />
+          </mesh>
+          <mesh position={[0, 0, 0.0015]}>
+            <boxGeometry args={[0.092, 0.014, 0.004]} />
+            <meshStandardMaterial
+              ref={(el) => {
+                emberMats.current[idx] = el;
+              }}
+              color={colors.ember}
+              emissive={colors.ember}
+              emissiveIntensity={1.25}
+              roughness={0.5}
+            />
+          </mesh>
+          {[-0.028, 0, 0.028].map((lx) => (
+            <mesh key={lx} position={[lx, 0, 0.004]}>
+              <boxGeometry args={[0.006, 0.018, 0.003]} />
+              <meshStandardMaterial color={colors.iron} metalness={0.72} roughness={0.36} />
+            </mesh>
+          ))}
+        </group>
       ))}
 
       {balls.map((b, i) => {
@@ -200,10 +309,11 @@ function Ball({
   const lift = useRef<THREE.Group>(null);
   const flakesRef = useRef<THREE.Group>(null);
   const scaleTarget = useRef(new THREE.Vector3(1, 1, 1));
-  const cookedMap = useMemo(() => batterTexture(colors.batterCooked, true), []);
-  const rawMap = useMemo(() => batterTexture(colors.batter, false), []);
-  const sauceMap = useMemo(() => sauceCapTexture(colors.sauce, colors.mayo, colors.aonori), []);
+  const cookedPbr = useMemo(() => batterPBR(colors.batterCooked, true), []);
+  const rawPbr = useMemo(() => batterPBR(colors.batter, false), []);
+  const saucePbr = useMemo(() => sauceCapPBR(colors.sauce, colors.mayo, colors.aonori), []);
   const sauceGeo = getSauceCapGeometry();
+  const flakeGeo = getBonitoFlakeGeometry();
   const r = K.radius;
   const interactive = Boolean(onClick);
 
@@ -225,7 +335,8 @@ function Ball({
       } else {
         const k = Math.min(1, dt * (reduce ? 60 : 9.5));
         const targetY = active ? K.hoverLift : 0;
-        const s = active ? K.hoverScale : 1;
+        const rawPulse = !done && !active && !reduce ? 1 + Math.sin(t * 3.2 + seed * 1.4) * 0.012 : 1;
+        const s = active ? K.hoverScale : rawPulse;
         lift.current.position.y += (targetY - lift.current.position.y) * k;
         lift.current.scale.lerp(scaleTarget.current.set(s, s, s), k);
         const targetRotY = active && !reduce ? Math.sin(t * 2.4) * 0.22 : (seed % 3 - 1) * 0.14;
@@ -237,8 +348,8 @@ function Ball({
     // Gentle curling dance of katsuobushi bonito flakes in the heat.
     if (flakesRef.current && !reduce) {
       flakesRef.current.children.forEach((child, idx) => {
-        child.rotation.z = Math.sin(t * 3.1 + seed + idx * 1.9) * 0.26;
-        child.rotation.x = 0.25 + Math.cos(t * 2.4 + seed + idx * 1.3) * 0.18;
+        child.rotation.z = Math.sin(t * 3.1 + seed + idx * 1.9) * 0.28;
+        child.rotation.x = 0.22 + Math.cos(t * 2.4 + seed + idx * 1.3) * 0.2;
       });
     }
   });
@@ -247,13 +358,19 @@ function Ball({
     <group position={position}>
       {/* Oiled raised metallic cast-iron cup rim + shadowed interior well */}
       <mesh position={[0, 0.005, 0]} rotation={[Math.PI / 2, 0, 0]} receiveShadow>
-        <torusGeometry args={[r * 1.04, 0.011, 10, 28]} />
-        <meshStandardMaterial color={colors.ironRim} metalness={0.78} roughness={0.28} />
+        <torusGeometry args={[r * 1.04, 0.011, 14, 36]} />
+        <meshStandardMaterial color={colors.ironRim} metalness={0.8} roughness={0.25} />
       </mesh>
       <mesh position={[0, 0.0035, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[r * 1.02, 24]} />
+        <circleGeometry args={[r * 1.02, 28]} />
         <meshStandardMaterial color="#141518" roughness={0.75} metalness={0.3} />
       </mesh>
+      {!done && (
+        <mesh position={[0, 0.008, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[r * 0.94, 0.009, 10, 28]} />
+          <meshStandardMaterial color="#f5dfad" roughness={0.55} />
+        </mesh>
+      )}
 
       {/* Pointer handlers sit on a group that stays put; only the ball inside
           lifts, so a second tap at the same spot (touch: first tap shows the
@@ -293,10 +410,13 @@ function Ball({
         )}
         <group ref={lift}>
         <mesh position={[0, r * 0.5, 0]} castShadow receiveShadow>
-          <sphereGeometry args={[r, 32, 24]} />
+          <sphereGeometry args={[r, 48, 36]} />
           <meshStandardMaterial
-            map={done ? cookedMap : rawMap}
-            roughness={done ? 0.62 : 0.72}
+            map={done ? cookedPbr.map : rawPbr.map}
+            bumpMap={done ? cookedPbr.bumpMap : rawPbr.bumpMap}
+            bumpScale={done ? 0.0055 : 0.0035}
+            roughnessMap={done ? cookedPbr.roughnessMap : rawPbr.roughnessMap}
+            roughness={done ? 0.72 : 0.68}
             emissive={active ? "#ff9848" : "#000000"}
             emissiveIntensity={active ? 0.24 : 0}
           />
@@ -304,31 +424,37 @@ function Ball({
 
         {done && (
           <>
-            {/* Glossy brown takoyaki sauce cap with planar-mapped mayo zigzag & aonori */}
+            {/* Glossy physical takoyaki sauce cap with clearcoat + raised mayo bump relief */}
             <mesh position={[0, r * 0.5, 0]} geometry={sauceGeo} castShadow>
-              <meshStandardMaterial
-                map={sauceMap}
-                roughness={0.24}
-                metalness={0.05}
+              <meshPhysicalMaterial
+                map={saucePbr.map}
+                bumpMap={saucePbr.bumpMap}
+                bumpScale={0.0045}
+                roughnessMap={saucePbr.roughnessMap}
+                roughness={0.44}
+                metalness={0.04}
+                clearcoat={0.78}
+                clearcoatRoughness={0.16}
                 emissive={active ? "#ff8b38" : "#000000"}
                 emissiveIntensity={active ? 0.14 : 0}
               />
             </mesh>
 
-            {/* Translucent curling katsuobushi (bonito flakes) dancing on top */}
+            {/* Translucent organically curled katsuobushi (bonito flakes) dancing on top */}
             <group ref={flakesRef} position={[0, r * 1.54, 0]}>
-              {[
-                [-0.022, 0, 0.01, 0.35],
-                [0.02, 0.004, -0.008, -0.42],
-                [0.002, 0.008, 0.018, 0.15],
-              ].map(([fx, fy, fz, ry], idx) => (
-                <mesh key={idx} position={[fx, fy, fz]} rotation={[0.25, ry, 0]}>
-                  <planeGeometry args={[0.046, 0.024]} />
+              {BONITO_FLAKES.map(([fx, fy, fz, ry, sc], idx) => (
+                <mesh
+                  key={idx}
+                  geometry={flakeGeo}
+                  position={[fx, fy, fz]}
+                  rotation={[0.22, ry, 0]}
+                  scale={[sc, sc, sc]}
+                >
                   <meshStandardMaterial
-                    color={idx === 1 ? "#e0a372" : colors.bonito}
-                    roughness={0.7}
+                    color={idx % 2 === 1 ? "#e0a372" : colors.bonito}
+                    roughness={0.68}
                     transparent
-                    opacity={0.9}
+                    opacity={0.92}
                     side={THREE.DoubleSide}
                   />
                 </mesh>

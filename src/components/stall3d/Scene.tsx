@@ -53,6 +53,11 @@ export default function Scene(p: SceneProps) {
   }, [p.onReady]);
 
   const palette = isDay ? lights.day : lights.night;
+  const hoverPos = useMemo<[number, number, number] | null>(() => {
+    if (p.hover === null) return null;
+    const slot = p.balls[p.hover];
+    return slot ? slotPosition(slot.row, slot.col) : null;
+  }, [p.hover, p.balls]);
 
   // Horizon fog colour blends subtly warmer near dawn/dusk in daytime.
   const fogColor = useMemo(() => {
@@ -79,7 +84,7 @@ export default function Scene(p: SceneProps) {
   return (
     <Canvas
       shadows={{ type: THREE.PCFShadowMap }}
-      dpr={[1, 1.5]}
+      dpr={[1, 2]}
       camera={{ fov: C.fov, position: C.position, near: 0.1, far: 80 }}
       gl={{
         antialias: true,
@@ -171,7 +176,7 @@ export default function Scene(p: SceneProps) {
           <Lantern key={i} position={pos} phase={i * 1.7} />
         ))}
         <Griddle balls={p.balls} view={p.view} hover={p.hover} onHover={p.onHover} onSelect={p.onBall} />
-        <OctopusChef />
+        <OctopusChef view={p.view} hoverPos={hoverPos} />
         <Steam />
         <FrontPlate onClick={p.view === "overview" ? p.onEnterCounter : undefined} />
         <Wheel />
@@ -234,7 +239,8 @@ function CounterNameplates({
   return (
     <>
       {balls.map((b, i) => {
-        if (!b.done || b.chefFlip || hover === i) return null;
+        if (!b.done || b.chefFlip) return null;
+        const isHovered = hover === i;
         const [bx, by, bz] = slotPosition(b.row, b.col);
         const yOffset = b.row === 0 ? 0.18 : 0.25;
         const zOffset = b.row === 0 ? 0.065 : -0.015;
@@ -253,7 +259,10 @@ function CounterNameplates({
                 onSelect(i, new THREE.Vector3(bx, by, bz));
               }}
               style={{ transform: "translate(-50%, -100%)" }}
-              className="whitespace-nowrap rounded-full border border-[#dfc9a4] bg-[#fdfbf6]/92 px-2.5 py-0.5 text-[11.5px] font-medium text-[#211a14] shadow-[0_6px_16px_-6px_rgba(12,6,18,0.45)] backdrop-blur-sm transition-transform duration-150 hover:scale-105 hover:border-[#b87f3b] hover:bg-[#fff9ec]"
+              className={
+                "whitespace-nowrap rounded-full border border-[#dfc9a4] bg-[#fdfbf6]/92 px-2.5 py-0.5 text-[11.5px] font-medium text-[#211a14] shadow-[0_6px_16px_-6px_rgba(12,6,18,0.45)] backdrop-blur-sm transition-all duration-150 hover:scale-105 hover:border-[#b87f3b] hover:bg-[#fff9ec]" +
+                (isHovered ? " opacity-0" : "")
+              }
             >
               {b.label}
             </button>

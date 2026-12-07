@@ -72,8 +72,9 @@ export function woodPBR(
   repeat: [number, number] = [1, 1],
   seed = 7,
   horizontal = false,
+  res = 512,
 ): WoodMaps {
-  const baseKey = `woodPBR:${base}:${planks}:${repeat}:${seed}:${horizontal}`;
+  const baseKey = `woodPBR:${base}:${planks}:${repeat}:${seed}:${horizontal}:${res}`;
   if (cache.has(`${baseKey}:map`)) {
     return {
       map: cache.get(`${baseKey}:map`)!,
@@ -82,7 +83,8 @@ export function woodPBR(
     };
   }
 
-  const size = 512;
+  const size = res;
+  const sc = size / 512;
   const [cMap, g] = makeCanvas(size, size);
   const [cBump, gb] = makeCanvas(size, size);
   const [cRough, gr] = makeCanvas(size, size);
@@ -123,20 +125,20 @@ export function woodPBR(
       rCtx.fillRect(x0, 0, pw, size);
 
       // Fine long fiber streaks.
-      const fibers = 26;
+      const fibers = Math.round(26 * Math.sqrt(sc));
       for (let k = 0; k < fibers; k++) {
-        const fx = x0 + 3 + r() * (pw - 6);
+        const fx = x0 + 3 * sc + r() * (pw - 6 * sc);
         const dark = r() > 0.28;
         ctx.strokeStyle = shiftColor(plankBase, 0, dark ? 0.03 : -0.02, dark ? -0.055 - r() * 0.055 : 0.03 + r() * 0.03);
         ctx.globalAlpha = 0.18 + r() * 0.28;
-        ctx.lineWidth = 0.7 + r() * 1.8;
+        ctx.lineWidth = (0.7 + r() * 1.8) * sc;
 
-        const freq = 0.008 + r() * 0.012;
-        const amp = 1.2 + r() * 3.2;
+        const freq = (0.008 + r() * 0.012) / sc;
+        const amp = (1.2 + r() * 3.2) * sc;
         const phase = r() * Math.PI * 2;
         ctx.beginPath();
         ctx.moveTo(fx, 0);
-        for (let y = 0; y <= size; y += 24) {
+        for (let y = 0; y <= size; y += 24 * sc) {
           ctx.lineTo(fx + Math.sin(y * freq + phase) * amp, y);
         }
         ctx.stroke();
@@ -146,7 +148,7 @@ export function woodPBR(
         bCtx.lineWidth = ctx.lineWidth;
         bCtx.beginPath();
         bCtx.moveTo(fx, 0);
-        for (let y = 0; y <= size; y += 24) {
+        for (let y = 0; y <= size; y += 24 * sc) {
           bCtx.lineTo(fx + Math.sin(y * freq + phase) * amp, y);
         }
         bCtx.stroke();
@@ -156,12 +158,12 @@ export function woodPBR(
       // Occasional subtle wood knot (not every plank).
       if (r() < 0.42) {
         const kx = x0 + pw * (0.25 + r() * 0.5);
-        const ky = 50 + r() * (size - 100);
-        const kr = 4 + r() * 6;
+        const ky = 50 * sc + r() * (size - 100 * sc);
+        const kr = (4 + r() * 6) * sc;
         for (let ring = 3; ring >= 1; ring--) {
           ctx.strokeStyle = shiftColor(plankBase, 0, 0.04, -0.09);
           ctx.globalAlpha = 0.25;
-          ctx.lineWidth = 1.2;
+          ctx.lineWidth = 1.2 * sc;
           ctx.beginPath();
           ctx.ellipse(kx, ky, kr * ring * 0.55, kr * ring * 1.25, (r() - 0.5) * 0.2, 0, Math.PI * 2);
           ctx.stroke();
@@ -181,17 +183,17 @@ export function woodPBR(
 
       // Soft V-groove plank seam + bevel highlight.
       ctx.fillStyle = shiftColor(base, 0, 0.02, -0.24);
-      ctx.fillRect(x0, 0, 2.4, size);
+      ctx.fillRect(x0, 0, 2.4 * sc, size);
       ctx.fillStyle = "rgba(255,232,196,0.09)";
-      ctx.fillRect(x0 + 2.4, 0, 1.5, size);
+      ctx.fillRect(x0 + 2.4 * sc, 0, 1.5 * sc, size);
 
       bCtx.fillStyle = "#141414";
-      bCtx.fillRect(x0, 0, 3.2, size);
+      bCtx.fillRect(x0, 0, 3.2 * sc, size);
       bCtx.fillStyle = "#e0e0e0";
-      bCtx.fillRect(x0 + 3.2, 0, 2, size);
+      bCtx.fillRect(x0 + 3.2 * sc, 0, 2 * sc, size);
 
       rCtx.fillStyle = "#ffffff";
-      rCtx.fillRect(x0, 0, 3.5, size);
+      rCtx.fillRect(x0, 0, 3.5 * sc, size);
     }
   };
 
@@ -222,9 +224,9 @@ export function woodPBR(
     g.fillRect(0, size * 0.78, size, size * 0.22);
   }
 
-  const map = finish(cMap, { repeat });
-  const bumpMap = finish(cBump, { repeat, linear: true });
-  const roughnessMap = finish(cRough, { repeat, linear: true });
+  const map = finish(cMap, { repeat, anisotropy: 8 });
+  const bumpMap = finish(cBump, { repeat, linear: true, anisotropy: 8 });
+  const roughnessMap = finish(cRough, { repeat, linear: true, anisotropy: 8 });
 
   cache.set(`${baseKey}:map`, map);
   cache.set(`${baseKey}:bump`, bumpMap);
@@ -265,8 +267,8 @@ export function kawaraTileTexture(base: string, seed = 31) {
 }
 
 /** Seasoned cast-iron griddle surface: micro-pebbled metal + warm oil sheen variation. */
-export function castIronPBR(base: string) {
-  const baseKey = `castIron:${base}`;
+export function castIronPBR(base: string): WoodMaps {
+  const baseKey = `castIron512:${base}`;
   if (cache.has(`${baseKey}:map`)) {
     return {
       map: cache.get(`${baseKey}:map`)!,
@@ -274,7 +276,7 @@ export function castIronPBR(base: string) {
       roughnessMap: cache.get(`${baseKey}:rough`)!,
     };
   }
-  const size = 256;
+  const size = 512;
   const [cMap, g] = makeCanvas(size, size);
   const [cBump, gb] = makeCanvas(size, size);
   const [cRough, gr] = makeCanvas(size, size);
@@ -285,142 +287,230 @@ export function castIronPBR(base: string) {
   gb.fillStyle = "#808080";
   gb.fillRect(0, 0, size, size);
   // Centre is slightly smoother/oilier (darker roughness); edges slightly drier.
-  const oilGrad = gr.createRadialGradient(128, 128, 24, 128, 128, 160);
-  oilGrad.addColorStop(0, "#686868");
-  oilGrad.addColorStop(1, "#a6a6a6");
+  const oilGrad = gr.createRadialGradient(256, 256, 48, 256, 256, 320);
+  oilGrad.addColorStop(0, "#626262");
+  oilGrad.addColorStop(1, "#abaaaa");
   gr.fillStyle = oilGrad;
   gr.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 2400; i++) {
+  for (let i = 0; i < 6200; i++) {
     const x = r() * size;
     const y = r() * size;
-    const w = 1 + r() * 2;
+    const w = 1.2 + r() * 2.8;
     const bright = r() > 0.5;
-    g.fillStyle = bright ? "rgba(255,244,230,0.035)" : "rgba(0,0,0,0.06)";
+    g.fillStyle = bright ? "rgba(255,244,230,0.032)" : "rgba(0,0,0,0.055)";
     g.fillRect(x, y, w, w);
-    gb.fillStyle = bright ? "rgba(220,220,220,0.3)" : "rgba(35,35,35,0.35)";
+    gb.fillStyle = bright ? "rgba(220,220,220,0.28)" : "rgba(35,35,35,0.34)";
     gb.fillRect(x, y, w, w);
   }
 
-  const map = finish(cMap, { repeat: [2, 1] });
-  const bumpMap = finish(cBump, { repeat: [2, 1], linear: true });
-  const roughnessMap = finish(cRough, { repeat: [2, 1], linear: true });
+  const map = finish(cMap, { repeat: [2, 1], anisotropy: 8 });
+  const bumpMap = finish(cBump, { repeat: [2, 1], linear: true, anisotropy: 8 });
+  const roughnessMap = finish(cRough, { repeat: [2, 1], linear: true, anisotropy: 8 });
   cache.set(`${baseKey}:map`, map);
   cache.set(`${baseKey}:bump`, bumpMap);
   cache.set(`${baseKey}:rough`, roughnessMap);
   return { map, bumpMap, roughnessMap };
 }
 
-/** Toasted takoyaki batter crust: golden mottled browning or pale raw batter. */
-export function batterTexture(base: string, cooked: boolean) {
-  const key = `batter:${base}:${cooked}`;
-  if (cache.has(key)) return cache.get(key)!;
-  const [c, g] = makeCanvas(256, 256);
+/** High-detail takoyaki batter crust PBR set: toasted Maillard pores or bubbling raw batter. */
+export function batterPBR(base: string, cooked: boolean): WoodMaps {
+  const baseKey = `batterPBR:${base}:${cooked}`;
+  if (cache.has(`${baseKey}:map`)) {
+    return {
+      map: cache.get(`${baseKey}:map`)!,
+      bumpMap: cache.get(`${baseKey}:bump`)!,
+      roughnessMap: cache.get(`${baseKey}:rough`)!,
+    };
+  }
+  const size = 512;
+  const [cMap, g] = makeCanvas(size, size);
+  const [cBump, gb] = makeCanvas(size, size);
+  const [cRough, gr] = makeCanvas(size, size);
   const r = rand(cooked ? 53 : 59);
 
   // Warmer toasted colour towards bottom where it touched the hot iron.
-  const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, shiftColor(base, 0, 0, cooked ? 0.05 : 0.04));
+  const grad = g.createLinearGradient(0, 0, 0, size);
+  grad.addColorStop(0, shiftColor(base, 0, 0, cooked ? 0.055 : 0.04));
   grad.addColorStop(0.55, base);
-  grad.addColorStop(1, shiftColor(base, -0.01, 0.06, cooked ? -0.14 : -0.05));
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 256, 256);
-
-  // Crispy Maillard spots & tiny batter pores.
-  const spots = cooked ? 420 : 180;
-  for (let i = 0; i < spots; i++) {
-    const x = r() * 256;
-    const y = r() * 256;
-    const rad = 1.5 + r() * (cooked ? 6.5 : 4);
-    g.fillStyle =
-      r() > 0.35
-        ? shiftColor(base, -0.01, 0.05, cooked ? -0.12 : -0.04)
-        : shiftColor(base, 0.01, -0.04, 0.07);
-    g.globalAlpha = cooked ? 0.14 + r() * 0.16 : 0.08 + r() * 0.1;
-    g.beginPath();
-    g.arc(x, y, rad, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.globalAlpha = 1;
-  const t = finish(c);
-  cache.set(key, t);
-  return t;
-}
-
-/**
- * Top-down planar projection sauce cap for a finished takoyaki ball: glossy dark
- * sauce with crisp parallel creamy mayo zigzags and vibrant green aonori flecks.
- */
-export function sauceCapTexture(sauce: string, mayo: string, aonori: string) {
-  const key = `sauceCap:${sauce}:${mayo}:${aonori}`;
-  if (cache.has(key)) return cache.get(key)!;
-  const size = 512;
-  const [c, g] = makeCanvas(size, size);
-  const r = rand(71);
-
-  // Rich glossy radial sauce depth (slightly darker at edges, warm chestnut centre).
-  const grad = g.createRadialGradient(256, 256, 20, 256, 256, 256);
-  grad.addColorStop(0, shiftColor(sauce, 0.005, 0.06, 0.05));
-  grad.addColorStop(0.75, sauce);
-  grad.addColorStop(1, shiftColor(sauce, 0, 0, -0.08));
+  grad.addColorStop(1, shiftColor(base, -0.01, 0.065, cooked ? -0.16 : -0.08));
   g.fillStyle = grad;
   g.fillRect(0, 0, size, size);
 
-  // Subtle sauce brush glaze.
-  for (let i = 0; i < 60; i++) {
-    g.fillStyle = r() > 0.5 ? "rgba(255,210,160,0.03)" : "rgba(0,0,0,0.04)";
+  gb.fillStyle = "#8c8c8c";
+  gb.fillRect(0, 0, size, size);
+  gr.fillStyle = cooked ? "#a8a8a8" : "#7e7e7e";
+  gr.fillRect(0, 0, size, size);
+
+  // Crispy Maillard spots / poured batter bubbles with bump & roughness contrast.
+  const spots = cooked ? 950 : 380;
+  for (let i = 0; i < spots; i++) {
+    const x = r() * size;
+    const y = r() * size;
+    const rad = 2 + r() * (cooked ? 11 : 7);
+    const dark = r() > 0.35;
+    g.fillStyle = dark
+      ? shiftColor(base, -0.01, 0.055, cooked ? -0.14 : -0.05)
+      : shiftColor(base, 0.01, -0.04, 0.08);
+    g.globalAlpha = cooked ? 0.14 + r() * 0.18 : 0.09 + r() * 0.11;
     g.beginPath();
-    g.arc(r() * size, r() * size, 12 + r() * 34, 0, Math.PI * 2);
+    g.arc(x, y, rad, 0, Math.PI * 2);
+    g.fill();
+
+    gb.fillStyle = dark ? "rgba(55,55,55,0.28)" : "rgba(225,225,225,0.22)";
+    gb.beginPath();
+    gb.arc(x, y, rad * 0.72, 0, Math.PI * 2);
+    gb.fill();
+  }
+  g.globalAlpha = 1;
+
+  // Raw batter gets tiny chopped negi (scallion) and subtle beni-shoga specks peeking through.
+  if (!cooked) {
+    for (let i = 0; i < 65; i++) {
+      const x = r() * size;
+      const y = size * 0.18 + r() * size * 0.65;
+      g.fillStyle = r() > 0.25 ? "rgba(90,138,60,0.42)" : "rgba(217,108,108,0.34)";
+      g.beginPath();
+      g.ellipse(x, y, 2.2 + r() * 2.5, 1.4 + r() * 1.6, r() * Math.PI, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+
+  const map = finish(cMap, { anisotropy: 8 });
+  const bumpMap = finish(cBump, { linear: true, anisotropy: 8 });
+  const roughnessMap = finish(cRough, { linear: true, anisotropy: 8 });
+  cache.set(`${baseKey}:map`, map);
+  cache.set(`${baseKey}:bump`, bumpMap);
+  cache.set(`${baseKey}:rough`, roughnessMap);
+  return { map, bumpMap, roughnessMap };
+}
+
+/** Backwards-compatible map-only helper. */
+export function batterTexture(base: string, cooked: boolean) {
+  return batterPBR(base, cooked).map;
+}
+
+/**
+ * High-res top-down planar projection sauce cap PBR set: rich glossy sauce,
+ * raised creamy kewpie mayo zigzag relief, and vibrant green aonori flecks.
+ */
+export function sauceCapPBR(sauce: string, mayo: string, aonori: string): WoodMaps {
+  const baseKey = `sauceCapPBR:${sauce}:${mayo}:${aonori}`;
+  if (cache.has(`${baseKey}:map`)) {
+    return {
+      map: cache.get(`${baseKey}:map`)!,
+      bumpMap: cache.get(`${baseKey}:bump`)!,
+      roughnessMap: cache.get(`${baseKey}:rough`)!,
+    };
+  }
+  const size = 1024;
+  const sc = 2;
+  const [cMap, g] = makeCanvas(size, size);
+  const [cBump, gb] = makeCanvas(size, size);
+  const [cRough, gr] = makeCanvas(size, size);
+  const r = rand(71);
+
+  // Rich glossy radial sauce depth (slightly darker at edges, warm chestnut centre).
+  const grad = g.createRadialGradient(512, 512, 40, 512, 512, 512);
+  grad.addColorStop(0, shiftColor(sauce, 0.005, 0.06, 0.055));
+  grad.addColorStop(0.75, sauce);
+  grad.addColorStop(1, shiftColor(sauce, 0, 0, -0.09));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
+
+  gb.fillStyle = "#707070";
+  gb.fillRect(0, 0, size, size);
+  // Wet sauce stays glossy-low roughness so clearcoat & specular highlights pop.
+  gr.fillStyle = "#484848";
+  gr.fillRect(0, 0, size, size);
+
+  // Subtle sauce brush glaze swirl.
+  for (let i = 0; i < 80; i++) {
+    g.fillStyle = r() > 0.5 ? "rgba(255,210,160,0.03)" : "rgba(0,0,0,0.045)";
+    g.beginPath();
+    g.arc(r() * size, r() * size, 24 + r() * 68, 0, Math.PI * 2);
     g.fill();
   }
 
-  // Crisp parallel kewpie mayo zigzag drizzled diagonally across the dome!
-  g.save();
-  g.translate(256, 256);
-  g.rotate(-0.28);
-  g.translate(-256, -256);
+  // Crisp parallel kewpie mayo zigzag drizzled diagonally across the dome.
+  const applyTransform = (ctx: CanvasRenderingContext2D) => {
+    ctx.save();
+    ctx.translate(512, 512);
+    ctx.rotate(-0.28);
+    ctx.translate(-512, -512);
+  };
+  applyTransform(g);
+  applyTransform(gb);
+  applyTransform(gr);
 
-  // Soft warm shadow under mayo ribbon for 3D relief.
-  const drawMayo = (offsetY: number, color: string, width: number) => {
-    g.strokeStyle = color;
-    g.lineWidth = width;
-    g.lineCap = "round";
-    g.lineJoin = "round";
-    g.beginPath();
+  const drawMayo = (ctx: CanvasRenderingContext2D, offsetY: number, color: string, width: number) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
     const rows = 5;
     for (let i = 0; i < rows; i++) {
-      const y = 112 + i * 72 + offsetY;
-      const xStart = i % 2 === 0 ? 52 : 460;
-      const xEnd = i % 2 === 0 ? 460 : 52;
-      if (i === 0) g.moveTo(xStart, y);
-      else g.quadraticCurveTo(i % 2 === 0 ? 18 : 494, y - 36, xStart, y);
-      g.quadraticCurveTo(256, y + (i % 2 === 0 ? 14 : -14), xEnd, y);
+      const y = (112 + i * 72 + offsetY) * sc;
+      const xStart = (i % 2 === 0 ? 52 : 460) * sc;
+      const xEnd = (i % 2 === 0 ? 460 : 52) * sc;
+      if (i === 0) ctx.moveTo(xStart, y);
+      else ctx.quadraticCurveTo((i % 2 === 0 ? 18 : 494) * sc, y - 36 * sc, xStart, y);
+      ctx.quadraticCurveTo(256 * sc, y + (i % 2 === 0 ? 14 : -14) * sc, xEnd, y);
     }
-    g.stroke();
+    ctx.stroke();
   };
 
-  drawMayo(4, "rgba(38,14,4,0.42)", 22);
-  drawMayo(0, mayo, 18);
-  drawMayo(-3, "rgba(255,255,255,0.5)", 6);
+  drawMayo(g, 4, "rgba(38,14,4,0.44)", 22 * sc);
+  drawMayo(g, 0, mayo, 18 * sc);
+  drawMayo(g, -2.5, "rgba(255,255,255,0.52)", 6 * sc);
+
+  // Raised mayo ridge on bump map & creamier higher roughness vs wet sauce.
+  drawMayo(gb, 0, "#d8d8d8", 19 * sc);
+  drawMayo(gb, 0, "#fafafa", 10 * sc);
+  drawMayo(gr, 0, "#9c9c9c", 18 * sc);
+
   g.restore();
+  gb.restore();
+  gr.restore();
 
   // Vibrant green aonori (seaweed) flakes clustered over the top centre.
-  for (let i = 0; i < 190; i++) {
+  for (let i = 0; i < 240; i++) {
     const angle = r() * Math.PI * 2;
-    const dist = Math.sqrt(r()) * 195;
-    const x = 256 + Math.cos(angle) * dist;
-    const y = 256 + Math.sin(angle) * dist;
+    const dist = Math.sqrt(r()) * 195 * sc;
+    const x = 512 + Math.cos(angle) * dist;
+    const y = 512 + Math.sin(angle) * dist;
+    const rot = r() * Math.PI;
+    const fw = (5.5 + r() * 5.5) * sc;
+    const fh = (2.6 + r() * 3) * sc;
+
     g.save();
     g.translate(x, y);
-    g.rotate(r() * Math.PI);
+    g.rotate(rot);
     g.fillStyle = r() > 0.35 ? aonori : shiftColor(aonori, 0.02, 0.05, 0.1);
-    g.fillRect(-4, -2, 6 + r() * 5, 3 + r() * 3);
+    g.fillRect(-fw / 2, -fh / 2, fw, fh);
     g.restore();
+
+    gb.save();
+    gb.translate(x, y);
+    gb.rotate(rot);
+    gb.fillStyle = "#e8e8e8";
+    gb.fillRect(-fw / 2, -fh / 2, fw, fh);
+    gb.restore();
   }
 
-  const t = finish(c);
-  cache.set(key, t);
-  return t;
+  const map = finish(cMap, { anisotropy: 8 });
+  const bumpMap = finish(cBump, { linear: true, anisotropy: 8 });
+  const roughnessMap = finish(cRough, { linear: true, anisotropy: 8 });
+  cache.set(`${baseKey}:map`, map);
+  cache.set(`${baseKey}:bump`, bumpMap);
+  cache.set(`${baseKey}:rough`, roughnessMap);
+  return { map, bumpMap, roughnessMap };
+}
+
+/** Backwards-compatible map-only helper. */
+export function sauceCapTexture(sauce: string, mayo: string, aonori: string) {
+  return sauceCapPBR(sauce, mayo, aonori).map;
 }
 
 /** Washi lantern paper: warm golden-amber glowing core fading to vermilion caps + fine bamboo ribs. */
@@ -993,21 +1083,24 @@ export function skyDomeTexture(zenith: string, mid: string, horizon: string) {
 }
 
 /**
- * Equirectangular takoyaki-head texture for the Octopus Chef echoing logo.png:
- * warm golden-orange batter base, glossy dark-brown scalloped sauce cap dripping
- * over the crown, and a separate roughness map so the sauce shines while batter stays soft.
+ * High-res equirectangular takoyaki-head texture for the Octopus Chef echoing logo.png:
+ * warm golden-orange batter base, glossy scalloped sauce cap dripping over the crown,
+ * delicate aonori flecks, plus bumpMap and roughnessMap so sauce gleams while batter stays soft.
  */
 export function octopusHeadTextures(head: string, sauce: string, outline: string) {
-  const baseKey = `octoHead:${head}:${sauce}:${outline}`;
+  const baseKey = `octoHead1024:${head}:${sauce}:${outline}`;
   if (cache.has(`${baseKey}:map`)) {
     return {
       map: cache.get(`${baseKey}:map`)!,
+      bumpMap: cache.get(`${baseKey}:bump`)!,
       roughnessMap: cache.get(`${baseKey}:rough`)!,
     };
   }
-  const w = 512;
-  const h = 256;
+  const w = 1024;
+  const h = 512;
+  const sc = 2;
   const [cMap, g] = makeCanvas(w, h);
+  const [cBump, gb] = makeCanvas(w, h);
   const [cRough, gr] = makeCanvas(w, h);
   const r = rand(211);
 
@@ -1019,12 +1112,23 @@ export function octopusHeadTextures(head: string, sauce: string, outline: string
   g.fillStyle = baseGrad;
   g.fillRect(0, 0, w, h);
 
+  gb.fillStyle = "#888888";
+  gb.fillRect(0, 0, w, h);
+
   // Subtle baked takoyaki mottling (soft & storybook, never noisy)
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 260; i++) {
+    const cx = r() * w;
+    const cy = h * 0.42 + r() * h * 0.58;
+    const rad = (3 + r() * 9) * sc;
     g.fillStyle = r() > 0.5 ? "rgba(255,236,196,0.08)" : "rgba(155,75,20,0.06)";
     g.beginPath();
-    g.arc(r() * w, h * 0.42 + r() * h * 0.58, 3 + r() * 9, 0, Math.PI * 2);
+    g.arc(cx, cy, rad, 0, Math.PI * 2);
     g.fill();
+
+    gb.fillStyle = r() > 0.5 ? "rgba(205,205,205,0.16)" : "rgba(65,65,65,0.18)";
+    gb.beginPath();
+    gb.arc(cx, cy, rad * 0.7, 0, Math.PI * 2);
+    gb.fill();
   }
 
   // Matte batter base roughness, glossy sauce cap roughness
@@ -1040,12 +1144,12 @@ export function octopusHeadTextures(head: string, sauce: string, outline: string
     for (let x = w; x >= 0; x -= 4) {
       const u = x / w; // 0.5 is dead-center front (+z)
       const wave =
-        Math.sin(u * Math.PI * 10) * 11 +
-        Math.cos(u * Math.PI * 6 + 0.6) * 5;
+        Math.sin(u * Math.PI * 10) * 11 * sc +
+        Math.cos(u * Math.PI * 6 + 0.6) * 5 * sc;
       // Signature front drip slightly left of center just like logo.png
-      const frontDrip = Math.exp(-Math.pow((u - 0.47) / 0.065, 2)) * 22;
-      const sideDrip = Math.exp(-Math.pow((u - 0.57) / 0.05, 2)) * 10;
-      const y = h * 0.39 + wave + frontDrip + sideDrip + yShift;
+      const frontDrip = Math.exp(-Math.pow((u - 0.47) / 0.065, 2)) * 22 * sc;
+      const sideDrip = Math.exp(-Math.pow((u - 0.57) / 0.05, 2)) * 10 * sc;
+      const y = h * 0.39 + wave + frontDrip + sideDrip + yShift * sc;
       ctx.lineTo(x, y);
     }
     ctx.closePath();
@@ -1058,7 +1162,7 @@ export function octopusHeadTextures(head: string, sauce: string, outline: string
   g.fill();
   g.globalAlpha = 1;
 
-  // Main rich glossy takoyaki sauce cap
+  // Main rich glossy takoyaki sauce cap + raised sauce edge relief
   dripPath(g, 0);
   const sauceGrad = g.createLinearGradient(0, 0, 0, h * 0.52);
   sauceGrad.addColorStop(0, shiftColor(sauce, 0.004, 0.05, 0.04));
@@ -1067,14 +1171,176 @@ export function octopusHeadTextures(head: string, sauce: string, outline: string
   g.fillStyle = sauceGrad;
   g.fill();
 
+  dripPath(gb, 0);
+  gb.fillStyle = "#c8c8c8";
+  gb.fill();
+
+  // Delicate green aonori flecks atop the sauce crown
+  for (let i = 0; i < 65; i++) {
+    const ax = r() * w;
+    const ay = (18 + r() * 145) * sc;
+    g.save();
+    g.translate(ax, ay);
+    g.rotate(r() * Math.PI);
+    g.fillStyle = "rgba(84,138,54,0.82)";
+    g.fillRect(-3 * sc, -1.5 * sc, (4 + r() * 4) * sc, (2 + r() * 2) * sc);
+    g.restore();
+  }
+
   // Glossy-satin roughness on the sauce region (avoids blowing out white glare over mayo)
   dripPath(gr, 0);
-  gr.fillStyle = "#5c5c5c";
+  gr.fillStyle = "#525252";
   gr.fill();
 
-  const map = finish(cMap);
-  const roughnessMap = finish(cRough, { linear: true });
+  const map = finish(cMap, { anisotropy: 8 });
+  const bumpMap = finish(cBump, { linear: true, anisotropy: 8 });
+  const roughnessMap = finish(cRough, { linear: true, anisotropy: 8 });
+  cache.set(`${baseKey}:map`, map);
+  cache.set(`${baseKey}:bump`, bumpMap);
+  cache.set(`${baseKey}:rough`, roughnessMap);
+  return { map, bumpMap, roughnessMap };
+}
+
+/** Retro Japanese-yatai geometric graphic label for shelf bottles and seasoning tin. */
+export function bottleLabelTexture(kind: "sauce" | "mayo" | "aonori") {
+  const key = `bottleLabel:${kind}`;
+  if (cache.has(key)) return cache.get(key)!;
+  const w = 256;
+  const h = 128;
+  const [c, g] = makeCanvas(w, h);
+
+  const bg = kind === "sauce" ? "#f4ead2" : kind === "mayo" ? "#d63b2a" : "#2f5728";
+  const band = kind === "sauce" ? "#8b2416" : kind === "mayo" ? "#fff6dc" : "#e5d4a6";
+  const accent = kind === "sauce" ? "#c98b34" : kind === "mayo" ? "#d63b2a" : "#7ca848";
+
+  g.fillStyle = bg;
+  g.fillRect(0, 0, w, h);
+
+  // Horizontal trim bands
+  g.fillStyle = band;
+  g.fillRect(0, 12, w, 12);
+  g.fillRect(0, h - 24, w, 12);
+  g.fillStyle = accent;
+  g.fillRect(0, 28, w, 4);
+  g.fillRect(0, h - 32, w, 4);
+
+  // Centered Japanese mon emblem on front & back faces (u = 0.25 and u = 0.75)
+  for (const cx of [64, 192]) {
+    g.strokeStyle = kind === "mayo" ? "#d63b2a" : band;
+    g.lineWidth = 3.5;
+    g.beginPath();
+    g.arc(cx, h / 2, 22, 0, Math.PI * 2);
+    g.stroke();
+
+    g.fillStyle = accent;
+    g.beginPath();
+    g.arc(cx, h / 2, 9, 0, Math.PI * 2);
+    g.fill();
+
+    for (const sx of [-1, 1]) {
+      g.fillStyle = kind === "mayo" ? "#fff6dc" : band;
+      g.fillRect(cx + sx * 32 - 6, h / 2 - 2, 12, 4);
+    }
+  }
+
+  const t = finish(c, { repeat: [1, 1], anisotropy: 8 });
+  cache.set(key, t);
+  return t;
+}
+
+/** Hand-thrown stoneware ceramic glaze with kiln speckles and unglazed earthy foot. */
+export function ceramicGlazeTexture(base: string, footColor = "#9e8264") {
+  const baseKey = `ceramic:${base}:${footColor}`;
+  if (cache.has(`${baseKey}:map`)) {
+    return {
+      map: cache.get(`${baseKey}:map`)!,
+      roughnessMap: cache.get(`${baseKey}:rough`)!,
+    };
+  }
+  const size = 256;
+  const [cMap, g] = makeCanvas(size, size);
+  const [cRough, gr] = makeCanvas(size, size);
+  const r = rand(307);
+
+  // V=1 at top in UV space or V=0 bottom depending on lathe UV; fill body glaze + warm lower foot band.
+  const grad = g.createLinearGradient(0, 0, 0, size);
+  grad.addColorStop(0, shiftColor(base, 0, 0.04, 0.07));
+  grad.addColorStop(0.68, base);
+  grad.addColorStop(0.82, shiftColor(base, 0, -0.05, -0.1));
+  grad.addColorStop(0.84, footColor);
+  grad.addColorStop(1, shiftColor(footColor, 0, 0, -0.08));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
+
+  gr.fillStyle = "#525252";
+  gr.fillRect(0, 0, size, size * 0.83);
+  gr.fillStyle = "#d8d8d8";
+  gr.fillRect(0, size * 0.83, size, size * 0.17);
+
+  // Subtle kiln mineral speckles & glaze drip waves
+  for (let i = 0; i < 240; i++) {
+    const x = r() * size;
+    const y = r() * size * 0.82;
+    g.fillStyle = r() > 0.5 ? "rgba(255,250,240,0.08)" : "rgba(18,12,10,0.12)";
+    g.fillRect(x, y, 1 + r() * 2.5, 1 + r() * 2.5);
+  }
+  for (let i = 0; i < 16; i++) {
+    const x = (i / 16) * size + r() * 10;
+    const dripLen = size * (0.79 + r() * 0.07);
+    g.fillStyle = shiftColor(base, 0, 0.02, -0.06);
+    g.beginPath();
+    g.ellipse(x, dripLen - 6, 4 + r() * 4, 9, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  const map = finish(cMap, { anisotropy: 8 });
+  const roughnessMap = finish(cRough, { linear: true, anisotropy: 8 });
   cache.set(`${baseKey}:map`, map);
   cache.set(`${baseKey}:rough`, roughnessMap);
   return { map, roughnessMap };
+}
+
+/** Indigo-teal woven counter linen with crisp cream Japanese sashiko stitching. */
+export function linenClothTexture(base: string) {
+  const baseKey = `linenCloth:${base}`;
+  if (cache.has(`${baseKey}:map`)) {
+    return {
+      map: cache.get(`${baseKey}:map`)!,
+      bumpMap: cache.get(`${baseKey}:bump`)!,
+    };
+  }
+  const size = 256;
+  const [cMap, g] = makeCanvas(size, size);
+  const [cBump, gb] = makeCanvas(size, size);
+
+  g.fillStyle = base;
+  g.fillRect(0, 0, size, size);
+  gb.fillStyle = "#808080";
+  gb.fillRect(0, 0, size, size);
+
+  // Woven linen threads
+  for (let i = 0; i < size; i += 4) {
+    g.fillStyle = i % 8 === 0 ? "rgba(255,255,255,0.055)" : "rgba(10,18,28,0.1)";
+    g.fillRect(0, i, size, 1.5);
+    g.fillRect(i, 0, 1.5, size);
+    gb.fillStyle = i % 8 === 0 ? "#a4a4a4" : "#646464";
+    gb.fillRect(0, i, size, 1.5);
+    gb.fillRect(i, 0, 1.5, size);
+  }
+
+  // Border sashiko running stitch
+  g.strokeStyle = "#f2ead4";
+  g.lineWidth = 2.6;
+  g.setLineDash([8, 6]);
+  g.strokeRect(18, 18, size - 36, size - 36);
+  gb.strokeStyle = "#ececec";
+  gb.lineWidth = 2.8;
+  gb.setLineDash([8, 6]);
+  gb.strokeRect(18, 18, size - 36, size - 36);
+
+  const map = finish(cMap, { anisotropy: 8 });
+  const bumpMap = finish(cBump, { linear: true, anisotropy: 8 });
+  cache.set(`${baseKey}:map`, map);
+  cache.set(`${baseKey}:bump`, bumpMap);
+  return { map, bumpMap };
 }

@@ -124,8 +124,8 @@ export default function Stall3D() {
       setFont(family); // no Font Loading API: draw with whatever has loaded
       return;
     }
-    const sampleZh = "章鱼烧现烤作品每一颗都是自己做今日菜单我故事联系简历";
-    const sampleEn = "Takoyaki Fresh projects Every one made by me MENU Resume My story Contact";
+    const sampleZh = "章鱼烧来个丸子看看我都搓过啥今日菜单我故事联系简历";
+    const sampleEn = "Takoyaki Try a takoyaki See what I've built MENU Resume My story Contact";
     Promise.all([
       document.fonts.load(`600 64px ${family}`, sampleZh),
       document.fonts.load(`500 64px ${family}`, sampleZh),
@@ -319,7 +319,7 @@ export default function Stall3D() {
               view={view}
               balls={balls}
               hover={hover}
-              label={hover !== null && griddleSlots[hover] ? <BallLabel ball={griddleSlots[hover]} /> : null}
+              label={hover !== null && griddleSlots[hover] ? <BallLabel ball={griddleSlots[hover]} translate={t} /> : null}
               menu={menuItems}
               zoomTo={zoomTo}
               onHover={(i) => {

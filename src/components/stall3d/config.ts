@@ -199,8 +199,8 @@ export const plate = {
   width: 1.18,
   height: 0.51,
   y: 0.56, // centre height above the ground
-  title: { zh: "现烤作品", en: "Fresh projects" } as T,
-  subtitle: { zh: "每一颗都是自己做的", en: "Every one made by me" } as T,
+  title: { zh: "来个丸子", en: "Try a takoyaki" } as T,
+  subtitle: { zh: "看看我都搓过啥", en: "See what I've built" } as T,
 };
 
 export const wheel = {

@@ -9,10 +9,23 @@ export type Link = { label: T; href: string };
 
 export type Screenshot = { src: string; caption: T };
 
-export type DetailSection = { heading: T; body: T[]; image?: Screenshot; diagram?: "note-generation" | "task-carryover" };
+export type EntryKind = "solo" | "internship";
+
+export const entryKindLabel: Record<EntryKind, T> = {
+  solo: { zh: "独立项目", en: "Solo project" },
+  internship: { zh: "实习项目", en: "Internship" },
+};
+
+export type DetailSection = {
+  heading: T;
+  body: T[];
+  image?: Screenshot;
+  diagram?: "note-generation" | "task-carryover" | "daily-brief";
+};
 
 export type Entry = {
   slug: string; // detail page at /p/<slug>
+  kind: EntryKind;
   title: string;
   role: T;
   time: T;
@@ -43,48 +56,77 @@ export const info: { label: T; value: T; href?: string; copyable?: boolean }[] =
 export const experience: Entry[] = [
   {
     slug: "skardi",
+    kind: "internship",
     image: { src: img("skardi.png"), caption: { zh: "Skardi 官网首页", en: "Skardi's homepage" } },
     title: "Skardi",
     role: { zh: "产品实习生 · 开源和开发者增长", en: "Product intern · open source and developer growth" },
     time: NOW("2026.07"),
     preview: {
-      zh: "给 AI Agent 提供一层受管控的数据入口。我负责开源版和开发者方向的产品，偏产品面的东西自己动手实现。",
-      en: "A governed data layer for AI agents. I own the open-source and developer side of the product, and build the product-facing parts myself.",
+      zh: "给 AI Agent 提供一层受管控的数据入口。我负责开源版与开发者增长，也深入做过 Cloud 每日简报质量归因和新方向交互样机。",
+      en: "A governed data layer for AI agents. I worked on open-source onboarding and developer growth, Cloud daily brief evaluation, and interactive prototypes for a new direction.",
     },
-    tags: ["AI Agent", "Open source", "Rust CLI", "Evals"],
+    tags: ["AI Agent", "Open source", "Evals", "Rust CLI"],
     links: [{ label: GITHUB, href: "https://github.com/SkardiLabs" }],
     detail: [
       {
         heading: { zh: "这家公司在做什么", en: "What the company does" },
         body: [
           {
-            zh: "Skardi 给 AI Agent 提供一层受管控的数据入口，让它能查企业散在数据库和 Notion、GitHub、Slack 里的资料。开源版负责获客，托管版 Skardi Cloud 面向做 Agent 产品的团队。",
-            en: "Skardi gives AI agents a governed way into company data spread across databases, Notion, GitHub and Slack. The open-source version brings people in; the hosted Skardi Cloud is for teams building agent products.",
-          },
-        ],
-      },
-      {
-        heading: { zh: "我做了什么", en: "What I did" },
-        body: [
-          {
-            zh: "每日简报：Cloud 每天替用户写工作摘要和待办。我负责让它写得有用：先查清问题出在给模型的数据还是提示词，用对照实验定下改法，再建了一套标注场景的评测来验收。",
-            en: "Daily brief: Cloud writes each user a daily summary and to-do list. My job was to make it useful: work out whether problems came from the data reaching the model or from the prompt, pick the fix with a controlled comparison, and build a labelled evaluation set to check it.",
-          },
-          {
-            zh: "定位：整理竞品和参照样本，提出主打省上下文、防 Agent 改坏数据，成为团队对外表述的边界。",
-            en: "Positioning: from competitors and reference products, I proposed leading with saving context and keeping agents from breaking data. That became how the team describes the product.",
-          },
-          {
-            zh: "分发与上手：把几个插件合成一个，在 Claude Code、Codex 等 Agent 上逐个装一遍验证；看新用户第一次上手的录屏，推动安装脚本顺带配好 skill 和 MCP。",
-            en: "Distribution and onboarding: merged several plugins into one and installed it on Claude Code, Codex and other agents to verify each. Watching a new user's first-run recording led me to make the installer set up skills and MCP as well.",
-          },
-          {
-            zh: "代码：在开源引擎、技能包、控制台等仓库合入了一批 PR，包括 Rust 写的 skardi doctor 命令。",
-            en: "Code: merged a run of PRs across the open-source engine, skill pack and console, including the skardi doctor command in Rust.",
+            zh: "Skardi 给 AI Agent 提供一层受管控的数据入口，让它安全查询企业散落在数据库、Notion、GitHub 和 Slack 里的资料。开源版负责让开发者上手，托管版 Skardi Cloud 面向做 Agent 产品的团队。",
+            en: "Skardi gives AI agents a governed way into company data spread across databases, Notion, GitHub and Slack. The open-source release brings developers in, while hosted Skardi Cloud serves teams building agent products.",
           },
         ],
       },
     ],
+    timeline: {
+      heading: { zh: "我在 Skardi 做的三段事", en: "Three threads of work at Skardi" },
+      stages: [
+        {
+          heading: { zh: "先把上手路径和对外定位收窄", en: "Narrowing onboarding and product positioning" },
+          body: [
+            {
+              zh: "入职先把自己当新手按文档从头装一遍，又录制了一段真实新用户首次上手的全程并逐帧复盘。这才发现新用户根本不按文档一步步敲命令，而是**把仓库链接直接丢给 agent**，结果被甩到多条安装路径里无从选择。",
+              en: "Early on I installed the tool from scratch like a newcomer, then recorded a first-time user's unscripted setup and reviewed it frame by frame. New users didn't follow the docs step by step—they **dropped the repo link straight into an agent**, which pushed them into choosing between install paths with no context.",
+            },
+            {
+              zh: "据此推动安装脚本一步配齐 CLI、skill 和 MCP，把几个分散的插件合成一个跨宿主插件，并逐个在 Claude Code、Codex 等 agent 上实装验证。对外定位也对照同类开源产品和社区讨论收窄：不硬拼跨源联邦，主打省上下文和防 agent 改坏数据。",
+              en: "That led me to merge separate plugins into one cross-host pack, verify installation across Claude Code, Codex and other agents, and push the installer to wire up the CLI, skills and MCP in one pass. Using competitor and community evidence, I also narrowed positioning away from generic cross-source federation toward saving context and preventing agents from breaking data.",
+            },
+            {
+              zh: "中间自己还用 Rust 写过一条 skardi doctor 自检命令，后来引擎移出命令行，又拿不出用户真的需要它的证据，我就自己把改动关了。",
+              en: "Along the way I also wrote a skardi doctor command in Rust, then closed my own PR once the query engine moved out of the CLI and there was no user evidence justifying the extra maintenance.",
+            },
+          ],
+        },
+        {
+          heading: { zh: "把每日简报的问题从改提示词拉回查数据", en: "Tracing Daily Brief quality from prompts back to data" },
+          body: [
+            {
+              zh: "Skardi Cloud 每天替用户生成工作摘要和待办，初版只会罗列流水账一样的查询。第一反应很容易是反复改提示词，但我先拆了送进模型的输入，查出根因在取数层：**零散查询没有附带任务上下文**，模型根本看不出这一串查询是为了完成什么工作。",
+              en: "Skardi Cloud writes each user a daily work summary and to-do list, but the early version only listed raw queries. Instead of tuning prompt wording right away, I inspected what actually reached the model and found the root cause upstream: **isolated queries carried no task context**, so the model couldn't tell what work they belonged to.",
+            },
+            {
+              zh: "用同款模型跑了带与不带任务目标的对照实验，把原本准备「新建一张表」的重方案收窄成在现有链路补一个任务字段、按任务归类。为了打通采集，我自己改了开源 Rust 命令行（由 code owner 评审合入）和控制台，再建了一套覆盖中英文的场景评测集，专门拦住中文输出容易凑待办、把未完成写成已完成的问题。",
+              en: "A controlled comparison with and without task intent narrowed a heavy new-table proposal down to adding one task field and grouping queries by task. To wire up collection end to end, I shipped the Rust CLI flag (reviewed and merged by the code owner) alongside console changes, then built a bilingual scenario evaluation set to catch Chinese outputs padding tasks or marking unfinished work as done.",
+            },
+          ],
+          diagram: "daily-brief",
+        },
+        {
+          heading: { zh: "用可交互样机去推演还在探索的新方向", en: "Prototyping an exploratory direction before engineering" },
+          body: [
+            {
+              zh: "团队后来开始探索一个新的方向：项目里的目标和决定散落在会议记录、文档和看板里，过几周就没人记得当初为什么这么定、是谁拍的板。正式工程还没定型前，我先做了一版可交互的探索样机，用来和团队对齐画法与信息结构。",
+              en: "Later the team began exploring a new problem: goals and decisions scatter across meeting notes, docs and issue boards, so weeks later no one remembers why a call was made or who approved it. Before engineering locked down the design, I built an interactive exploratory prototype to test the layout and information model with the team.",
+            },
+            {
+              zh: "样机把项目、目标和向下延展的决策时间线串成一棵树，每条连线都标明是**原文读到、模型推断还是人工确认**，找不到拍板人或来源的直接标成缺口。它只用于内部评审和推演，不算已上线功能，但帮我们把抽象的产品设想变成了可以当场点开讨论的东西。",
+              en: "The prototype connects projects, goals and decision timelines into a tree where every link states whether it was **read from the source, inferred by a model, or confirmed by a person**, flagging missing owners or sources directly as gaps. It stayed an internal exploration rather than a shipped feature, turning an abstract idea into something concrete to critique.",
+            },
+          ],
+        },
+      ],
+    },
   },
 ];
 
@@ -115,6 +157,7 @@ export const education: { title: T; role: T; sub: T; time: T }[] = [
 export const projects: Entry[] = [
   {
     slug: "fluentflow",
+    kind: "solo",
     image: {
       src: img("fluentflow-editor.webp"),
       caption: {
@@ -214,6 +257,7 @@ export const projects: Entry[] = [
   },
   {
     slug: "glimmer",
+    kind: "solo",
     image: {
       src: img("glimmer-diary.webp"),
       caption: { zh: "日记上方是长期在做的事，正文里是今天的记录和待办。图中为示例内容。", en: "Long-term projects sit above the diary. The entry holds the day's writing and checklist. Sample content shown." },
@@ -280,6 +324,7 @@ export const projects: Entry[] = [
   },
   {
     slug: "agent-workspace",
+    kind: "solo",
     title: "Agent workspace",
     role: { zh: "个人 Agent 工作环境 · 自己用 · 也在改", en: "My own agent setup · in daily use · still changing" },
     time: NOW("2026.07"),

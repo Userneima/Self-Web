@@ -6,6 +6,7 @@ import { allEntries, type DetailSection, type Screenshot } from "@/content/resum
 import { showStory } from "@/content/story";
 import { SoundToggle } from "@/lib/audio";
 import { LangToggle, useLang, usePageTitle } from "@/lib/lang";
+import DailyBriefDiagram from "./DailyBriefDiagram";
 import NoteGenerationDiagram from "./NoteGenerationDiagram";
 import TaskCarryoverDiagram from "./TaskCarryoverDiagram";
 
@@ -218,6 +219,7 @@ function DetailSectionBody({ section }: { section: DetailSection }) {
       </div>
       {section.diagram === "note-generation" && <NoteGenerationDiagram />}
       {section.diagram === "task-carryover" && <TaskCarryoverDiagram />}
+      {section.diagram === "daily-brief" && <DailyBriefDiagram />}
       {section.image && <ScreenshotFigure image={section.image} className="mt-6" lazy />}
     </>
   );

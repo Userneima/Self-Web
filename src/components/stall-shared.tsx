@@ -4,7 +4,7 @@
 // used when WebGL isn't available) and the 3D one (stall3d/Stall3D.tsx).
 
 import Link from "next/link";
-import { projects } from "@/content/resume";
+import { entryKindLabel, experience, projects, type EntryKind } from "@/content/resume";
 import { SoundToggle, createAudio, sizzle, stampThud, woodTap } from "@/lib/audio";
 import { LangToggle, useLang, type T } from "@/lib/lang";
 import { showStory } from "@/content/story";
@@ -25,6 +25,7 @@ export const menuItems: { label: T; href: string }[] = [
 // 9 wells accommodate up to 9 projects automatically as projects are added.
 export type BallData = {
   slug?: string;
+  kind?: EntryKind;
   title?: string;
   role?: T;
   preview?: T;
@@ -52,12 +53,16 @@ const PROJECT_FILL_ORDER: [0 | 1, number][] = [
   [1, 4],
 ];
 
+const stallEntries = [...projects, ...experience];
+export const stallEntries2D = [...experience, ...projects];
+
 const slotByKey = new Map<string, BallData>();
-projects.forEach((p, idx) => {
+stallEntries.forEach((p, idx) => {
   const target = PROJECT_FILL_ORDER[idx];
   if (!target) return;
   slotByKey.set(`${target[0]}-${target[1]}`, {
     slug: p.slug,
+    kind: p.kind,
     title: p.title,
     role: p.role,
     preview: p.preview,
@@ -249,8 +254,17 @@ export function StallFooter({
 }
 
 /** Tactile paper menu card anchored above the hovered/selected ball. */
-export function BallLabel({ ball, className = "" }: { ball: BallData; className?: string }) {
-  const { t } = useLang();
+export function BallLabel({
+  ball,
+  className = "",
+  translate,
+}: {
+  ball: BallData;
+  className?: string;
+  translate?: (x: T) => string;
+}) {
+  const { t: langT } = useLang();
+  const t = translate ?? langT;
   return (
     <div
       className={
@@ -260,9 +274,27 @@ export function BallLabel({ ball, className = "" }: { ball: BallData; className?
     >
       {ball.slug ? (
         <>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <p className="font-serif-zh text-[17px] font-medium leading-tight text-[#171310]">{ball.title}</p>
-            <span className="h-2 w-2 shrink-0 rounded-full bg-[#d48436]" aria-hidden />
+            {ball.kind && (
+              <span
+                className={
+                  "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-medium " +
+                  (ball.kind === "internship"
+                    ? "border-[#bfd0dc] bg-[#edf4f8] text-[#2c536d]"
+                    : "border-[#e4c392] bg-[#fbf1df] text-[#8d4f14]")
+                }
+              >
+                <span
+                  aria-hidden
+                  className={
+                    "size-1.5 rounded-full " +
+                    (ball.kind === "internship" ? "bg-[#3f789d]" : "bg-[#d48436]")
+                  }
+                />
+                {t(entryKindLabel[ball.kind])}
+              </span>
+            )}
           </div>
           {ball.preview && (
             <p className="mt-1.5 text-[12.5px] leading-[1.6] text-[#575046]">{t(ball.preview)}</p>
