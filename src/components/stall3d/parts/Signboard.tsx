@@ -13,7 +13,7 @@ import { useHoverCursor } from "../cursor";
 // hooded brass sign lamp. Clicking it pushes the camera in and opens the resume.
 export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) => void }) {
   const cursor = useHoverCursor();
-  const { t, font, lang, reduce, isDay } = useScene();
+  const { t, font, signboardFont, lang, reduce, isDay } = useScene();
   const [hover, setHover] = useState(false);
   const group = useRef<THREE.Group>(null);
   const faceMat = useRef<THREE.MeshStandardMaterial>(null);
@@ -21,6 +21,12 @@ export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) =>
   const y = ridgeY + S.y;
   const aspect = S.width / S.height;
   const canvasH = Math.round(1024 / aspect);
+  const displayFont =
+    signboardFont === "serif"
+      ? font
+      : lang === "zh"
+        ? '"Ma Shan Zheng", serif'
+        : '"Kaushan Script", serif';
 
   const frameWood = useMemo(() => woodPBR(colors.woodDark, 3, [1.5, 1], 73, true), []);
   const face = useMemo(
@@ -30,19 +36,20 @@ export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) =>
         bg: colors.plate,
         style: "plate",
         border: colors.plateBorder,
-        font,
+        font: displayFont,
+        seal: lang === "zh" ? { text: "烧", font: displayFont } : undefined,
         lines: [
           {
             text: t(S.title),
-            size: lang === "zh" ? 174 : 148,
-            y: Math.round(canvasH * 0.51),
+            size: lang === "zh" ? 196 : 164,
+            y: Math.round(canvasH * 0.52),
             color: colors.plateText,
-            weight: 600,
-            spacing: lang === "zh" ? 28 : 4,
+            weight: 400,
+            spacing: lang === "zh" ? 30 : 4,
           },
         ],
       }),
-    [aspect, canvasH, t, font, lang],
+    [aspect, canvasH, t, displayFont, lang],
   );
 
   useFrame((_, dt) => {

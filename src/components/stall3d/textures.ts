@@ -582,6 +582,7 @@ export function textTexture(opts: {
   style?: "plate" | "chalk";
   border?: string;
   dashedRuleY?: number;
+  seal?: { text: string; font?: string; color?: string };
 }) {
   const key = `text2:${JSON.stringify(opts)}`;
   if (cache.has(key)) return cache.get(key)!;
@@ -645,7 +646,8 @@ export function textTexture(opts: {
 
   g.textAlign = "center";
   g.textBaseline = "middle";
-  for (const l of opts.lines) {
+  for (let idx = 0; idx < opts.lines.length; idx += 1) {
+    const l = opts.lines[idx];
     if (l.highlight && opts.style === "chalk") {
       // Soft chalk highlight pill & underline behind hovered menu row.
       g.fillStyle = "rgba(248,201,115,0.1)";
@@ -658,7 +660,31 @@ export function textTexture(opts: {
     if ("letterSpacing" in g) {
       (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${l.spacing ?? 0}px`;
     }
-    g.fillText(l.text, w / 2, l.y);
+    const drawSeal = idx === 0 && opts.seal;
+    const textX = drawSeal ? w / 2 - 22 : w / 2;
+    g.fillText(l.text, textX, l.y);
+
+    if (drawSeal && opts.seal) {
+      const m = g.measureText(l.text);
+      const sealX = Math.min(w - 92, textX + m.width * 0.5 + 48);
+      const sealY = l.y + 4;
+      const sealColor = opts.seal.color ?? "rgba(178, 42, 26, 0.90)";
+      g.save();
+      g.translate(sealX, sealY);
+      g.rotate(-0.14);
+      g.strokeStyle = sealColor;
+      g.lineWidth = 4.2;
+      g.beginPath();
+      g.arc(0, 0, 30, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = sealColor;
+      g.font = `400 34px ${opts.seal.font ?? opts.font}`;
+      if ("letterSpacing" in g) {
+        (g as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "0px";
+      }
+      g.fillText(opts.seal.text, 0, 1);
+      g.restore();
+    }
 
     if (l.highlight && opts.style === "chalk") {
       const m = g.measureText(l.text);

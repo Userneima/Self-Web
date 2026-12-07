@@ -25,6 +25,7 @@ import { useReducedMotion } from "@/lib/reducedMotion";
 import { flavorBySlug } from "./config";
 import { slotPosition } from "./parts/Griddle";
 import { resetHoverCursor } from "./cursor";
+import "./signboard-fonts.css";
 import {
   getCelestialProgress,
   getLocalHours,
@@ -67,6 +68,7 @@ export default function Stall3D() {
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
   const [font, setFont] = useState("serif");
+  const [signboardFont, setSignboardFont] = useState("serif");
   const [hover, setHover] = useState<number | null>(null);
   const [view, setView] = useState<StallView>("overview");
   const [zoomTo, setZoomTo] = useState<THREE.Vector3 | null>(null);
@@ -123,6 +125,7 @@ export default function Stall3D() {
     const family = getComputedStyle(el).fontFamily;
     if (!document.fonts?.load) {
       setFont(family); // no Font Loading API: draw with whatever has loaded
+      setSignboardFont('"Ma Shan Zheng", "Kaushan Script", serif');
       return;
     }
     const sampleZh = "章鱼烧作品今日菜单简历联系我";
@@ -132,9 +135,14 @@ export default function Stall3D() {
       document.fonts.load(`500 64px ${family}`, sampleZh),
       document.fonts.load(`600 64px ${family}`, sampleEn),
       document.fonts.load(`500 64px ${family}`, sampleEn),
+      document.fonts.load('400 120px "Ma Shan Zheng"', "章鱼烧"),
+      document.fonts.load('400 120px "Kaushan Script"', "Takoyaki"),
     ])
       .catch(() => undefined)
-      .then(() => setFont(family));
+      .then(() => {
+        setFont(family);
+        setSignboardFont('"Ma Shan Zheng", "Kaushan Script", serif');
+      });
   }, [webgl]);
 
   const isDay = mode === "day";
@@ -177,8 +185,8 @@ export default function Stall3D() {
     [],
   );
   const info = useMemo(
-    () => ({ lang, t, font, reduce, mode, isDay, celestialProgress }),
-    [lang, t, font, reduce, mode, isDay, celestialProgress],
+    () => ({ lang, t, font, signboardFont, reduce, mode, isDay, celestialProgress }),
+    [lang, t, font, signboardFont, reduce, mode, isDay, celestialProgress],
   );
   const handleSceneReady = useCallback(() => setSceneReady(true), []);
 
