@@ -1,36 +1,27 @@
 "use client";
 
-// Pieces both versions of the landing stall share: the 2D SVG one (Stall.tsx,
-// used when WebGL isn't available) and the 3D one (stall3d/Stall3D.tsx).
-
 import Link from "next/link";
-import WarmTooltip, { WarmTooltipGroup } from "@/components/motion/WarmTooltip";
-import { entryKindLabel, experience, projects, type EntryKind } from "@/content/resume";
-import { SoundToggle, createAudio, sizzle, stampThud, woodTap } from "@/lib/audio";
+import { assetPath } from "@/lib/asset";
+import { experience, projects } from "@/content/resume";
+import { SoundToggle } from "@/lib/audio";
 import { LangToggle, useLang, type T } from "@/lib/lang";
-import { showStory } from "@/content/story";
-
-export { createAudio, sizzle, stampThud, woodTap };
 
 export const CONTACT_ACTION = "#contact";
 export type StallView = "overview" | "counter";
 
 export const menuItems: { label: T; href: string }[] = [
   { label: { zh: "简历", en: "Resume" }, href: "/resume" },
-  { label: { zh: "我的故事", en: "My story" }, href: "/story" },
   { label: { zh: "联系我", en: "Contact" }, href: CONTACT_ACTION },
-].filter((m) => showStory || m.href !== "/story");
+];
 
 // Balls on the griddle: 5 columns x 2 rows = 10 wells total.
 // Back-row index 3 is reserved for the octopus chef flipping a ball; the remaining
-// 9 wells accommodate up to 9 projects automatically as projects are added.
+// 9 wells accommodate up to 9 entries automatically as entries are added.
 export type BallData = {
   slug?: string;
-  kind?: EntryKind;
   title?: string;
   role?: T;
   preview?: T;
-  tags?: string[];
 };
 
 export type GriddleSlot = BallData & {
@@ -55,7 +46,6 @@ const PROJECT_FILL_ORDER: [0 | 1, number][] = [
 ];
 
 const stallEntries = [...projects, ...experience];
-export const stallEntries2D = [...experience, ...projects];
 
 const slotByKey = new Map<string, BallData>();
 stallEntries.forEach((p, idx) => {
@@ -63,11 +53,9 @@ stallEntries.forEach((p, idx) => {
   if (!target) return;
   slotByKey.set(`${target[0]}-${target[1]}`, {
     slug: p.slug,
-    kind: p.kind,
     title: p.title,
     role: p.role,
     preview: p.preview,
-    tags: p.tags,
   });
 });
 
@@ -85,25 +73,16 @@ export const griddleSlots: GriddleSlot[] = [
   })),
 ];
 
-export const ballData: BallData[] = griddleSlots.filter((s) => s.row === 0);
-
-export function StallHeader({
-  isDay = false,
-}: {
-  sound?: boolean;
-  onToggleSound?: () => void;
-  isDay?: boolean;
-}) {
+export function StallHeader({ isDay = false }: { isDay?: boolean }) {
   const { t } = useLang();
   return (
     <header className="pointer-events-none relative z-20 flex items-center justify-between px-5 py-4 sm:px-6 sm:py-5 md:px-10">
       {/* pointer-events-none: the bar spans the full width over the 3D sky, and the
           Sun/Moon peak sits under it; only the controls themselves take clicks. */}
-      {/* Logo in place of the name; the name stays for screen readers and search. */}
       <span className="flex items-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/logo.png`}
+          src={assetPath("/images/logo.png")}
           alt=""
           width={44}
           height={44}
@@ -112,28 +91,8 @@ export function StallHeader({
         <span className="sr-only">{t({ zh: "王愉超", en: "Wang Yuchao" })}</span>
       </span>
       <div className="pointer-events-auto flex items-center gap-2.5">
-        <WarmTooltipGroup delay={300} warmWindow={500}>
-          <WarmTooltip
-            side="bottom"
-            size="sm"
-            surfaceColor="#231c15"
-            inkColor="#faf4e8"
-            showFuse={false}
-            content={t({ zh: "背景音乐与音效", en: "BGM & sound" })}
-          >
-            <SoundToggle variant={isDay ? "light" : "dark"} />
-          </WarmTooltip>
-          <WarmTooltip
-            side="bottom"
-            size="sm"
-            surfaceColor="#231c15"
-            inkColor="#faf4e8"
-            showFuse={false}
-            content={t({ zh: "切换中英文", en: "Switch language" })}
-          >
-            <LangToggle variant={isDay ? "light" : "dark"} />
-          </WarmTooltip>
-        </WarmTooltipGroup>
+        <SoundToggle variant={isDay ? "light" : "dark"} />
+        <LangToggle variant={isDay ? "light" : "dark"} />
       </div>
     </header>
   );
@@ -155,52 +114,7 @@ export function StallFooter({
   const { t } = useLang();
   const inCounter = view === "counter";
   return (
-    <footer className="relative z-20 flex flex-col items-center gap-2.5 px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-2 text-center">
-      <p
-        className={
-          "text-[12px] tracking-[0.02em] " +
-          (inCounter
-            ? "rounded-full border px-3.5 py-1 backdrop-blur-md shadow-sm " +
-              (isDay
-                ? "border-[#8c5a28]/25 bg-[#fffaf0]/[0.88] text-[#3e2f20]"
-                : "border-white/15 bg-[#16101d]/80 text-[#f2e8d8]")
-            : isDay
-              ? "text-[#4a3e32]"
-              : "text-[#a59a8e]")
-        }
-      >
-        {inCounter ? (
-          <>
-            <span className="hidden md:inline">
-              {t({
-                zh: "点一颗章鱼烧进详情，点空白或按 Esc 退回全景",
-                en: "Click a takoyaki to view, or click outside / Esc for full stall",
-              })}
-            </span>
-            <span className="md:hidden">
-              {t({ zh: "点铁板上的作品或下方标签查看详情", en: "Tap a takoyaki or chip below to open" })}
-            </span>
-          </>
-        ) : onToggleView ? (
-          <>
-            <span className="hidden md:inline">
-              {t({ zh: "悬停铁板上的作品，或拉近到板前查看", en: "Hover over the griddle, or step up to the counter" })}
-            </span>
-            <span className="md:hidden">
-              {t({ zh: "点铁板上的一颗看看，或拉近到板前", en: "Tap the griddle, or step up to the counter" })}
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="hidden md:inline">
-              {t({ zh: "悬停铁板上的作品，点招牌进简历", en: "Hover over the griddle, or click the sign for my resume" })}
-            </span>
-            <span className="md:hidden">
-              {t({ zh: "点铁板上的一颗看看，点招牌进简历", en: "Tap one on the griddle, or tap the sign for resume" })}
-            </span>
-          </>
-        )}
-      </p>
+    <footer className="relative z-20 flex flex-col items-center gap-2 px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-2 text-center">
       <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:gap-x-4">
         {onToggleView && (
           <button
@@ -214,7 +128,7 @@ export function StallFooter({
                   ? "border-[#8c5a28]/70 bg-[#fff3da]/95 text-[#4a2b0d] shadow-sm hover:bg-[#ffe9be]"
                   : "border-[#e6b36c]/75 bg-[#2e1e15]/90 text-[#ffe0ad] shadow-sm hover:border-[#f0c784] hover:bg-[#3a2519]"
                 : isDay
-                  ? "border-[#5a4834]/30 bg-[#fffaf0]/80 text-[#3f3123] hover:border-[#8c5a28]/65 hover:bg-[#fffaf0] hover:text-[#1f160d]"
+                  ? "border-[#5a4834]/30 bg-[#fffaf0]/85 text-[#3f3123] hover:border-[#8c5a28]/65 hover:bg-[#fffaf0] hover:text-[#1f160d]"
                   : "border-white/20 bg-[#1a1322]/65 text-[#ede5d8] hover:border-[#e6b36c]/60 hover:bg-[#241a29]/85 hover:text-[#fff6e8]")
             }
           >
@@ -244,111 +158,76 @@ export function StallFooter({
               : "border-[#e6b36c]/35 bg-[#1f1520]/65 text-[#f2c37c] hover:border-[#e6b36c]/75 hover:bg-[#2a1b24]/85 hover:text-[#ffe0ad]")
           }
         >
-          <span>{t({ zh: "直接看简历", en: "View resume" })}</span>
-          <span aria-hidden className="transition-transform duration-200 group-hover:translate-x-0.5">
-            →
-          </span>
+          <span>{t({ zh: "简历", en: "Resume" })}</span>
+          <span aria-hidden>→</span>
         </Link>
-        {/* On narrow screens the 3D menu board is hidden, so its other entries sit cleanly alongside. */}
-        <div
-          className={`flex items-center gap-4 text-[13px] ${isDay ? "text-[#3f3328]" : "text-[#d6cec1]"} ${showMenuLinks}`}
-        >
-          {showStory && (
-            <>
-              <Link href="/story" className={`link-draw py-1.5 ${isDay ? "hover:text-[#1c140e]" : "hover:text-[#fff6e8]"}`}>
-                {t({ zh: "我的故事", en: "My story" })}
-              </Link>
-              <span aria-hidden className={isDay ? "text-black/20" : "text-white/20"}>·</span>
-            </>
-          )}
+        {/* On narrow screens the 3D menu board is hidden, so Contact sits alongside. */}
+        {onOpenContact && (
           <button
             type="button"
             onClick={onOpenContact}
-            className={`link-draw py-1.5 ${isDay ? "hover:text-[#1c140e]" : "hover:text-[#fff6e8]"}`}
+            className={`link-draw py-1.5 text-[13px] ${isDay ? "text-[#3f3328] hover:text-[#1c140e]" : "text-[#d6cec1] hover:text-[#fff6e8]"} ${showMenuLinks}`}
           >
             {t({ zh: "联系我", en: "Contact" })}
           </button>
-        </div>
+        )}
       </div>
     </footer>
   );
 }
 
-/** Tactile paper menu card anchored above the hovered/selected ball. */
+/** Tactile paper card anchored above the hovered/selected ball. */
 export function BallLabel({
   ball,
   className = "",
   translate,
+  onOpen,
 }: {
   ball: BallData;
   className?: string;
   translate?: (x: T) => string;
+  onOpen?: () => void;
 }) {
   const { t: langT } = useLang();
   const t = translate ?? langT;
-  return (
-    <div
-      className={
-        "w-[min(276px,80vw)] rounded-2xl border border-[#e5dac6] bg-[#fdfbf6]/95 px-4 py-3.5 text-left text-[#1d1915] shadow-[0_22px_45px_-14px_rgba(8,4,14,0.78)] backdrop-blur-md " +
-        className
-      }
-    >
-      {ball.slug ? (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <p className="font-serif-zh text-[17px] font-medium leading-tight text-[#171310]">{ball.title}</p>
-            {ball.kind && (
-              <span
-                className={
-                  "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10.5px] font-medium " +
-                  (ball.kind === "internship"
-                    ? "border-[#bfd0dc] bg-[#edf4f8] text-[#2c536d]"
-                    : "border-[#e4c392] bg-[#fbf1df] text-[#8d4f14]")
-                }
-              >
-                <span
-                  aria-hidden
-                  className={
-                    "size-1.5 rounded-full " +
-                    (ball.kind === "internship" ? "bg-[#3f789d]" : "bg-[#d48436]")
-                  }
-                />
-                {t(entryKindLabel[ball.kind])}
-              </span>
-            )}
-          </div>
-          {ball.preview && (
-            <p className="mt-1.5 text-[12.5px] leading-[1.6] text-[#575046]">{t(ball.preview)}</p>
-          )}
-          {ball.tags && ball.tags.length > 0 && (
-            <div className="mt-2.5 flex flex-wrap gap-1">
-              {ball.tags.slice(0, 4).map((tag) => (
-                <span
-                  key={tag}
-                  className="font-mono-ui rounded-full bg-[#f2eadc] px-2 py-0.5 text-[10.5px] text-[#7b5224]"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-          )}
-          <p className="mt-2.5 text-[11.5px] font-medium text-[#b5671e]">
-            <span className="[@media(hover:none)]:hidden">
-              {t({ zh: "点一下查看详情 →", en: "Click to view details →" })}
-            </span>
-            <span className="[@media(hover:hover)]:hidden">
-              {t({ zh: "再点一次打开 →", en: "Tap again to open →" })}
-            </span>
-          </p>
-        </>
-      ) : (
-        <div className="flex items-center gap-2.5 py-0.5">
-          <span className="h-2 w-2 shrink-0 rounded-full border border-[#c88d4c] bg-[#f4dfa8]" aria-hidden />
-          <p className="text-[13px] text-[#5a5146]">
-            {t({ zh: "还在烤，下一个作品。", en: "Still cooking. Next project." })}
-          </p>
-        </div>
+  const cardClass =
+    "w-[min(264px,80vw)] rounded-xl border border-[#e5dac6] bg-[#fdfbf6]/95 px-4 py-3 text-left text-[#1d1915] shadow-[0_18px_40px_-14px_rgba(8,4,14,0.72)] backdrop-blur-md " +
+    className;
+
+  if (!ball.slug) {
+    return (
+      <div className={cardClass}>
+        <p className="text-[13px] text-[#5a5146]">{t({ zh: "还在烤", en: "Cooking" })}</p>
+      </div>
+    );
+  }
+
+  const content = (
+    <>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="font-serif-zh text-[16.5px] font-semibold leading-tight text-[#171310]">{ball.title}</p>
+        <span aria-hidden className="text-[13px] text-[#c13b2a]">↗</span>
+      </div>
+      {ball.preview && (
+        <p className="mt-1.5 text-[12.5px] leading-[1.6] text-[#575046]">{t(ball.preview)}</p>
       )}
-    </div>
+    </>
   );
+
+  if (onOpen) {
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpen();
+        }}
+        className={`${cardClass} pointer-events-none transition-colors hover:border-[#c99a5d] [@media(hover:none)]:pointer-events-auto`}
+      >
+        {content}
+      </button>
+    );
+  }
+
+  return <div className={cardClass}>{content}</div>;
 }

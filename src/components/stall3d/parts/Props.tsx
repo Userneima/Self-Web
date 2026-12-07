@@ -16,10 +16,12 @@ export function FrontPlate({ onClick }: { onClick?: () => void }) {
   const { t, font, lang } = useScene();
   const cursor = useHoverCursor();
   const frameWood = useMemo(() => woodPBR(colors.woodDark, 3, [1, 1], 89, true), []);
+  const aspect = P.width / P.height;
+  const canvasH = Math.round(1024 / aspect);
   const face = useMemo(
     () =>
       textTexture({
-        aspect: P.width / P.height,
+        aspect,
         bg: colors.plate,
         style: "plate",
         border: colors.plateBorder,
@@ -27,23 +29,15 @@ export function FrontPlate({ onClick }: { onClick?: () => void }) {
         lines: [
           {
             text: t(P.title),
-            size: lang === "zh" ? 124 : 92,
-            y: 172,
+            size: lang === "zh" ? 168 : 136,
+            y: Math.round(canvasH * 0.52),
             color: colors.plateText,
             weight: 600,
-            spacing: lang === "zh" ? 12 : 1,
-          },
-          {
-            text: t(P.subtitle),
-            size: lang === "zh" ? 50 : 46,
-            y: 320,
-            color: colors.plateSubText,
-            weight: 500,
-            spacing: lang === "zh" ? 4 : 0.5,
+            spacing: lang === "zh" ? 20 : 2,
           },
         ],
       }),
-    [t, font, lang],
+    [aspect, canvasH, t, font, lang],
   );
 
   return (

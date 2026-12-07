@@ -6,12 +6,12 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { StallView } from "@/components/stall-shared";
-import { octopusChef as O } from "../config";
+import { assetPath } from "@/lib/asset";
+import { getChefFlipState, octopusChef as O } from "../config";
 import { useScene } from "../context";
 import { useHoverCursor } from "../cursor";
 
-const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const MODEL_URL = `${BASE_PATH}/models/octopus-chef.glb`;
+const MODEL_URL = assetPath("/models/octopus-chef.glb");
 
 function waveAmount(react: number, reduce: boolean, cycles = 4) {
   if (reduce) return 0.12 * Math.sin(react * Math.PI);
@@ -58,6 +58,12 @@ function OctopusChefModel({
   const scratchQuat = useRef(new THREE.Quaternion());
   const scratchFl1Quat = useRef(new THREE.Quaternion());
   const fl1RestLocalAxis = useRef(new THREE.Vector3(0, 0, 1));
+  const headRestQuat = useRef(new THREE.Quaternion());
+  const bodyRestQuat = useRef(new THREE.Quaternion());
+  const smoothedHeadQuat = useRef(new THREE.Quaternion());
+  const smoothedBodyQuat = useRef(new THREE.Quaternion());
+  const targetHeadQuat = useRef(new THREE.Quaternion());
+  const targetBodyQuat = useRef(new THREE.Quaternion());
 
   const { scene, animations } = useGLTF(MODEL_URL);
   const clonedScene = useMemo(() => cloneSkeleton(scene), [scene]);
@@ -124,10 +130,20 @@ function OctopusChefModel({
     flipAction.setLoop(THREE.LoopRepeat, Infinity);
     flipAction.play();
     flipAction.paused = true;
+    flipAction.time = 0;
+    mixer.update(0);
+    if (handles.head) {
+      headRestQuat.current.copy(handles.head.quaternion);
+      smoothedHeadQuat.current.copy(handles.head.quaternion);
+    }
+    if (handles.body) {
+      bodyRestQuat.current.copy(handles.body.quaternion);
+      smoothedBodyQuat.current.copy(handles.body.quaternion);
+    }
     return () => {
       flipAction.stop();
     };
-  }, [actions]);
+  }, [actions, handles, mixer]);
 
   // Play a warm greeting nod + wave whenever stepping up into Counter View.
   useEffect(() => {
@@ -139,15 +155,29 @@ function OctopusChefModel({
 
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime;
+    const safeDt = Math.min(dt, 0.05);
     clockRef.current = t;
 
-    // 1. Evaluate skeletal FlipCycle clip at exact shared clock phase so pick & griddle ball stay locked.
+    // 1. Evaluate skeletal FlipCycle clip on the shared calm period (5.5s idle + 2.3s flip) and soften snaps.
     const flipAction = actions["FlipCycle"];
-    const flipPhase = (t % O.flipCycleSeconds) / O.flipCycleSeconds;
+    const flipState = getChefFlipState(t);
     if (flipAction) {
-      const dur = flipAction.getClip().duration || O.flipCycleSeconds;
-      flipAction.time = reduce ? 0 : flipPhase * dur;
+      const dur = flipAction.getClip().duration || O.flipDuration;
+      flipAction.time = reduce || !flipState.active ? 0 : flipState.phase * dur;
       mixer.update(0);
+    }
+
+    if (handles.body) {
+      targetBodyQuat.current.copy(bodyRestQuat.current).slerp(handles.body.quaternion, 0.55);
+      if (reduce) smoothedBodyQuat.current.copy(bodyRestQuat.current);
+      else smoothedBodyQuat.current.slerp(targetBodyQuat.current, Math.min(1, safeDt * 6.5));
+      handles.body.quaternion.copy(smoothedBodyQuat.current);
+    }
+    if (handles.head) {
+      targetHeadQuat.current.copy(headRestQuat.current).slerp(handles.head.quaternion, 0.42);
+      if (reduce) smoothedHeadQuat.current.copy(headRestQuat.current);
+      else smoothedHeadQuat.current.slerp(targetHeadQuat.current, Math.min(1, safeDt * 5.2));
+      handles.head.quaternion.copy(smoothedHeadQuat.current);
     }
 
     let react = 0;
@@ -206,12 +236,12 @@ function OctopusChefModel({
       rootRef.current.rotation.z = rotZ;
     }
 
-    // 3. Autonomous look & interactive gaze offset blended on top of Head bone animation.
-    const slowPhase = (t % 11) / 11;
-    const isWinking = !reduce && react === 0 && greet === 0 && !hoverPos && slowPhase > 0.78 && slowPhase < 0.84;
+    // 3. Calm autonomous gaze without abrupt idle-end head dips, blended gently on Head.
+    const slowPhase = (t % 18) / 18;
+    const isWinking = !reduce && react === 0 && greet === 0 && !hoverPos && slowPhase > 0.72 && slowPhase < 0.76;
 
-    let desiredYaw = 0.03;
-    let desiredPitch = 0.02;
+    let desiredYaw = 0.02;
+    let desiredPitch = 0.015;
     if (!reduce) {
       if (hoverPos) {
         const dx = hoverPos[0] - O.position[0];
@@ -222,22 +252,24 @@ function OctopusChefModel({
         desiredYaw = reactionKind.current === 1 ? 0 : Math.sin(react * Math.PI * 3) * 0.16;
         desiredPitch = -0.05;
       } else if (greet > 0) {
-        desiredYaw = Math.sin(greet * Math.PI * 2) * 0.12;
-        desiredPitch = -0.08 * Math.sin(greet * Math.PI);
+        desiredYaw = Math.sin(greet * Math.PI * 2) * 0.10;
+        desiredPitch = -0.04 * Math.sin(greet * Math.PI);
       } else {
-        const scanYaw = slowPhase > 0.14 && slowPhase < 0.42 ? Math.sin(((slowPhase - 0.14) / 0.28) * Math.PI * 2) * 0.14 : 0;
-        const glanceUp = slowPhase > 0.76 && slowPhase < 0.9 ? -0.10 * Math.sin(((slowPhase - 0.76) / 0.14) * Math.PI) : 0;
+        const scanYaw =
+          slowPhase > 0.16 && slowPhase < 0.36 && !flipState.active
+            ? Math.sin(((slowPhase - 0.16) / 0.2) * Math.PI * 2) * 0.08
+            : 0;
         const pointerYaw = view === "counter" ? THREE.MathUtils.clamp(pointer.x * 0.16, -0.16, 0.16) : 0;
         const pointerPitch = view === "counter" ? THREE.MathUtils.clamp(-pointer.y * 0.09, -0.09, 0.09) : 0;
-        desiredYaw = 0.02 + Math.sin(t * 1.05) * 0.035 + scanYaw + pointerYaw;
-        desiredPitch = 0.02 + glanceUp + pointerPitch;
+        desiredYaw = 0.02 + Math.sin(t * 0.72) * 0.022 + scanYaw + pointerYaw;
+        desiredPitch = 0.015 + pointerPitch;
       }
     } else {
       desiredYaw = 0;
       desiredPitch = 0;
     }
 
-    const gk = reduce ? 1 : Math.min(1, dt * 7.5);
+    const gk = reduce ? 1 : Math.min(1, safeDt * 7.5);
     gazeYaw.current += (desiredYaw - gazeYaw.current) * gk;
     gazePitch.current += (desiredPitch - gazePitch.current) * gk;
 
@@ -250,7 +282,7 @@ function OctopusChefModel({
 
     // 4. Expressive extra wave on front-left curling tentacle for greet, hover & click reactions.
     if (handles.fl1 && !reduce) {
-      const flourish = slowPhase > 0.54 && slowPhase < 0.7 ? Math.sin(((slowPhase - 0.54) / 0.16) * Math.PI) * 0.16 : 0;
+      const flourish = slowPhase > 0.44 && slowPhase < 0.54 ? Math.sin(((slowPhase - 0.44) / 0.1) * Math.PI) * 0.09 : 0;
       const hoverPresent = hoverPos && hoverPos[0] <= 0.15 ? 0.14 : 0;
       const greetWave = greet > 0 ? Math.sin(greet * Math.PI * 3) * 0.24 * (1 - greet * 0.35) + 0.12 * Math.sin(greet * Math.PI) : 0;
       const reactWave = react > 0 ? waveAmount(react, reduce, reactionKind.current === 2 ? 6 : 4) : 0;

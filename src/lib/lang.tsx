@@ -1,7 +1,6 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import RubberSegment from "@/components/motion/RubberSegment";
 
 // Chinese and English live side by side in the content files as { zh, en }.
 // The page is exported in Chinese; on load we switch to English if the visitor
@@ -61,43 +60,57 @@ export function usePageTitle(title: T) {
   }, [next]);
 }
 
+const LANG_OPTIONS: { value: Lang; label: string }[] = [
+  { value: "zh", label: "中" },
+  { value: "en", label: "EN" },
+];
+
 export function LangToggle({
   variant = "dark",
   className = "",
-  "aria-describedby": ariaDescribedBy,
 }: {
   variant?: "dark" | "light";
   className?: string;
-  "aria-describedby"?: string;
 }) {
   const { lang, setLang } = useLang();
   const isLight = variant === "light";
+
   return (
-    <RubberSegment
-      items={[
-        { value: "zh", label: "中" },
-        { value: "en", label: "EN" },
-      ]}
-      value={lang}
-      onChange={(v) => setLang(v as Lang)}
-      size="sm"
-      radius={999}
-      inset={2}
-      equalSlots
-      stretch={75}
-      squash={2}
-      draggable={false}
+    <div
+      role="radiogroup"
       aria-label={lang === "zh" ? "切换语言" : "Switch language"}
-      aria-describedby={ariaDescribedBy}
-      trackColor={isLight ? "rgba(235, 224, 204, 0.85)" : "rgba(20, 14, 26, 0.72)"}
-      thumbColor={isLight ? "#fffdf8" : "rgba(230, 179, 108, 0.24)"}
-      textColor={isLight ? "#7c7061" : "#b8afa2"}
-      activeTextColor={isLight ? "#1c1814" : "#fff6e8"}
       className={
-        "border " +
-        (isLight ? "border-[#dfd2bc] " : "border-white/25 backdrop-blur-sm ") +
-        className
+        "inline-flex h-8 items-center rounded-full border p-[2px] transition-colors duration-150 " +
+        (isLight
+          ? "border-[#dfd2bc] bg-[#efe6d4]/90"
+          : "border-white/25 bg-[#140e1a]/70 backdrop-blur-sm") +
+        (className ? ` ${className}` : "")
       }
-    />
+    >
+      {LANG_OPTIONS.map((opt) => {
+        const active = lang === opt.value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => setLang(opt.value)}
+            className={
+              "inline-flex h-[26px] min-w-[30px] items-center justify-center rounded-full px-2 text-[11.5px] font-medium transition-colors duration-150 " +
+              (active
+                ? isLight
+                  ? "bg-[#fffdf8] text-[#1c1814] shadow-sm"
+                  : "bg-[#e6b36c]/25 text-[#fff6e8]"
+                : isLight
+                  ? "text-[#786c5c] hover:text-[#1c1814]"
+                  : "text-[#b8afa2] hover:text-[#fff6e8]")
+            }
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }

@@ -7,9 +7,8 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import * as THREE from "three";
-import Stall from "@/components/Stall";
+import StallFallback from "@/components/StallFallback";
 import ContactCardModal from "@/components/ContactCardModal";
 import {
   BallLabel,
@@ -22,6 +21,8 @@ import {
 } from "@/components/stall-shared";
 import { useAudio } from "@/lib/audio";
 import { useLang, usePageTitle } from "@/lib/lang";
+import { useReducedMotion } from "@/lib/reducedMotion";
+import { flavorBySlug } from "./config";
 import { slotPosition } from "./parts/Griddle";
 import { resetHoverCursor } from "./cursor";
 import {
@@ -62,7 +63,7 @@ function hasWebGL() {
 export default function Stall3D() {
   const router = useRouter();
   const { lang, t } = useLang();
-  const reduce = Boolean(useReducedMotion());
+  const reduce = useReducedMotion();
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const [sceneReady, setSceneReady] = useState(false);
   const [font, setFont] = useState("serif");
@@ -72,7 +73,7 @@ export default function Stall3D() {
   const [contactOpen, setContactOpen] = useState(false);
   const [mode, setMode] = useState<DayNightMode>("night");
   const [realHours, setRealHours] = useState<number>(21);
-  const { sound, setMood, audioRef: audio, playSizzle, playWoodTap } = useAudio();
+  const { setMood, playSizzle, playWoodTap } = useAudio();
   const manual = useRef(false);
   const timer = useRef<number | null>(null);
   // Ball a touch tap has already opened the label for (see tapBall).
@@ -124,8 +125,8 @@ export default function Stall3D() {
       setFont(family); // no Font Loading API: draw with whatever has loaded
       return;
     }
-    const sampleZh = "章鱼烧来个丸子看看我都搓过啥今日菜单我故事联系简历";
-    const sampleEn = "Takoyaki Try a takoyaki See what I've built MENU Resume My story Contact";
+    const sampleZh = "章鱼烧作品今日菜单简历联系我";
+    const sampleEn = "Takoyaki Works MENU Resume Contact";
     Promise.all([
       document.fonts.load(`600 64px ${family}`, sampleZh),
       document.fonts.load(`500 64px ${family}`, sampleZh),
@@ -266,7 +267,7 @@ export default function Stall3D() {
     go(`/p/${b.slug}`, at);
   }
 
-  if (webgl === false) return <Stall />;
+  if (webgl === false) return <StallFallback />;
 
   return (
     <main
@@ -320,7 +321,22 @@ export default function Stall3D() {
               view={view}
               balls={balls}
               hover={hover}
-              label={hover !== null && griddleSlots[hover] ? <BallLabel ball={griddleSlots[hover]} translate={t} /> : null}
+              label={
+                hover !== null && griddleSlots[hover] ? (
+                  <BallLabel
+                    ball={griddleSlots[hover]}
+                    translate={t}
+                    onOpen={
+                      griddleSlots[hover].slug
+                        ? () => {
+                            const s = griddleSlots[hover]!;
+                            go(`/p/${s.slug}`, new THREE.Vector3(...slotPosition(s.row, s.col)));
+                          }
+                        : undefined
+                    }
+                  />
+                ) : null
+              }
               menu={menuItems}
               zoomTo={zoomTo}
               onHover={(i) => {
@@ -412,16 +428,7 @@ export default function Stall3D() {
         >
           {cookedSlots.map(({ slot, idx }) => {
             const active = hover === idx;
-            const flavorDotColor =
-              slot.slug === "skardi"
-                ? "#c83c26"
-                : slot.slug === "fluentflow"
-                  ? "#e87863"
-                  : slot.slug === "glimmer"
-                    ? "#eab032"
-                    : slot.slug === "agent-workspace"
-                      ? "#79a84f"
-                      : "#d4843a";
+            const flavorDotColor = (slot.slug && flavorBySlug[slot.slug]?.dot) || "#d4843a";
             return (
               <button
                 key={slot.slug}
@@ -463,19 +470,12 @@ export default function Stall3D() {
         }}
       />
 
-      <ContactCardModal open={contactOpen} onClose={closeContact} isDay={isDay} sound={sound} audioRef={audio} />
+      <ContactCardModal open={contactOpen} onClose={closeContact} isDay={isDay} />
 
       {/* Fade gently into the destination page's warm paper tone at the end of the camera push-in. */}
-      <AnimatePresence>
-        {zoomTo && (
-          <motion.div
-            className="pointer-events-none fixed inset-0 z-50 bg-[#fcfaf5]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.4, delay: 0.45 }}
-          />
-        )}
-      </AnimatePresence>
+      {zoomTo && (
+        <div className="pointer-events-none fixed inset-0 z-50 bg-[#faf6ee] opacity-0 animate-[fade-to-paper_400ms_ease_450ms_forwards]" />
+      )}
     </main>
   );
 }

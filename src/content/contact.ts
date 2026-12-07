@@ -32,14 +32,10 @@ export type ContactProfile = {
   name: T;
   role: T;
   email: string;
-  wechatId: string | null;
-  // Set to "/images/wechat-qr.png" once the image is added to public/images/wechat-qr.png.
-  wechatQr: string | null;
-  xiaohongshuQr: string | null;
-  // Intentionally left null on a public site unless explicitly added later.
-  phone: string | null;
+  wechatId: string;
+  wechatQr: string;
+  xiaohongshuQr: string;
   website: string;
-  backNote: T;
 };
 
 export const contactProfile: ContactProfile = {
@@ -49,12 +45,7 @@ export const contactProfile: ContactProfile = {
   wechatId: "Mixwyc",
   wechatQr: "/images/wechat-qr.png",
   xiaohongshuQr: "/images/xiaohongshu-qr.jpg",
-  phone: null,
   website: "https://yuchao.tech",
-  backNote: {
-    zh: "聊聊 AI 产品、开源，或一起做点有意思的东西。",
-    en: "Always up to chat about AI products, open source, or building something new.",
-  },
 };
 
 /** Generate a standards-compliant CRLF vCard 3.0 payload for "Save contact". */
@@ -68,7 +59,6 @@ export function buildVCard(): string {
     "NICKNAME:章鱼烧",
     "TITLE:AI Product Manager",
     `EMAIL;TYPE=INTERNET:${contactProfile.email}`,
-    ...(contactProfile.phone ? [`TEL;TYPE=CELL:${contactProfile.phone}`] : []),
     ...(contactProfile.wechatId ? [`X-SOCIALPROFILE;TYPE=wechat:${contactProfile.wechatId}`] : []),
     "ADR;TYPE=HOME:;;;Hangzhou;;;China",
     `URL:${contactProfile.website}`,

@@ -4,29 +4,17 @@ import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RoundedBox, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
-import { colors, counterTop, griddle as G, octopusChef as O, takoyaki as K } from "../config";
+import { assetPath } from "@/lib/asset";
+import { colors, counterTop, flavorBySlug, getChefFlipState, griddle as G, takoyaki as K } from "../config";
 import { useScene } from "../context";
 import { castIronPBR } from "../textures";
 import { useHoverCursor } from "../cursor";
 
 import type { StallView } from "@/components/stall-shared";
 
-const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const TAKOYAKI_MODEL_URL = `${BASE_PATH}/models/takoyaki-balls.glb`;
+const TAKOYAKI_MODEL_URL = assetPath("/models/takoyaki-balls.glb");
 
-const FLAVOR_BY_SLUG: Record<string, string> = {
-  skardi: "Ball_Skardi",
-  fluentflow: "Ball_FluentFlow",
-  glimmer: "Ball_Glimmer",
-  "agent-workspace": "Ball_AgentWorkspace",
-};
-
-const DONE_VARIANTS = [
-  "Ball_Skardi",
-  "Ball_FluentFlow",
-  "Ball_Glimmer",
-  "Ball_AgentWorkspace",
-] as const;
+const DONE_VARIANTS = Object.values(flavorBySlug).map((f) => f.model);
 
 useGLTF.preload(TAKOYAKI_MODEL_URL);
 
@@ -44,15 +32,10 @@ export function slotPosition(row: 0 | 1, col: number, cols = G.cols): [number, n
   return [(col - (cols - 1) / 2) * K.gap, counterTop + G.height, row === 0 ? G.z + G.depth / 4 : G.z - G.depth / 4];
 }
 
-/** Backwards-compatible helper for front-row coordinates. */
-export function ballPosition(i: number, n = G.cols): [number, number, number] {
-  return slotPosition(0, i, n);
-}
-
 function pickVariantName(slug: string | undefined, done: boolean, chefFlip: boolean, seed: number): string {
   if (chefFlip) return "Ball_Cooking_A";
   if (!done) return seed % 2 === 0 ? "Ball_Cooking_A" : "Ball_Cooking_B";
-  if (slug && FLAVOR_BY_SLUG[slug]) return FLAVOR_BY_SLUG[slug];
+  if (slug && flavorBySlug[slug]) return flavorBySlug[slug].model;
   return DONE_VARIANTS[Math.abs(seed) % DONE_VARIANTS.length];
 }
 
@@ -372,33 +355,39 @@ function Ball({
     const t = clock.elapsedTime;
     if (lift.current && spin.current) {
       if (flippedByChef && !reduce) {
-        const flipPhase = (t % O.flipCycleSeconds) / O.flipCycleSeconds;
-        if (flipPhase > 0.34 && flipPhase <= 0.44) {
+        const { active: flipActive, phase: flipPhase, flipCount } = getChefFlipState(t);
+        const baseAngle = (flipCount % 2) * Math.PI;
+        if (!flipActive || flipPhase <= 0.34) {
+          lift.current.position.y = 0;
+          lift.current.scale.set(1, 1, 1);
+          spin.current.rotation.set(0, 0, baseAngle);
+        } else if (flipPhase <= 0.44) {
           // Anticipation nudge as the skewer tip hooks under the side seam
           const u = (flipPhase - 0.34) / 0.10;
           const nudge = Math.sin(u * Math.PI * 0.5);
           lift.current.position.y = -0.002 * nudge;
           lift.current.scale.set(1 + 0.018 * nudge, 1 - 0.025 * nudge, 1 + 0.018 * nudge);
-          spin.current.rotation.set(0, 0, nudge * 0.14);
-        } else if (flipPhase > 0.44 && flipPhase <= 0.72) {
+          spin.current.rotation.set(0, 0, baseAngle + nudge * 0.14);
+        } else if (flipPhase <= 0.72) {
           // Brisk parabolic hop + eased 180-degree turnover around ball center synced to wrist flick
           const u = (flipPhase - 0.44) / 0.28;
           const easeFlip = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
           const arc = 4 * u * (1 - u);
           lift.current.position.y = arc * 0.062;
           lift.current.scale.set(1 - arc * 0.024, 1 + arc * 0.055, 1 - arc * 0.024);
-          spin.current.rotation.set(Math.sin(u * Math.PI) * 0.36, 0, 0.14 * (1 - easeFlip) + easeFlip * Math.PI);
-        } else if (flipPhase > 0.72 && flipPhase <= 0.86) {
+          spin.current.rotation.set(Math.sin(u * Math.PI) * 0.36, 0, baseAngle + 0.14 * (1 - easeFlip) + easeFlip * Math.PI);
+        } else if (flipPhase <= 0.86) {
           // Soft damped squash cushion as the ball lands cleanly back into its iron cup
           const u = (flipPhase - 0.72) / 0.14;
           const squash = Math.sin(u * Math.PI) * (1 - u * 0.4);
           lift.current.position.y = Math.max(0, Math.sin(u * Math.PI * 1.35) * 0.004);
           lift.current.scale.set(1 + squash * 0.032, 1 - squash * 0.060, 1 + squash * 0.032);
-          spin.current.rotation.set(0, 0, Math.PI);
+          spin.current.rotation.set(0, 0, baseAngle + Math.PI);
         } else {
+          // Hold rotated orientation seamlessly until the next flip cycle begins
           lift.current.position.y = 0;
           lift.current.scale.set(1, 1, 1);
-          spin.current.rotation.set(0, 0, 0);
+          spin.current.rotation.set(0, 0, baseAngle + Math.PI);
         }
       } else {
         const k = Math.min(1, dt * (reduce ? 60 : 9.5));

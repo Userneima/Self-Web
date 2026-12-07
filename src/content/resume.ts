@@ -3,18 +3,13 @@
 // and ~/Projects/my-ai-memory/USER-详细.md. Phone number and internal Skardi
 // metrics are left out on purpose: this page is public.
 
+import { assetPath } from "@/lib/asset";
 import type { T } from "@/lib/lang";
+import { contactEmail } from "./contact";
 
 export type Link = { label: T; href: string };
 
 export type Screenshot = { src: string; caption: T };
-
-export type EntryKind = "solo" | "internship";
-
-export const entryKindLabel: Record<EntryKind, T> = {
-  solo: { zh: "独立项目", en: "Solo project" },
-  internship: { zh: "实习项目", en: "Internship" },
-};
 
 export type DetailSection = {
   heading: T;
@@ -25,23 +20,21 @@ export type DetailSection = {
 
 export type Entry = {
   slug: string; // detail page at /p/<slug>
-  kind: EntryKind;
   title: string;
   role: T;
   time: T;
-  preview: T; // one or two sentences shown on hover
-  tags: string[];
+  preview: T;
   links: Link[];
   detail: DetailSection[];
   timeline?: { heading: T; stages: DetailSection[] };
-  // Screenshot shown in the resume preview card and on the detail page.
+  // Screenshot shown on the detail page.
   image?: Screenshot;
 };
 
 const GITHUB: T = { zh: "GitHub", en: "GitHub" };
 const NOW = (start: string): T => ({ zh: `${start} — 至今`, en: `${start} — now` });
 const same = (s: string): T => ({ zh: s, en: s });
-const img = (file: string) => `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/images/${file}`;
+const img = (file: string) => assetPath(`/images/${file}`);
 
 export const info: { label: T; value: T; href?: string; copyable?: boolean }[] = [
   { label: { zh: "花名", en: "Nickname" }, value: { zh: "章鱼烧", en: "Takoyaki" } },
@@ -50,7 +43,7 @@ export const info: { label: T; value: T; href?: string; copyable?: boolean }[] =
   { label: { zh: "MBTI", en: "MBTI" }, value: same("INTP/INTJ") },
   {
     label: { zh: "邮箱", en: "Email" },
-    value: same("wyc1186164839@gmail.com"),
+    value: same(contactEmail),
     copyable: true,
   },
 ];
@@ -58,7 +51,6 @@ export const info: { label: T; value: T; href?: string; copyable?: boolean }[] =
 export const experience: Entry[] = [
   {
     slug: "skardi",
-    kind: "internship",
     image: { src: img("skardi.png"), caption: { zh: "Skardi 官网首页", en: "Skardi's homepage" } },
     title: "Skardi",
     role: { zh: "产品实习生 · 开源和开发者增长", en: "Product intern · open source and developer growth" },
@@ -67,7 +59,6 @@ export const experience: Entry[] = [
       zh: "给 AI Agent 提供一层受管控的数据入口。我负责开源版与开发者增长，也深入做过 Cloud 每日简报质量归因和新方向交互样机。",
       en: "A governed data layer for AI agents. I worked on open-source onboarding and developer growth, Cloud daily brief evaluation, and interactive prototypes for a new direction.",
     },
-    tags: ["AI Agent", "Open source", "Evals", "Rust CLI"],
     links: [{ label: GITHUB, href: "https://github.com/SkardiLabs" }],
     detail: [
       {
@@ -159,7 +150,6 @@ export const education: { title: T; role: T; sub: T; time: T }[] = [
 export const projects: Entry[] = [
   {
     slug: "fluentflow",
-    kind: "solo",
     image: {
       src: img("fluentflow-editor.webp"),
       caption: {
@@ -174,7 +164,6 @@ export const projects: Entry[] = [
       zh: "把看长视频课的学习流程交给 agent：剪掉空白、在本机转写纠错、写成笔记、存进飞书。",
       en: "Hands the work of studying long video courses to an agent: cut the silences, transcribe and correct locally, write notes, file them in Feishu.",
     },
-    tags: ["Python", "FastAPI", "faster-whisper", "MCP"],
     links: [{ label: GITHUB, href: "https://github.com/Userneima/fluentflow-local" }],
     detail: [
       {
@@ -259,7 +248,6 @@ export const projects: Entry[] = [
   },
   {
     slug: "glimmer",
-    kind: "solo",
     image: {
       src: img("glimmer-diary.webp"),
       caption: { zh: "日记上方是长期在做的事，正文里是今天的记录和待办。图中为示例内容。", en: "Long-term projects sit above the diary. The entry holds the day's writing and checklist. Sample content shown." },
@@ -271,7 +259,6 @@ export const projects: Entry[] = [
       zh: "我每天在用的日记应用，本地优先，可选云同步。第一次用 agent 写出来的东西。",
       en: "The diary app I use every day. Local first, with optional sync. The first thing I ever built with an agent.",
     },
-    tags: ["React", "TypeScript", "Supabase", "Desktop"],
     links: [
       { label: GITHUB, href: "https://github.com/Userneima/Glimmer" },
     ],
@@ -326,7 +313,6 @@ export const projects: Entry[] = [
   },
   {
     slug: "agent-workspace",
-    kind: "solo",
     title: "Agent workspace",
     role: { zh: "个人 Agent 工作环境 · 自己用 · 也在改", en: "My own agent setup · in daily use · still changing" },
     time: NOW("2026.07"),
@@ -334,7 +320,6 @@ export const projects: Entry[] = [
       zh: "把自己当成一个系统来用 AI 优化。跨多台设备和多个 agent 共用同一套记忆、分层规则、自动护栏与多模型分工，再靠真实长对话评测决定哪些规则留下。",
       en: "Treating my own workflow as a system optimized with AI. Shared memory, layered rules, automatic hooks, and multi-model collaboration across machines and agents, with real long-context evals deciding what stays.",
     },
-    tags: ["Claude Code", "Codex", "Hooks", "Rule Evals"],
     links: [
       { label: { zh: "规则评测指南", en: "Rule Evals Guide" }, href: "https://github.com/Userneima/agent-rule-evals" },
       { label: { zh: "公开 Skills", en: "Public Skills" }, href: "https://github.com/Userneima/agent-skills" },

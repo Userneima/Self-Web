@@ -1,45 +1,29 @@
 import type { ReactNode } from "react";
 
-/** Shared woodblock-plate container for all editorial diagrams (Scheme A). */
+/** Shared editorial diagram container with a single hairline border. */
 export function WoodblockPlate({
   id,
   title,
-  figLabel = "FIG.01",
   className = "mt-6",
   children,
 }: {
   id: string;
   title: string;
-  figLabel?: string;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <figure
       aria-labelledby={id}
-      className={`relative rounded-[14px] border border-[#dfd0b6] bg-[#f4ebdc] p-4 sm:p-6 ${className}`}
+      className={`rounded-xl border border-[#e4d8c4] bg-[#f4ebdc] p-4 sm:p-6 ${className}`}
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-[5px] rounded-[10px] border border-[#d6c2a0]/45"
-      />
-      <div className="relative z-10">
-        <div className="flex items-baseline justify-between gap-3">
-          <figcaption
-            id={id}
-            className="scroll-mt-20 font-serif-zh text-[19px] font-semibold leading-snug text-[#2b2218] sm:text-[21px]"
-          >
-            {title}
-          </figcaption>
-          <span
-            aria-hidden
-            className="font-mono-ui shrink-0 rounded-[3px] border border-[#c13b2a]/45 px-1.5 py-0.5 text-[10.5px] text-[#c13b2a]"
-          >
-            {figLabel}
-          </span>
-        </div>
-        <div className="mt-5">{children}</div>
-      </div>
+      <figcaption
+        id={id}
+        className="scroll-mt-20 font-serif-zh text-[19px] font-semibold leading-snug text-[#2b2218] sm:text-[21px]"
+      >
+        {title}
+      </figcaption>
+      <div className="mt-5">{children}</div>
     </figure>
   );
 }

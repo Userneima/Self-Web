@@ -42,15 +42,16 @@ export type SceneProps = {
 };
 
 export default function Scene(p: SceneProps) {
+  const { onReady } = p;
   const { isDay, celestialProgress, mode } = p.info;
   const golden = getGoldenFactor(celestialProgress, mode);
 
   useEffect(() => {
-    p.onReady?.();
+    onReady?.();
     return () => {
       document.body.style.cursor = "";
     };
-  }, [p.onReady]);
+  }, [onReady]);
 
   const palette = isDay ? lights.day : lights.night;
   const hoverPos = useMemo<[number, number, number] | null>(() => {

@@ -563,11 +563,9 @@ export function useAudio() {
 export function SoundToggle({
   variant = "dark",
   className = "",
-  "aria-describedby": ariaDescribedBy,
 }: {
   variant?: "dark" | "light";
   className?: string;
-  "aria-describedby"?: string;
 }) {
   const { sound, toggleSound } = useAudio();
   const { t } = useLang();
@@ -578,7 +576,6 @@ export function SoundToggle({
       type="button"
       onClick={toggleSound}
       aria-pressed={sound}
-      aria-describedby={ariaDescribedBy}
       aria-label={
         sound
           ? t({ zh: "关闭背景音乐与音效", en: "Mute BGM & sound" })
@@ -620,7 +617,7 @@ export function SoundToggle({
         </svg>
       )}
       <span className="font-mono-ui text-[10.5px] font-medium tracking-[0.06em]">
-        {sound ? "BGM" : t({ zh: "BGM", en: "BGM" })}
+        BGM
       </span>
     </button>
   );

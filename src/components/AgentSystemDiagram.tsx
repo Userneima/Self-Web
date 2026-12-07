@@ -2,14 +2,12 @@ import { useLang, type T } from "@/lib/lang";
 import { DiagramConnector, WoodblockPlate } from "./DiagramPlate";
 
 type NodeCard = {
-  eyebrow: T;
   title: T;
   body: T;
 };
 
 const baseLayer: NodeCard[] = [
   {
-    eyebrow: { zh: "01 · 跨设备同步", en: "01 · Synced across machines" },
     title: { zh: "记忆与进度", en: "Memory & checkpoints" },
     body: {
       zh: "个人档案、项目清单、任务状态与上一段对话记录，开新会话自动载入",
@@ -17,7 +15,6 @@ const baseLayer: NodeCard[] = [
     },
   },
   {
-    eyebrow: { zh: "01 · 按需加载", en: "01 · Loaded on demand" },
     title: { zh: "规则与分层技能", en: "Rules & layered skills" },
     body: {
       zh: "一份正本同步各家 agent；按文件类型注入规则，技能分常驻、项目与手动三档",
@@ -28,7 +25,6 @@ const baseLayer: NodeCard[] = [
 
 const executionLayer: NodeCard[] = [
   {
-    eyebrow: { zh: "02 · 按判断需求分档", en: "02 · Routed by judgment" },
     title: { zh: "多模型分工与交叉审查", en: "Multi-model & cross-review" },
     body: {
       zh: "主力模型负责方案、核心代码与验收；轻量模型接机械活；交付前换另一家模型独立审查",
@@ -36,7 +32,6 @@ const executionLayer: NodeCard[] = [
     },
   },
   {
-    eyebrow: { zh: "02 · 程序强制拦截", en: "02 · Enforced in code" },
     title: { zh: "生命周期 Hooks", en: "Lifecycle hooks" },
     body: {
       zh: "靠脚本在固定时机把关：防多对话误提交、查运行中任务、核实检查与界面对比图证据",
@@ -57,8 +52,7 @@ export default function AgentSystemDiagram({ className = "mt-6" }: { className?:
       <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
         {baseLayer.map((node) => (
           <div key={node.title.en} className="rounded-[10px] border border-[#e4d4bc] bg-[#fffdf8] px-3.5 py-3 sm:px-4">
-            <p className="font-mono-ui text-[10px] uppercase tracking-[0.06em] text-[#c13b2a]">{t(node.eyebrow)}</p>
-            <p className="mt-1 text-[14.5px] font-semibold text-[#382b1f] sm:text-[15px]">{t(node.title)}</p>
+            <p className="text-[14.5px] font-semibold text-[#382b1f] sm:text-[15px]">{t(node.title)}</p>
             <p className="mt-1 text-[12.5px] leading-relaxed text-[#695846] sm:text-[13px]">{t(node.body)}</p>
           </div>
         ))}
@@ -69,8 +63,7 @@ export default function AgentSystemDiagram({ className = "mt-6" }: { className?:
       <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
         {executionLayer.map((node) => (
           <div key={node.title.en} className="rounded-[10px] border border-[#e4d4bc] bg-[#fffdf8] px-3.5 py-3 sm:px-4">
-            <p className="font-mono-ui text-[10px] uppercase tracking-[0.06em] text-[#c13b2a]">{t(node.eyebrow)}</p>
-            <p className="mt-1 text-[14.5px] font-semibold text-[#382b1f] sm:text-[15px]">{t(node.title)}</p>
+            <p className="text-[14.5px] font-semibold text-[#382b1f] sm:text-[15px]">{t(node.title)}</p>
             <p className="mt-1 text-[12.5px] leading-relaxed text-[#695846] sm:text-[13px]">{t(node.body)}</p>
           </div>
         ))}
@@ -79,10 +72,7 @@ export default function AgentSystemDiagram({ className = "mt-6" }: { className?:
       <DiagramConnector>{t({ zh: "沉淀真实纠偏", en: "Log real corrections" })}</DiagramConnector>
 
       <div className="rounded-[10px] border border-[#c99a5d] bg-[#efe0c1] px-3.5 py-3.5 text-center sm:px-5 sm:py-4">
-        <p className="font-mono-ui text-[10px] uppercase tracking-[0.06em] text-[#c13b2a]">
-          {t({ zh: "03 · 闭环精简", en: "03 · Eval loop" })}
-        </p>
-        <p className="mt-1 text-[14.5px] font-semibold text-[#342619] sm:text-[15.5px]">
+        <p className="text-[14.5px] font-semibold text-[#342619] sm:text-[15.5px]">
           {t({ zh: "真实长对话评测 · 规则只减不增", en: "Long-context evals · Strict rule budget" })}
         </p>
         <p className="mt-1 text-[12.5px] leading-relaxed text-[#59452f] sm:text-[13px]">

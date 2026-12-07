@@ -5,7 +5,6 @@ import "@fontsource-variable/fraunces";
 import "@fontsource-variable/plus-jakarta-sans";
 import "@fontsource/ibm-plex-mono/400.css";
 import "@fontsource/ibm-plex-mono/500.css";
-import "lenis/dist/lenis.css";
 import "./globals.css";
 import { AudioProvider } from "@/lib/audio";
 import { LangProvider } from "@/lib/lang";

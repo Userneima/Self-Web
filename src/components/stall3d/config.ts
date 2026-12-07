@@ -49,31 +49,16 @@ export const colors = {
   plate: "#f0e1c2", // warm washi/wood cream signs
   plateBorder: "#b89668",
   plateText: "#2c1a0e",
-  plateSubText: "#5c361a",
   chalk: "#1e2b25", // deep matte slate chalkboard
   chalkText: "#f2ede4",
-  chalkHover: "#f8c973",
   batter: "#f1d28f", // raw batter
   batterCooked: "#c87b35", // toasted golden-brown crust
-  sauce: "#56200d", // rich glossy takoyaki sauce
-  mayo: "#fff5dc", // creamy mayo drizzle
-  aonori: "#4a8030", // green seaweed flecks
-  bonito: "#eeb98b", // dancing katsuobushi flakes
   moon: "#f8e7b8",
   sun: "#ffd252",
   sunCore: "#fffbe2",
   sunRim: "#ffa634",
   bulbGlow: "#ffbe6b", // interior tungsten bulb
-  // Octopus chef palette echoing public/images/logo.png
-  octopusHead: "#e6943e", // warm golden-orange takoyaki head
-  octopusSauce: "#5e2108", // rich dark glossy sauce drip
-  octopusMayo: "#f6f2e4", // creamy white zigzag sauce ribbon
-  octopusOutline: "#593524", // dark cocoa eyes & smile
-  octopusCheek: "#ea7a5a", // soft rosy blush
-  octopusTentacle: "#f6f0e0", // creamy ivory tentacles
-  octopusSucker: "#e3d3b8", // subtle warm underside tint
   pickHandle: "#c78642", // wooden takoyaki pick handle
-  pickNeedle: "#d8dde6", // polished steel skewer needle
 };
 
 // Counter: the closed wooden box the griddle sits on.
@@ -169,36 +154,55 @@ export const takoyaki = {
   hoverScale: 1.14,
 };
 
+export const flavorBySlug: Record<string, { model: string; dot: string }> = {
+  skardi: { model: "Ball_Skardi", dot: "#c83c26" },
+  fluentflow: { model: "Ball_FluentFlow", dot: "#e87863" },
+  glimmer: { model: "Ball_Glimmer", dot: "#eab032" },
+  "agent-workspace": { model: "Ball_AgentWorkspace", dot: "#79a84f" },
+};
+
 // Rigged Blender GLB Octopus Chef standing on the rear pedestal behind the griddle,
 // flipping back-row well #3 cleanly below the noren and behind interactive front-row balls.
 export const octopusChef = {
   position: [0.0, 1.26, -0.345] as [number, number, number],
   scale: 1.12,
-  headRadius: 0.194,
-  headScale: [1.0, 0.99, 0.97] as [number, number, number],
-  eyeRadius: 0.0242,
-  eyeOffset: [0.068, -0.028, 0.152] as [number, number, number],
-  cheekRadius: 0.022,
-  cheekOffset: [0.106, -0.052, 0.132] as [number, number, number],
-  smileRadius: 0.023,
-  smileTube: 0.0062,
-  smileOffset: [0, -0.048, 0.156] as [number, number, number],
-  bobAmp: 0.008,
-  bobSpeed: 2.1,
-  blinkPeriod: 3.8,
+  bobAmp: 0.0045,
+  bobSpeed: 1.25,
+  blinkPeriod: 5.0,
   blinkDuration: 0.16,
-  flipCycleSeconds: 2.2,
+  flipDuration: 2.3,
+  flipPeriod: 7.8,
+  flipLeadDelay: 1.6,
+  flipCycleSeconds: 2.3,
   clickDuration: 1.05,
   clickHopHeight: 0.085,
   hitRadius: 0.25,
 };
 
+/** Shared flip schedule with ~5.5s calm idle between 2.3s flips for OctopusChef and Griddle. */
+export function getChefFlipState(elapsedSeconds: number): {
+  active: boolean;
+  phase: number;
+  flipCount: number;
+} {
+  const period = octopusChef.flipPeriod;
+  const dur = octopusChef.flipDuration;
+  const rest = Math.max(0.1, period - dur);
+  const offset = Math.max(0, rest - octopusChef.flipLeadDelay);
+  const u = Math.max(0, elapsedSeconds + offset);
+  const flipCount = Math.floor(u / period);
+  const inCycle = u - flipCount * period;
+  if (inCycle < rest) {
+    return { active: false, phase: 0, flipCount };
+  }
+  return { active: true, phase: Math.min(1, (inCycle - rest) / dur), flipCount };
+}
+
 export const plate = {
   width: 1.18,
   height: 0.51,
   y: 0.56, // centre height above the ground
-  title: { zh: "来个丸子", en: "Try a takoyaki" } as T,
-  subtitle: { zh: "看看我都搓过啥", en: "See what I've built" } as T,
+  title: { zh: "作品", en: "Works" } as T,
 };
 
 export const wheel = {
