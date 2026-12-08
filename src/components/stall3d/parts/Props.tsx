@@ -5,17 +5,18 @@
 
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import { colors, front, plate as P, stoolAnim, stools, wheel as Wh } from "../config";
 import { useScene } from "../context";
-import { textTexture, woodPBR } from "../textures";
+import { RoundedBox } from "../RoundedBox";
+import { textTexture, type WoodMaps } from "../textures";
+import { darkWoodSet, lightWoodSet, stallWoodSet } from "../woodPalette";
 import { useHoverCursor } from "../cursor";
 
 export function FrontPlate({ onClick }: { onClick?: () => void }) {
   const { t, font, lang } = useScene();
   const cursor = useHoverCursor();
-  const frameWood = useMemo(() => woodPBR(colors.woodDark, 3, [1, 1], 89, true), []);
+  const frameWood = useMemo(() => darkWoodSet("color+bump"), []);
   const aspect = P.width / P.height;
   const canvasH = Math.round(1024 / aspect);
   const face = useMemo(
@@ -86,8 +87,8 @@ export function Wheel() {
   const { reduce } = useScene();
   const spinRef = useRef<THREE.Group>(null);
   const angularVel = useRef(0);
-  const rimWood = useMemo(() => woodPBR(colors.woodDark, 4, [2, 1], 93), []);
-  const spokeWood = useMemo(() => woodPBR(colors.wood, 2, [1, 1], 95), []);
+  const rimWood = useMemo(() => darkWoodSet("color", [2, 1]), []);
+  const spokeWood = useMemo(() => stallWoodSet([1, 1], "color"), []);
   const spokes = Array.from({ length: Wh.spokes }, (_, i) => (i / Wh.spokes) * Math.PI);
 
   useFrame((_, dt) => {
@@ -154,9 +155,9 @@ export function Wheel() {
 }
 
 export function Stools() {
-  const seatWood = useMemo(() => woodPBR(colors.woodLight, 5, [1, 1], 101, true), []);
-  const legWood = useMemo(() => woodPBR(colors.woodLight, 3, [1, 1], 103), []);
-  const rungWood = useMemo(() => woodPBR(colors.woodDark, 2, [1, 1], 107), []);
+  const seatWood = useMemo(() => lightWoodSet([1, 1], "all"), []);
+  const legWood = useMemo(() => lightWoodSet([1, 1], "color"), []);
+  const rungWood = useMemo(() => darkWoodSet("color"), []);
 
   return (
     <>
@@ -174,9 +175,9 @@ function StoolItem({
   rungWood,
 }: {
   s: (typeof stools)[number];
-  seatWood: ReturnType<typeof woodPBR>;
-  legWood: ReturnType<typeof woodPBR>;
-  rungWood: ReturnType<typeof woodPBR>;
+  seatWood: WoodMaps;
+  legWood: WoodMaps;
+  rungWood: WoodMaps;
 }) {
   const cursor = useHoverCursor();
   const { reduce } = useScene();

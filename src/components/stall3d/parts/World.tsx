@@ -63,9 +63,15 @@ export function SkyDome() {
 
 export function Ground() {
   const { isDay } = useScene();
-  const nightMaps = useMemo(() => groundPBR(colors.groundCenter, colors.groundEdge, false), []);
-  const dayMaps = useMemo(() => groundPBR(colors.groundCenterDay, colors.groundEdgeDay, true), []);
-  const maps = isDay ? dayMaps : nightMaps;
+  const maps = useMemo(
+    () =>
+      groundPBR(
+        isDay ? colors.groundCenterDay : colors.groundCenter,
+        isDay ? colors.groundEdgeDay : colors.groundEdge,
+        isDay,
+      ),
+    [isDay],
+  );
   const farColor = isDay ? colors.groundEdgeDay : colors.groundEdge;
 
   return (
@@ -108,17 +114,23 @@ export function CelestialBody({
   const raysRef = useRef<THREE.Group>(null);
   const scaleTarget = useRef(new THREE.Vector3(1, 1, 1));
 
-  const moonSurface = useMemo(() => moonTexture(colors.moon), []);
-  const sunSurface = useMemo(() => sunTexture(colors.sunCore, colors.sun, colors.sunRim), []);
-  const moonInnerHalo = useMemo(() => glowTexture("rgba(252,232,175,0.28)", "rgba(255,244,210,0.45)"), []);
-  const moonOuterHalo = useMemo(() => glowTexture("rgba(182,204,255,0.12)"), []);
-  const sunInnerHalo = useMemo(
-    () => glowTexture("rgba(255,214,102,0.52)", "rgba(255,248,200,0.78)", "rgba(255,220,115,0)"),
-    [],
+  const surface = useMemo(
+    () => (isDay ? sunTexture(colors.sunCore, colors.sun, colors.sunRim) : moonTexture(colors.moon)),
+    [isDay],
   );
-  const sunOuterHalo = useMemo(
-    () => glowTexture("rgba(255,210,108,0.24)", "rgba(255,228,145,0.34)", "rgba(255,216,120,0)"),
-    [],
+  const innerHalo = useMemo(
+    () =>
+      isDay
+        ? glowTexture("rgba(255,214,102,0.52)", "rgba(255,248,200,0.78)", "rgba(255,220,115,0)")
+        : glowTexture("rgba(252,232,175,0.28)", "rgba(255,244,210,0.45)"),
+    [isDay],
+  );
+  const outerHalo = useMemo(
+    () =>
+      isDay
+        ? glowTexture("rgba(255,210,108,0.24)", "rgba(255,228,145,0.34)", "rgba(255,216,120,0)")
+        : glowTexture("rgba(182,204,255,0.12)"),
+    [isDay],
   );
 
   const pos = celestialPosition(celestialProgress, narrow);
@@ -182,7 +194,7 @@ export function CelestialBody({
         {/* Moon (night) or Sun (day) sphere */}
         <mesh rotation={[0.2, -0.4, 0]}>
           <sphereGeometry args={[radius, 36, 28]} />
-          <meshBasicMaterial map={isDay ? sunSurface : moonSurface} toneMapped={false} fog={false} />
+          <meshBasicMaterial map={surface} toneMapped={false} fog={false} />
         </mesh>
 
         {/* Subtle geometric sunbeams around the daytime Sun */}
@@ -212,7 +224,7 @@ export function CelestialBody({
         {/* Inner & outer soft atmospheric halos */}
         <sprite raycast={noRaycast} scale={[radius * (isDay ? 3.8 : 5.2), radius * (isDay ? 3.8 : 5.2), 1]}>
           <spriteMaterial
-            map={isDay ? sunInnerHalo : moonInnerHalo}
+            map={innerHalo}
             transparent
             opacity={hover ? 1 : 0.88}
             depthWrite={false}
@@ -222,7 +234,7 @@ export function CelestialBody({
         </sprite>
         <sprite raycast={noRaycast} scale={[radius * (isDay ? 6.6 : 10.5), radius * (isDay ? 6.6 : 10.5), 1]}>
           <spriteMaterial
-            map={isDay ? sunOuterHalo : moonOuterHalo}
+            map={outerHalo}
             transparent
             opacity={hover ? 0.92 : 0.76}
             depthWrite={false}

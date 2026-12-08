@@ -2,11 +2,12 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import { colors, menuBoard as M } from "../config";
 import { useScene } from "../context";
-import { textTexture, woodPBR } from "../textures";
+import { RoundedBox } from "../RoundedBox";
+import { textTexture } from "../textures";
+import { darkWoodSet, stallWoodSet } from "../woodPalette";
 import type { T } from "@/lib/lang";
 import { useHoverCursor } from "../cursor";
 
@@ -28,8 +29,8 @@ export default function MenuBoard({
   const aspect = M.width / M.height;
   const canvasH = 1024 / aspect;
 
-  const legWood = useMemo(() => woodPBR(colors.wood, 3, [1, 1], 79), []);
-  const frameWood = useMemo(() => woodPBR(colors.woodDark, 3, [1, 1], 83), []);
+  const legWood = useMemo(() => stallWoodSet([1, 1], "color+bump"), []);
+  const frameWood = useMemo(() => darkWoodSet("color+bump"), []);
 
   const face = useMemo(
     () =>

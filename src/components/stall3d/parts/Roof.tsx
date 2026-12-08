@@ -2,9 +2,10 @@
 
 import { useMemo } from "react";
 import * as THREE from "three";
-import { RoundedBox } from "@react-three/drei";
 import { body, colors, eaveY, ridgeY, roof } from "../config";
-import { kawaraTileTexture, woodPBR } from "../textures";
+import { RoundedBox } from "../RoundedBox";
+import { kawaraTileTexture } from "../textures";
+import { darkWoodSet, stallWoodSet } from "../woodPalette";
 
 // Sculpted Japanese kawara-tile gable roof: layered horizontal tile courses,
 // curved cylindrical rib tiles (marugawara), circular decorative eave end-caps
@@ -13,8 +14,8 @@ import { kawaraTileTexture, woodPBR } from "../textures";
 export default function Roof() {
   const half = roof.depth / 2;
   const tileTex = useMemo(() => kawaraTileTexture(colors.roofTile), []);
-  const trimWood = useMemo(() => woodPBR(colors.roofTrim, 3, [2, 1], 41, true), []);
-  const gableWood = useMemo(() => woodPBR(colors.wood, 5, [1, 1], 43), []);
+  const trimWood = useMemo(() => darkWoodSet("color", [2, 1]), []);
+  const gableWood = useMemo(() => stallWoodSet([1, 1], "color+bump"), []);
 
   const gable = useMemo(() => {
     const s = new THREE.Shape();

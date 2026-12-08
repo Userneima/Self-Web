@@ -2,12 +2,13 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import { RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import { colors, ridgeY, signboard as S } from "../config";
 import { useScene } from "../context";
-import { textTexture, woodPBR } from "../textures";
 import { useHoverCursor } from "../cursor";
+import { RoundedBox } from "../RoundedBox";
+import { textTexture } from "../textures";
+import { darkWoodSet } from "../woodPalette";
 
 // The signboard perched above the roof ridge, lit gently at night by a miniature
 // hooded brass sign lamp. Clicking it pushes the camera in and opens the resume.
@@ -22,11 +23,12 @@ export default function Signboard({ onClick }: { onClick: (at: THREE.Vector3) =>
   const aspect = S.width / S.height;
   const canvasH = Math.round(1024 / aspect);
 
-  const frameWood = useMemo(() => woodPBR(colors.woodDark, 3, [1.5, 1], 73, true), []);
+  const frameWood = useMemo(() => darkWoodSet("color+bump", [1.5, 1]), []);
   const face = useMemo(
     () =>
       textTexture({
         aspect,
+        width: 640,
         bg: colors.plate,
         style: "plate",
         border: colors.plateBorder,

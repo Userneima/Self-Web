@@ -2,21 +2,23 @@
 
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { RoundedBox, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { assetPath } from "@/lib/asset";
 import { colors, counterTop, flavorBySlug, getChefFlipState, griddle as G, slotPosition, takoyaki as K } from "../config";
 import { useScene } from "../context";
+import { preloadGLTF, useGLTFModel } from "../gltf";
+import { RoundedBox } from "../RoundedBox";
 import { castIronPBR } from "../textures";
 import { useHoverCursor } from "../cursor";
 
 import type { StallView } from "@/components/stall-shared";
 
-const TAKOYAKI_MODEL_URL = assetPath("/models/takoyaki-balls.glb");
+export const TAKOYAKI_MODEL_URL = assetPath("/models/takoyaki-balls.glb");
 
 const DONE_VARIANTS = Object.values(flavorBySlug).map((f) => f.model);
+const tunedSharedMaterials = new WeakSet<THREE.Material>();
 
-useGLTF.preload(TAKOYAKI_MODEL_URL);
+if (typeof window !== "undefined") void preloadGLTF(TAKOYAKI_MODEL_URL);
 
 export type BallInfo = {
   slug?: string;
@@ -56,8 +58,8 @@ export default function Griddle({
   const { reduce } = useScene();
   const emberMats = useRef<(THREE.MeshStandardMaterial | null)[]>([]);
 
-  const ironBody = useMemo(() => castIronPBR(colors.iron), []);
   const ironDeck = useMemo(() => castIronPBR(colors.ironPlate), []);
+  const ironBody = ironDeck;
 
   useFrame(({ clock }) => {
     if (reduce) return;
@@ -79,6 +81,7 @@ export default function Griddle({
         receiveShadow
       >
         <meshStandardMaterial
+          color="#c8ccd6"
           map={ironBody.map}
           bumpMap={ironBody.bumpMap}
           bumpScale={0.008}
@@ -234,8 +237,9 @@ function TakoyakiBallModel({
   active: boolean;
   reduce: boolean;
 }) {
-  const { scene } = useGLTF(TAKOYAKI_MODEL_URL);
+  const { scene } = useGLTFModel(TAKOYAKI_MODEL_URL);
   const variantName = pickVariantName(slug, done, chefFlip, seed);
+  const needsOwnMaterial = done && Boolean(slug);
 
   const cloned = useMemo(() => {
     const srcRoot = scene.getObjectByName(variantName) ?? scene.children[0];
@@ -257,25 +261,39 @@ function TakoyakiBallModel({
       if (obj instanceof THREE.Mesh) {
         obj.castShadow = true;
         obj.receiveShadow = true;
-        const cloneMat = (m: THREE.Material) => {
-          let next = matMap.get(m);
-          if (!next) {
-            next = m.clone();
-            if (next instanceof THREE.MeshStandardMaterial) {
-              next.envMapIntensity = 0.82;
-              next.needsUpdate = true;
-              mats.push(next);
+        if (needsOwnMaterial) {
+          const cloneMat = (m: THREE.Material) => {
+            let next = matMap.get(m);
+            if (!next) {
+              next = m.clone();
+              if (next instanceof THREE.MeshStandardMaterial) {
+                next.envMapIntensity = 0.82;
+                next.needsUpdate = true;
+                mats.push(next);
+              }
+              matMap.set(m, next);
             }
-            matMap.set(m, next);
-          }
-          return next;
-        };
-        obj.material = Array.isArray(obj.material) ? obj.material.map(cloneMat) : cloneMat(obj.material);
+            return next;
+          };
+          obj.material = Array.isArray(obj.material) ? obj.material.map(cloneMat) : cloneMat(obj.material);
+        } else {
+          const tuneShared = (m: THREE.Material) => {
+            if (!tunedSharedMaterials.has(m)) {
+              tunedSharedMaterials.add(m);
+              if (m instanceof THREE.MeshStandardMaterial) {
+                m.envMapIntensity = 0.82;
+                m.needsUpdate = true;
+              }
+            }
+          };
+          if (Array.isArray(obj.material)) obj.material.forEach(tuneShared);
+          else if (obj.material) tuneShared(obj.material);
+        }
       }
     });
 
     return { root, mats, crowns };
-  }, [scene, variantName]);
+  }, [scene, variantName, needsOwnMaterial]);
 
   useEffect(() => {
     return () => {

@@ -4,21 +4,23 @@
 // the stall, the Octopus Chef, and its surroundings. The page (Stall3D.tsx)
 // owns state and navigation; this file only draws and reports hovers and clicks.
 
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ContactShadows, Environment, Html, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
 import { camera as C, colors, lanterns, lights, sky, slotPosition } from "./config";
 import type { StallView } from "@/components/stall-shared";
+import { ContactShadowsLite } from "./ContactShadowsLite";
 import { SceneCtx, type SceneInfo } from "./context";
+import { onModelsSettled } from "./gltf";
+import { ProceduralEnv } from "./ProceduralEnv";
 import { getGoldenFactor } from "./timeOfDay";
 import Body from "./parts/Body";
 import Roof from "./parts/Roof";
 import Signboard from "./parts/Signboard";
 import Noren from "./parts/Noren";
 import Lantern from "./parts/Lantern";
-import Griddle, { type BallInfo } from "./parts/Griddle";
-import OctopusChef from "./parts/OctopusChef";
+import Griddle, { TAKOYAKI_MODEL_URL, type BallInfo } from "./parts/Griddle";
+import OctopusChef, { MODEL_URL } from "./parts/OctopusChef";
 import MenuBoard, { type MenuItem } from "./parts/MenuBoard";
 import { FrontPlate, Stools, Wheel } from "./parts/Props";
 import { CelestialBody, DayClouds, Ground, NightEmbers, SkyDome, Stars, Steam } from "./parts/World";
@@ -28,7 +30,7 @@ export type SceneProps = {
   view: StallView;
   balls: BallInfo[];
   hover: number | null;
-  label: ReactNode; // shown above the hovered ball
+  labelRef?: RefObject<HTMLDivElement | null>;
   menu: MenuItem[];
   zoomTo: THREE.Vector3Like | null;
   onHover: (i: number | null) => void;
@@ -47,11 +49,10 @@ export default function Scene(p: SceneProps) {
   const golden = getGoldenFactor(celestialProgress, mode);
 
   useEffect(() => {
-    onReady?.();
     return () => {
       document.body.style.cursor = "";
     };
-  }, [onReady]);
+  }, []);
 
   const palette = isDay ? lights.day : lights.night;
   const hoverPos = useMemo<[number, number, number] | null>(() => {
@@ -102,23 +103,7 @@ export default function Scene(p: SceneProps) {
         <CameraRig view={p.view} zoomTo={p.zoomTo} still={p.info.reduce} />
 
         {/* Local procedural IBL (no external HDR downloads) switching cleanly between night and day. */}
-        <Environment key={isDay ? "env-day" : "env-night"} resolution={256} frames={1}>
-          {isDay ? (
-            <>
-              <Lightformer form="ring" intensity={1.8} color="#9ad4ff" position={[0, 8, 0]} rotation={[Math.PI / 2, 0, 0]} scale={[16, 16, 1]} />
-              <Lightformer form="circle" intensity={2.4} color="#fff3d2" position={[4, 6, 4]} scale={[5, 5, 1]} />
-              <Lightformer form="rect" intensity={1.1} color="#e8f4ff" position={[-6, 4, 3]} rotation={[0, Math.PI / 3, 0]} scale={[8, 5, 1]} />
-              <Lightformer form="rect" intensity={0.75} color="#c8baa0" position={[0, -3, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[16, 16, 1]} />
-            </>
-          ) : (
-            <>
-              <Lightformer form="ring" intensity={0.7} color="#586ea8" position={[0, 8, -2]} rotation={[Math.PI / 2, 0, 0]} scale={[14, 14, 1]} />
-              <Lightformer form="rect" intensity={1.3} color="#c2d6ff" position={[-6, 5, -3]} rotation={[0, Math.PI / 3, 0]} scale={[6, 4, 1]} />
-              <Lightformer form="circle" intensity={2.2} color="#ffbe73" position={[0, 2.1, 2.5]} scale={[3.2, 3.2, 1]} />
-              <Lightformer form="rect" intensity={0.45} color="#4d2c36" position={[0, -3, 0]} rotation={[-Math.PI / 2, 0, 0]} scale={[16, 16, 1]} />
-            </>
-          )}
-        </Environment>
+        <ProceduralEnv isDay={isDay} />
 
         <ambientLight intensity={palette.ambient} />
         <hemisphereLight args={[palette.hemisphere.sky, palette.hemisphere.ground, palette.hemisphere.intensity]} />
@@ -151,15 +136,15 @@ export default function Scene(p: SceneProps) {
 
         <SkyDome />
         <Ground />
-        {/* Baked once per mode (frames=1) so soft ground contact shadows cost zero per-frame GPU work. */}
-        <ContactShadows
+        {/* Baked once per mode (256px) so soft ground contact shadows cost zero per-frame GPU work. */}
+        <ContactShadowsLite
           key={isDay ? "cs-day" : "cs-night"}
-          frames={1}
           position={[0.35, 0.006, 0.25]}
           scale={9.5}
           blur={2.4}
           opacity={isDay ? 0.42 : 0.62}
           far={3.2}
+          resolution={256}
           color={isDay ? colors.contactShadowDay : colors.contactShadowNight}
         />
         <NarrowAware>
@@ -184,26 +169,8 @@ export default function Scene(p: SceneProps) {
         <Stools />
         <NarrowAware>{(narrow) => !narrow && <MenuBoard items={p.menu} onSelect={p.onMenu} />}</NarrowAware>
 
-        {p.hover !== null && p.label && (
-          <NarrowAware>
-            {(narrow) => {
-              const slot = p.balls[p.hover!];
-              if (!slot) return null;
-              const [bx, by, bz] = slotPosition(slot.row, slot.col);
-              // On narrow portrait screens, centre the card over the griddle so side balls never clip.
-              const x = narrow ? 0 : bx;
-              return (
-                <Html
-                  position={[x, by + (p.view === "counter" ? 0.36 : 0.42), bz]}
-                  zIndexRange={[30, 0]}
-                  style={{ pointerEvents: "none" }}
-                >
-                  <div style={{ transform: "translate(-50%, -100%)" }}>{p.label}</div>
-                </Html>
-              );
-            }}
-          </NarrowAware>
-        )}
+        <HoverProjector balls={p.balls} hover={p.hover} view={p.view} labelRef={p.labelRef} />
+        <ReadyNotifier onReady={onReady} />
       </SceneCtx.Provider>
     </Canvas>
   );
@@ -275,7 +242,7 @@ function CameraRig({ view, zoomTo, still }: { view: StallView; zoomTo: THREE.Vec
 
     if (!initialized.current) {
       initialized.current = true;
-      cam.position.copy(desired).addScaledVector(dir, still ? 0 : 0.45);
+      cam.position.copy(desired);
       target.current.copy(desiredLook);
       cam.lookAt(target.current);
       return;
@@ -309,4 +276,88 @@ function CameraRig({ view, zoomTo, still }: { view: StallView; zoomTo: THREE.Vec
 function NarrowAware({ children }: { children: (narrow: boolean) => ReactNode }) {
   const { size } = useThree();
   return <>{children(size.width / size.height < C.narrowAspect)}</>;
+}
+
+function HoverProjector({
+  balls,
+  hover,
+  view,
+  labelRef,
+}: {
+  balls: BallInfo[];
+  hover: number | null;
+  view: StallView;
+  labelRef?: RefObject<HTMLDivElement | null>;
+}) {
+  const { camera, gl, size } = useThree();
+  const narrow = size.width / size.height < C.narrowAspect;
+  const vec = useRef(new THREE.Vector3());
+
+  useEffect(() => {
+    if (hover === null && labelRef?.current) {
+      labelRef.current.style.visibility = "hidden";
+    }
+  }, [hover, labelRef]);
+
+  useFrame(() => {
+    const el = labelRef?.current;
+    if (!el) return;
+    if (hover === null) {
+      if (el.style.visibility !== "hidden") el.style.visibility = "hidden";
+      return;
+    }
+    const slot = balls[hover];
+    if (!slot) {
+      if (el.style.visibility !== "hidden") el.style.visibility = "hidden";
+      return;
+    }
+    const [bx, by, bz] = slotPosition(slot.row, slot.col);
+    vec.current.set(narrow ? 0 : bx, by + (view === "counter" ? 0.36 : 0.42), bz).project(camera);
+    if (vec.current.z > 1) {
+      if (el.style.visibility !== "hidden") el.style.visibility = "hidden";
+      return;
+    }
+    const rect = gl.domElement.getBoundingClientRect();
+    const px = rect.left + (vec.current.x * 0.5 + 0.5) * rect.width;
+    const py = rect.top + (-vec.current.y * 0.5 + 0.5) * rect.height;
+    el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -100%)`;
+    if (el.style.visibility !== "visible") el.style.visibility = "visible";
+  });
+
+  return null;
+}
+
+function ReadyNotifier({ onReady }: { onReady?: () => void }) {
+  const modelsSettled = useRef(false);
+  const framesLeft = useRef(2);
+  const fired = useRef(false);
+
+  useEffect(() => {
+    if (!onReady) return;
+    const unsub = onModelsSettled([MODEL_URL, TAKOYAKI_MODEL_URL], () => {
+      modelsSettled.current = true;
+    });
+    const safety = window.setTimeout(() => {
+      if (!fired.current) {
+        fired.current = true;
+        onReady();
+      }
+    }, 2500);
+    return () => {
+      unsub();
+      window.clearTimeout(safety);
+    };
+  }, [onReady]);
+
+  useFrame(() => {
+    if (fired.current || !modelsSettled.current) return;
+    if (framesLeft.current > 0) {
+      framesLeft.current -= 1;
+      return;
+    }
+    fired.current = true;
+    onReady?.();
+  });
+
+  return null;
 }

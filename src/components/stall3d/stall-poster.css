@@ -1,0 +1,28 @@
+/* Instant pre-rendered poster shown at FCP while WebGL boots and GLB models load.
+ * Aspect and [data-time] rules ensure only ONE matching WebP is fetched. */
+
+.stall-poster {
+  background-image: url("./posters/night-desktop.webp");
+  background-size: auto 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+html[data-time="day"] .stall-poster {
+  background-image: url("./posters/day-desktop.webp");
+}
+
+@media (max-aspect-ratio: 4/5) {
+  .stall-poster {
+    background-image: url("./posters/night-mobile.webp");
+    background-size: 100% auto;
+  }
+
+  html[data-time="day"] .stall-poster {
+    background-image: url("./posters/day-mobile.webp");
+  }
+}
+
+html[data-lang="en"] .stall-poster {
+  display: none;
+}

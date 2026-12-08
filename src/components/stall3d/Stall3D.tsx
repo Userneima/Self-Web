@@ -9,7 +9,6 @@ import { useRouter } from "next/navigation";
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Vector3Like } from "three";
 import StallFallback from "@/components/StallFallback";
-import ContactCardModal from "@/components/ContactCardModal";
 import {
   BallLabel,
   CONTACT_ACTION,
@@ -25,6 +24,7 @@ import { useReducedMotion } from "@/lib/reducedMotion";
 import { flavorBySlug, slotPoint } from "./config";
 import { resetHoverCursor } from "./cursor";
 import "./signboard-fonts.css";
+import "./stall-poster.css";
 import {
   getCelestialProgress,
   getLocalHours,
@@ -34,7 +34,11 @@ import {
   type DayNightMode,
 } from "./timeOfDay";
 
-const Scene = dynamic(() => import("./Scene"), { ssr: false });
+const loadScene = () => import("./Scene");
+if (typeof window !== "undefined") void loadScene();
+const Scene = dynamic(loadScene, { ssr: false });
+const ContactCardModal = dynamic(() => import("@/components/ContactCardModal"), { ssr: false });
+const SIGN_FALLBACK_FONT = '"Songti SC", "STSong", Georgia, serif';
 
 // If the 3D scene throws (old browser, GPU driver trouble, a missing canvas
 // API), swap to the 2D stall instead of showing Next's error page.
@@ -51,22 +55,13 @@ class SceneBoundary extends Component<{ onError: () => void; children: ReactNode
   }
 }
 
-function hasWebGL() {
-  try {
-    const c = document.createElement("canvas");
-    return Boolean(c.getContext("webgl2") || c.getContext("webgl"));
-  } catch {
-    return false;
-  }
-}
-
 export default function Stall3D() {
   const router = useRouter();
   const { lang, t } = useLang();
   const reduce = useReducedMotion();
-  const [webgl, setWebgl] = useState<boolean | null>(null);
+  const [webgl, setWebgl] = useState(true);
   const [sceneReady, setSceneReady] = useState(false);
-  const [serifFont, setSerifFont] = useState("serif");
+  const [showPoster, setShowPoster] = useState(true);
   const [displayFontsReady, setDisplayFontsReady] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   const [view, setView] = useState<StallView>("overview");
@@ -83,11 +78,20 @@ export default function Stall3D() {
   // click handler (which runs after the 3D scene's) knows not to close that card.
   const ballTapped = useRef(false);
   const lastPointerType = useRef<string>("");
-  const fontProbe = useRef<HTMLSpanElement>(null);
+  const labelRef = useRef<HTMLDivElement>(null);
 
   usePageTitle({ zh: "王愉超", en: "Wang Yuchao" });
 
-  useEffect(() => setWebgl(hasWebGL()), []);
+  useEffect(() => {
+    if (typeof window.WebGLRenderingContext === "undefined") {
+      setWebgl(false);
+    }
+  }, []);
+  useEffect(() => {
+    if (!sceneReady) return;
+    const id = window.setTimeout(() => setShowPoster(false), 350);
+    return () => window.clearTimeout(id);
+  }, [sceneReady]);
   useEffect(() => () => void (timer.current && window.clearTimeout(timer.current)), []);
 
   useEffect(() => {
@@ -118,30 +122,22 @@ export default function Stall3D() {
   }, []);
 
   // Sign, plaque, chalkboard, and hanging-tag text is drawn onto canvases, so
-  // wait for the calligraphy/hand-script fonts and serif arrow fallback to load
-  // all required glyphs before drawing crisply.
+  // wait for the active language's calligraphy/hand-script font before drawing crisply.
   useEffect(() => {
-    const el = fontProbe.current;
-    if (!el) return;
-    const family = getComputedStyle(el).fontFamily;
-    if (!document.fonts?.load) {
-      setSerifFont(family); // no Font Loading API: draw with whatever has loaded
+    if (!webgl || !document.fonts?.load) {
       setDisplayFontsReady(true);
       return;
     }
-    const sampleZh = "章鱼烧作品今日菜单简历我的故事联系我";
-    const sampleEn = "Takoyaki Works Menu Resume My story Contact";
-    Promise.all([
-      document.fonts.load(`400 64px ${family}`, "→"),
-      document.fonts.load('400 120px "Ma Shan Zheng"', sampleZh),
-      document.fonts.load('400 120px "Kaushan Script"', sampleEn),
-    ])
+    const req =
+      lang === "zh"
+        ? document.fonts.load('400 120px "Ma Shan Zheng"', "章鱼烧作品今日菜单简历我的故事联系我")
+        : document.fonts.load('400 120px "Kaushan Script"', "Takoyaki Works Menu Resume My story Contact");
+    req
       .catch(() => undefined)
       .then(() => {
-        setSerifFont(family);
         setDisplayFontsReady(true);
       });
-  }, [webgl]);
+  }, [webgl, lang]);
 
   const isDay = mode === "day";
   // The inline script in app/layout.tsx sets this before first paint; keep it in
@@ -183,9 +179,9 @@ export default function Stall3D() {
     [],
   );
   const stallFont = useMemo(() => {
-    if (!displayFontsReady) return serifFont;
-    return lang === "zh" ? `"Ma Shan Zheng", ${serifFont}` : `"Kaushan Script", ${serifFont}`;
-  }, [displayFontsReady, lang, serifFont]);
+    if (!displayFontsReady) return SIGN_FALLBACK_FONT;
+    return lang === "zh" ? `"Ma Shan Zheng", ${SIGN_FALLBACK_FONT}` : `"Kaushan Script", ${SIGN_FALLBACK_FONT}`;
+  }, [displayFontsReady, lang]);
   const info = useMemo(
     () => ({ lang, t, font: stallFont, reduce, mode, isDay, celestialProgress }),
     [lang, t, stallFont, reduce, mode, isDay, celestialProgress],
@@ -296,23 +292,17 @@ export default function Stall3D() {
         color: "var(--stall-ink)",
       }}
     >
-      {/* Subtle atmospheric glow behind the canvas while WebGL boots. */}
-      <div
-        aria-hidden
-        className={
-          "pointer-events-none absolute inset-0 transition-opacity duration-700 " +
-          (sceneReady ? "opacity-0" : "opacity-100")
-        }
-        style={{
-          background: isDay
-            ? "radial-gradient(ellipse 60% 48% at 50% 42%, rgba(255,244,210,0.42), rgba(146,203,242,0) 74%)"
-            : "radial-gradient(ellipse 55% 42% at 50% 52%, rgba(232,126,56,0.16), rgba(20,16,32,0) 72%)",
-        }}
-      />
+      {/* Pre-rendered WebP poster paints at FCP while WebGL boots and GLBs load, then fades cleanly. */}
+      {showPoster && (
+        <div
+          aria-hidden
+          className={
+            "stall-poster pointer-events-none absolute inset-0 z-10 transition-opacity duration-300 " +
+            (sceneReady ? "opacity-0" : "opacity-100")
+          }
+        />
+      )}
 
-      <span ref={fontProbe} aria-hidden className="font-serif-zh pointer-events-none absolute opacity-0">
-        字A
-      </span>
       <StallHeader isDay={isDay} />
 
       <div className="flex-1" />
@@ -338,22 +328,7 @@ export default function Stall3D() {
               view={view}
               balls={balls}
               hover={hover}
-              label={
-                hover !== null && griddleSlots[hover] ? (
-                  <BallLabel
-                    ball={griddleSlots[hover]}
-                    translate={t}
-                    onOpen={
-                      griddleSlots[hover].slug
-                        ? () => {
-                            const s = griddleSlots[hover]!;
-                            go(`/p/${s.slug}`, slotPoint(s.row, s.col));
-                          }
-                        : undefined
-                    }
-                  />
-                ) : null
-              }
+              labelRef={labelRef}
               menu={menuItems}
               zoomTo={zoomTo}
               onHover={(i) => {
@@ -375,6 +350,27 @@ export default function Stall3D() {
               onReady={handleSceneReady}
             />
           </SceneBoundary>
+        )}
+
+        {hover !== null && griddleSlots[hover] && (
+          <div
+            ref={labelRef}
+            className="pointer-events-none fixed left-0 top-0 z-30"
+            style={{ visibility: "hidden" }}
+          >
+            <BallLabel
+              ball={griddleSlots[hover]}
+              translate={t}
+              onOpen={
+                griddleSlots[hover].slug
+                  ? () => {
+                      const s = griddleSlots[hover]!;
+                      go(`/p/${s.slug}`, slotPoint(s.row, s.col));
+                    }
+                  : undefined
+              }
+            />
+          </div>
         )}
 
         {/* Keyboard and screen-reader path: the same stall actions as plain buttons,
@@ -499,7 +495,7 @@ export default function Stall3D() {
         }}
       />
 
-      <ContactCardModal open={contactOpen} onClose={closeContact} isDay={isDay} />
+      {contactOpen && <ContactCardModal open={contactOpen} onClose={closeContact} isDay={isDay} />}
 
       {/* Fade gently into the destination page's warm paper tone at the end of the camera push-in. */}
       {zoomTo && (

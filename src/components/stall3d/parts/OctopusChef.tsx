@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { useAnimations, useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -10,8 +9,11 @@ import { assetPath } from "@/lib/asset";
 import { getChefFlipState, octopusChef as O } from "../config";
 import { useScene } from "../context";
 import { useHoverCursor } from "../cursor";
+import { preloadGLTF, useGLTFModel } from "../gltf";
 
-const MODEL_URL = assetPath("/models/octopus-chef.glb");
+export const MODEL_URL = assetPath("/models/octopus-chef.glb");
+
+if (typeof window !== "undefined") void preloadGLTF(MODEL_URL);
 
 function waveAmount(react: number, reduce: boolean, cycles = 3) {
   const env = Math.sin(react * Math.PI);
@@ -46,7 +48,7 @@ function OctopusChefModel({
   const { pointer } = useThree();
 
   const rootRef = useRef<THREE.Group>(null);
-  const modelWrapRef = useRef<THREE.Group>(null);
+  const flipActionRef = useRef<THREE.AnimationAction | null>(null);
 
   const clickStart = useRef<number | null>(null);
   const reactionKind = useRef(0);
@@ -70,9 +72,9 @@ function OctopusChefModel({
   const targetHeadQuat = useRef(new THREE.Quaternion());
   const targetBodyQuat = useRef(new THREE.Quaternion());
 
-  const { scene, animations } = useGLTF(MODEL_URL);
+  const { scene, animations } = useGLTFModel(MODEL_URL);
   const clonedScene = useMemo(() => cloneSkeleton(scene), [scene]);
-  const { actions, mixer } = useAnimations(animations, modelWrapRef);
+  const mixer = useMemo(() => new THREE.AnimationMixer(clonedScene), [clonedScene]);
 
   const handles = useMemo<RigHandles>(() => {
     const happyL = clonedScene.getObjectByName("HappyEye_L") ?? null;
@@ -138,7 +140,9 @@ function OctopusChefModel({
 
   // Prepare the Blender FlipCycle action for deterministic phase evaluation every frame (synced to Griddle).
   useEffect(() => {
-    const flipAction = actions["FlipCycle"];
+    const clip = animations.find((a) => a.name === "FlipCycle");
+    const flipAction = clip ? mixer.clipAction(clip, clonedScene) : null;
+    flipActionRef.current = flipAction;
     if (!flipAction) return;
     flipAction.reset();
     flipAction.setLoop(THREE.LoopRepeat, Infinity);
@@ -156,8 +160,10 @@ function OctopusChefModel({
     }
     return () => {
       flipAction.stop();
+      mixer.stopAllAction();
+      flipActionRef.current = null;
     };
-  }, [actions, handles, mixer]);
+  }, [animations, clonedScene, handles, mixer]);
 
   // Play a warm greeting nod + wave whenever stepping up into Counter View.
   useEffect(() => {
@@ -173,7 +179,7 @@ function OctopusChefModel({
     clockRef.current = t;
 
     // 1. Evaluate skeletal FlipCycle clip on the shared calm period (5.5s idle + 2.3s flip) and soften snaps.
-    const flipAction = actions["FlipCycle"];
+    const flipAction = flipActionRef.current;
     const flipState = getChefFlipState(t);
     if (flipAction) {
       const dur = flipAction.getClip().duration || O.flipDuration;
@@ -368,9 +374,7 @@ function OctopusChefModel({
       <mesh position={[0, 0.24, -0.02]} scale={[1.1, 1.0, 0.56]} visible={false}>
         <sphereGeometry args={[O.hitRadius, 10, 8]} />
       </mesh>
-      <group ref={modelWrapRef}>
-        <primitive object={clonedScene} />
-      </group>
+      <primitive object={clonedScene} />
     </group>
   );
 }
@@ -388,5 +392,3 @@ export default function OctopusChef({
     </Suspense>
   );
 }
-
-useGLTF.preload(MODEL_URL);

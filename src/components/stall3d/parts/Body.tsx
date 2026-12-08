@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import { RoundedBox } from "@react-three/drei";
 import * as THREE from "three";
 import { body, colors, counterTop, front, postTop } from "../config";
 import { useScene } from "../context";
+import { RoundedBox } from "../RoundedBox";
 import {
   bottleLabelTexture,
   ceramicGlazeTexture,
   glowTexture,
   linenClothTexture,
-  woodPBR,
 } from "../textures";
+import { boatWoodSet, darkWoodSet, lightWoodSet, stallWoodSet } from "../woodPalette";
 
 /** Smooth curved Japanese kyogi pine takoyaki serving boat (fune). */
 function createTakoyakiBoatGeometry() {
@@ -73,11 +73,11 @@ export default function Body() {
   const { isDay } = useScene();
   const { width: W, depth: D, lift, height, top, postSize: P } = body;
 
-  const frontWood = useMemo(() => woodPBR(colors.wood, 7, [W / (7 * body.plankWidth), 1], 7), [W]);
-  const sideWood = useMemo(() => woodPBR(colors.wood, 5, [D / (5 * body.plankWidth), 1], 13), [D]);
-  const backWood = useMemo(() => woodPBR(colors.wood, 7, [W / (7 * body.plankWidth), 1], 19, false, 1024), [W]);
-  const topWood = useMemo(() => woodPBR(colors.woodLight, 5, [1.2, 1], 29, true, 1024), []);
-  const darkWood = useMemo(() => woodPBR(colors.woodDark, 3, [1, 1], 37), []);
+  const frontWood = useMemo(() => stallWoodSet([W / (7 * body.plankWidth), 1], "all"), [W]);
+  const sideWood = useMemo(() => stallWoodSet([D / (5 * body.plankWidth), 1], "all"), [D]);
+  const backWood = frontWood;
+  const topWood = useMemo(() => lightWoodSet([1.2, 1], "all"), []);
+  const darkWood = useMemo(() => darkWoodSet("color+bump"), []);
   const bulbHalo = useMemo(() => glowTexture("rgba(255,190,110,0.45)", "rgba(255,235,190,0.85)"), []);
 
   const boxY = lift + height / 2;
@@ -308,7 +308,7 @@ function ShelfItems({ y, z }: { y: number; z: number }) {
   const mayoLabel = useMemo(() => bottleLabelTexture("mayo"), []);
   const aonoriLabel = useMemo(() => bottleLabelTexture("aonori"), []);
   const teaGlaze = useMemo(() => ceramicGlazeTexture("#2b6178", "#b99a78"), []);
-  const boatWood = useMemo(() => woodPBR("#e8d0a2", 3, [1, 1], 131), []);
+  const boatWood = useMemo(() => boatWoodSet(), []);
 
   const geos = useMemo(() => {
     const squeezeBody = makeLathe([
@@ -360,7 +360,7 @@ function ShelfItems({ y, z }: { y: number; z: number }) {
       {/* Dark takoyaki sauce squeeze bottle with curved shoulder & graphic label */}
       <group position={[-1.02, 0, 0.01]}>
         <mesh geometry={geos.squeezeBody} castShadow>
-          <meshPhysicalMaterial color="#6a1d11" roughness={0.32} clearcoat={0.45} clearcoatRoughness={0.28} />
+          <meshStandardMaterial color="#6a1d11" roughness={0.2} metalness={0.08} />
         </mesh>
         <mesh position={[0, 0.082, 0]}>
           <cylinderGeometry args={[0.0424, 0.0426, 0.074, 28, 1, true]} />
@@ -374,7 +374,7 @@ function ShelfItems({ y, z }: { y: number; z: number }) {
       {/* Kewpie-style mayo bottle with red squeeze tip */}
       <group position={[-0.86, 0, -0.01]} scale={[0.93, 0.95, 0.93]}>
         <mesh geometry={geos.squeezeBody} castShadow>
-          <meshPhysicalMaterial color="#f5e7b6" roughness={0.34} clearcoat={0.45} clearcoatRoughness={0.28} />
+          <meshStandardMaterial color="#f5e7b6" roughness={0.22} metalness={0.06} />
         </mesh>
         <mesh position={[0, 0.082, 0]}>
           <cylinderGeometry args={[0.0424, 0.0426, 0.074, 28, 1, true]} />
@@ -436,12 +436,10 @@ function ShelfItems({ y, z }: { y: number; z: number }) {
       {/* Hand-thrown stoneware tea/dashi jar with natural cork & hemp cord tie */}
       <group position={[0.96, 0, 0]}>
         <mesh geometry={geos.teaJar} castShadow receiveShadow>
-          <meshPhysicalMaterial
+          <meshStandardMaterial
             map={teaGlaze.map}
-            roughnessMap={teaGlaze.roughnessMap}
-            roughness={0.4}
-            clearcoat={0.56}
-            clearcoatRoughness={0.22}
+            roughness={0.22}
+            metalness={0.1}
           />
         </mesh>
         <mesh position={[0, 0.178, 0]} rotation={[Math.PI / 2, 0, 0]}>
@@ -461,7 +459,7 @@ function ShelfItems({ y, z }: { y: number; z: number }) {
 function CounterProps({ y }: { y: number }) {
   const cloth = useMemo(() => linenClothTexture(colors.norenPattern), []);
   const cupGlaze = useMemo(() => ceramicGlazeTexture("#2b2626", "#9a7d60"), []);
-  const boatWood = useMemo(() => woodPBR("#e8d0a2", 3, [1, 1], 131), []);
+  const boatWood = useMemo(() => boatWoodSet(), []);
 
   const geos = useMemo(() => {
     const pickCup = makeLathe(
@@ -506,12 +504,10 @@ function CounterProps({ y }: { y: number }) {
       {/* Hand-thrown stoneware cup holding 5 carved bamboo takoyaki picks on the right */}
       <group position={[1.14, 0, 0.17]}>
         <mesh geometry={geos.pickCup} castShadow receiveShadow>
-          <meshPhysicalMaterial
+          <meshStandardMaterial
             map={cupGlaze.map}
-            roughnessMap={cupGlaze.roughnessMap}
-            roughness={0.46}
-            clearcoat={0.45}
-            clearcoatRoughness={0.28}
+            roughness={0.26}
+            metalness={0.08}
           />
         </mesh>
         {[
@@ -548,10 +544,10 @@ function CounterProps({ y }: { y: number }) {
       {/* Two-layer folded indigo counter cloth with cream sashiko stitching on the left */}
       <group position={[-1.16, 0, 0.15]} rotation={[0, 0.12, 0]}>
         <RoundedBox args={[0.24, 0.015, 0.3]} radius={0.007} smoothness={3} position={[0, 0.0075, 0]} castShadow receiveShadow>
-          <meshStandardMaterial map={cloth.map} bumpMap={cloth.bumpMap} bumpScale={0.004} roughness={0.94} />
+          <meshStandardMaterial map={cloth.map} roughness={0.94} />
         </RoundedBox>
         <RoundedBox args={[0.225, 0.014, 0.282]} radius={0.006} smoothness={3} position={[0.003, 0.021, -0.004]} rotation={[0, 0.03, 0]} castShadow receiveShadow>
-          <meshStandardMaterial map={cloth.map} bumpMap={cloth.bumpMap} bumpScale={0.004} roughness={0.94} />
+          <meshStandardMaterial map={cloth.map} roughness={0.94} />
         </RoundedBox>
       </group>
 
@@ -563,7 +559,7 @@ function CounterProps({ y }: { y: number }) {
         {/* Amber cooking oil glistening inside the well */}
         <mesh position={[0, 0.026, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <circleGeometry args={[0.048, 20]} />
-          <meshPhysicalMaterial color="#c48a28" roughness={0.14} clearcoat={0.9} />
+          <meshStandardMaterial color="#c48a28" roughness={0.14} metalness={0.12} />
         </mesh>
         {/* Cotton-tuft oil brush resting angled inside the pot */}
         <group position={[0.008, 0.035, 0]} rotation={[0.18, 0.2, -0.32]}>

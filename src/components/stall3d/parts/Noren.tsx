@@ -5,7 +5,8 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { body, colors, front, noren as N, postTop } from "../config";
 import { useScene } from "../context";
-import { norenFabricTexture, woodPBR } from "../textures";
+import { norenFabricTexture } from "../textures";
+import { stallWoodSet } from "../woodPalette";
 import { useHoverCursor } from "../cursor";
 
 // Three bright warm-linen noren panels with traditional Japanese seigaiha waves
@@ -13,21 +14,26 @@ import { useHoverCursor } from "../cursor";
 // rippling gently in the breeze and fluttering briskly when tapped.
 export default function Noren() {
   const { reduce, isDay } = useScene();
-  const fabrics = useMemo(
-    () =>
-      [0, 1, 2].map((variant) =>
-        norenFabricTexture(
-          colors.noren,
-          colors.norenPattern,
-          colors.norenAccent,
-          colors.norenGold,
-          colors.norenHem,
-          variant,
-        ),
-      ),
-    [],
-  );
-  const rodWood = useMemo(() => woodPBR(colors.wood, 2, [2, 1], 67, true), []);
+  const fabrics = useMemo(() => {
+    const side = norenFabricTexture(
+      colors.noren,
+      colors.norenPattern,
+      colors.norenAccent,
+      colors.norenGold,
+      colors.norenHem,
+      0,
+    );
+    const center = norenFabricTexture(
+      colors.noren,
+      colors.norenPattern,
+      colors.norenAccent,
+      colors.norenGold,
+      colors.norenHem,
+      1,
+    );
+    return [side, center, side];
+  }, []);
+  const rodWood = useMemo(() => stallWoodSet([2, 1], "color"), []);
 
   const total = N.count * N.panelWidth + (N.count - 1) * N.gap;
   const xs = Array.from({ length: N.count }, (_, i) => -total / 2 + N.panelWidth / 2 + i * (N.panelWidth + N.gap));
