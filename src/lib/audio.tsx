@@ -181,6 +181,14 @@ const AudioCtx = createContext<AudioContextValue>({
   playStampThud: () => {},
 });
 
+// True once the visitor has clicked, tapped, or pressed a key on this page.
+// Browsers without the User Activation API keep the old try-to-autoplay behavior.
+function hasUserActivated(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+  return ua ? ua.hasBeenActive : true;
+}
+
 export function AudioProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const scene = sceneForPath(pathname);
@@ -309,9 +317,13 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     [getDeck],
   );
 
-  // Start immediately when permitted by the browser, and crossfade smoothly across routes while enabled.
+  // Crossfade across routes while enabled. Before the visitor's first interaction,
+  // don't touch the track at all: browsers block unmuted autoplay then anyway,
+  // and even a rejected play() starts a multi-MB download that starves the 3D
+  // models on a phone connection. The first-gesture listener below starts the
+  // music instead.
   useEffect(() => {
-    if (!soundRef.current) return;
+    if (!soundRef.current || !hasUserActivated()) return;
     fadeTo(scene, CROSSFADE_MS);
   }, [scene, fadeTo]);
 
@@ -359,7 +371,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     const onVisibility = () => {
       if (!soundRef.current) return;
       if (document.hidden) fadeTo(null, 250);
-      else fadeTo(sceneRef.current, 900);
+      else if (hasUserActivated()) fadeTo(sceneRef.current, 900);
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);

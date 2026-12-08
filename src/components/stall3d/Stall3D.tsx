@@ -7,7 +7,7 @@
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import * as THREE from "three";
+import type { Vector3Like } from "three";
 import StallFallback from "@/components/StallFallback";
 import ContactCardModal from "@/components/ContactCardModal";
 import {
@@ -22,8 +22,7 @@ import {
 import { useAudio } from "@/lib/audio";
 import { useLang, usePageTitle } from "@/lib/lang";
 import { useReducedMotion } from "@/lib/reducedMotion";
-import { flavorBySlug } from "./config";
-import { slotPosition } from "./parts/Griddle";
+import { flavorBySlug, slotPoint } from "./config";
 import { resetHoverCursor } from "./cursor";
 import "./signboard-fonts.css";
 import {
@@ -71,7 +70,7 @@ export default function Stall3D() {
   const [displayFontsReady, setDisplayFontsReady] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   const [view, setView] = useState<StallView>("overview");
-  const [zoomTo, setZoomTo] = useState<THREE.Vector3 | null>(null);
+  const [zoomTo, setZoomTo] = useState<Vector3Like | null>(null);
   const [contactOpen, setContactOpen] = useState(false);
   const [mode, setMode] = useState<DayNightMode>("night");
   const [realHours, setRealHours] = useState<number>(21);
@@ -248,7 +247,7 @@ export default function Stall3D() {
     setHover(i);
   }
 
-  function go(href: string, at: THREE.Vector3 | null) {
+  function go(href: string, at: Vector3Like | null) {
     playWoodTap();
     if (href === CONTACT_ACTION) {
       openContact();
@@ -270,7 +269,7 @@ export default function Stall3D() {
 
   // On touch screens (or touch taps on hybrid devices) the first tap shows the label, the second opens the project.
   // Tracked apart from `hover` because a tap also fires pointer-over first.
-  function tapBall(i: number, at: THREE.Vector3 | null, fromCanvas = true, pointerType?: string) {
+  function tapBall(i: number, at: Vector3Like | null, fromCanvas = true, pointerType?: string) {
     if (fromCanvas) ballTapped.current = true;
     const b = griddleSlots[i];
     const touch = isTouchInput(pointerType ?? lastPointerType.current);
@@ -348,7 +347,7 @@ export default function Stall3D() {
                       griddleSlots[hover].slug
                         ? () => {
                             const s = griddleSlots[hover]!;
-                            go(`/p/${s.slug}`, new THREE.Vector3(...slotPosition(s.row, s.col)));
+                            go(`/p/${s.slug}`, slotPoint(s.row, s.col));
                           }
                         : undefined
                     }
@@ -461,7 +460,7 @@ export default function Stall3D() {
                 onClick={(e) =>
                   tapBall(
                     idx,
-                    new THREE.Vector3(...slotPosition(slot.row, slot.col)),
+                    slotPoint(slot.row, slot.col),
                     false,
                     e.detail === 0 ? "keyboard" : lastPointerType.current,
                   )

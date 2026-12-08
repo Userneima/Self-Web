@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Environment, Html, Lightformer } from "@react-three/drei";
 import * as THREE from "three";
-import { camera as C, colors, lanterns, lights, sky } from "./config";
+import { camera as C, colors, lanterns, lights, sky, slotPosition } from "./config";
 import type { StallView } from "@/components/stall-shared";
 import { SceneCtx, type SceneInfo } from "./context";
 import { getGoldenFactor } from "./timeOfDay";
@@ -17,7 +17,7 @@ import Roof from "./parts/Roof";
 import Signboard from "./parts/Signboard";
 import Noren from "./parts/Noren";
 import Lantern from "./parts/Lantern";
-import Griddle, { slotPosition, type BallInfo } from "./parts/Griddle";
+import Griddle, { type BallInfo } from "./parts/Griddle";
 import OctopusChef from "./parts/OctopusChef";
 import MenuBoard, { type MenuItem } from "./parts/MenuBoard";
 import { FrontPlate, Stools, Wheel } from "./parts/Props";
@@ -30,7 +30,7 @@ export type SceneProps = {
   hover: number | null;
   label: ReactNode; // shown above the hovered ball
   menu: MenuItem[];
-  zoomTo: THREE.Vector3 | null;
+  zoomTo: THREE.Vector3Like | null;
   onHover: (i: number | null) => void;
   onBall: (i: number, at: THREE.Vector3) => void;
   onEnterCounter?: () => void;
@@ -219,7 +219,7 @@ function ExposureSync({ exposure }: { exposure: number }) {
 
 // Keeps the whole stall (or griddle in Counter View) in frame for any screen shape,
 // nudges the view with the mouse, and pushes in towards whatever was clicked.
-function CameraRig({ view, zoomTo, still }: { view: StallView; zoomTo: THREE.Vector3 | null; still: boolean }) {
+function CameraRig({ view, zoomTo, still }: { view: StallView; zoomTo: THREE.Vector3Like | null; still: boolean }) {
   const { camera, size, pointer, scene } = useThree();
   const target = useRef(new THREE.Vector3(...C.target));
   const zoomStart = useRef<number | null>(null);

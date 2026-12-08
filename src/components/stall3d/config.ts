@@ -340,3 +340,14 @@ export const postTop = counterTop + body.postHeight;
 export const eaveY = postTop + 0.04;
 export const ridgeY = eaveY + (roof.depth / 2) * Math.sin(roof.pitch);
 export const front = body.depth / 2; // z of the counter's front face
+
+// World position of a griddle well. Lives here (not in parts/Griddle) so the
+// page shell can use it without pulling three.js into the first download.
+export function slotPosition(row: 0 | 1, col: number, cols = griddle.cols): [number, number, number] {
+  return [(col - (cols - 1) / 2) * takoyaki.gap, counterTop + griddle.height, row === 0 ? griddle.z + griddle.depth / 4 : griddle.z - griddle.depth / 4];
+}
+
+export function slotPoint(row: 0 | 1, col: number) {
+  const [x, y, z] = slotPosition(row, col);
+  return { x, y, z };
+}

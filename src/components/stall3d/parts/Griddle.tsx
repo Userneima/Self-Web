@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { RoundedBox, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { assetPath } from "@/lib/asset";
-import { colors, counterTop, flavorBySlug, getChefFlipState, griddle as G, takoyaki as K } from "../config";
+import { colors, counterTop, flavorBySlug, getChefFlipState, griddle as G, slotPosition, takoyaki as K } from "../config";
 import { useScene } from "../context";
 import { castIronPBR } from "../textures";
 import { useHoverCursor } from "../cursor";
@@ -28,9 +28,6 @@ export type BallInfo = {
 };
 
 /** World coordinates of well (`row`, `col`) on the griddle deck (`row 0` is front). */
-export function slotPosition(row: 0 | 1, col: number, cols = G.cols): [number, number, number] {
-  return [(col - (cols - 1) / 2) * K.gap, counterTop + G.height, row === 0 ? G.z + G.depth / 4 : G.z - G.depth / 4];
-}
 
 function pickVariantName(slug: string | undefined, done: boolean, chefFlip: boolean, seed: number): string {
   if (chefFlip) return "Ball_Cooking_A";

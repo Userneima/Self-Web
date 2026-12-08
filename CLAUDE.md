@@ -30,6 +30,13 @@
 - **中英双语**：所有对客文案使用 `{ zh, en }`，新改内容两侧同步。
 - **不公开私人信息**：不放手机号、Skardi 内部评测数字、真实用户隐私截图或私有仓库路径；`docs/` 与 `private/` 不入库。
 
+## 首屏加载（手机首次打开）
+
+- three.js / R3F 只能在 `stall3d/Scene` 动态加载的那一包里：`Stall3D.tsx` 及首屏外壳只用 `import type` 引 three，纯数值函数放 `stall3d/config.ts`。
+- BGM 在访客第一次点按之前不创建 `Audio`、不请求 mp3（`src/lib/audio.tsx`），否则会和 3D 模型抢手机带宽。
+- Blender 导出的 GLB 提交前跑 `scripts/compress-models.sh`（meshopt 压缩）。
+- 招牌毛笔字只含用到的字：改中文招牌文字后跑 `scripts/subset-sign-font.sh "<全部招牌汉字>"`。
+
 ## 验证命令
 
 改动完成后按顺序跑通：
