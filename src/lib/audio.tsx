@@ -29,7 +29,7 @@ export type BgmTrack = {
 export const BGM_TRACKS: Record<BgmScene, BgmTrack> = {
   stall: {
     scene: "stall",
-    src: assetPath("/audio/stall.mp3"),
+    src: assetPath("/audio/stall.m4a"),
     shortTitle: { zh: "Bossa Antigua", en: "Bossa Antigua" },
     title: { zh: "Bossa Antigua", en: "Bossa Antigua" },
     artist: { zh: "Kevin MacLeod · 爵士原声吉他", en: "Kevin MacLeod · Acoustic Bossa" },
@@ -37,7 +37,7 @@ export const BGM_TRACKS: Record<BgmScene, BgmTrack> = {
   },
   story: {
     scene: "story",
-    src: assetPath("/audio/story.mp3"),
+    src: assetPath("/audio/story.m4a"),
     shortTitle: { zh: "肖邦夜曲", en: "Chopin Nocturne" },
     title: { zh: "肖邦 · F 大调夜曲 Op.15 No.1", en: "Chopin · Nocturne Op.15 No.1" },
     artist: { zh: "Musopen 独奏钢琴", en: "Musopen Solo Piano" },
@@ -45,7 +45,7 @@ export const BGM_TRACKS: Record<BgmScene, BgmTrack> = {
   },
   reading: {
     scene: "reading",
-    src: assetPath("/audio/reading.mp3"),
+    src: assetPath("/audio/reading.m4a"),
     shortTitle: { zh: "萨蒂钢琴", en: "Gymnopédie No.1" },
     title: { zh: "萨蒂 · 吉诺佩蒂第一号", en: "Satie · Gymnopédie No.1" },
     artist: { zh: "Robin Alciatore · 独奏钢琴", en: "Robin Alciatore · Solo Piano" },

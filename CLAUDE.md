@@ -33,7 +33,8 @@
 ## 首屏加载（手机首次打开）
 
 - three.js / R3F 只能在 `stall3d/Scene` 动态加载的那一包里：`Stall3D.tsx` 及首屏外壳只用 `import type` 引 three，纯数值函数放 `stall3d/config.ts`。
-- BGM 在访客第一次点按之前不创建 `Audio`、不请求 mp3（`src/lib/audio.tsx`），否则会和 3D 模型抢手机带宽。
+- BGM 在访客第一次点按之前不创建 `Audio`、不请求音乐文件（`src/lib/audio.tsx`），否则会和 3D 模型抢手机带宽。
+- BGM 用 AAC `.m4a`（72kbps、44.1kHz、faststart），换曲时从原始文件转：`ffmpeg -i <原始> -vn -c:a aac_at -aac_at_mode cvbr -b:a 72k -ar 44100 -movflags +faststart public/audio/<名>.m4a`。
 - Blender 导出的 GLB 提交前跑 `scripts/compress-models.sh`（meshopt 压缩）。
 - 招牌毛笔字只含用到的字：改中文招牌文字后跑 `scripts/subset-sign-font.sh "<全部招牌汉字>"`。
 
