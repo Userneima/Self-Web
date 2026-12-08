@@ -431,6 +431,7 @@ export function SoundToggle({
   const { sound, playing, track, toggleSound } = useAudio();
   const { t } = useLang();
   const isLight = variant === "light";
+  const isActive = sound && playing;
   const credit = `${t(track.title)} · ${t(track.artist)} (${track.license})`;
 
   return (
@@ -438,7 +439,7 @@ export function SoundToggle({
       type="button"
       data-sound-toggle="true"
       onClick={toggleSound}
-      aria-pressed={sound}
+      aria-pressed={isActive}
       aria-label={
         sound
           ? playing
@@ -447,28 +448,34 @@ export function SoundToggle({
           : t({ zh: `打开背景音乐与音效：${credit}`, en: `Play BGM & sound: ${credit}` })
       }
       className={
-        "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 backdrop-blur-sm transition-all duration-200 sm:px-3 " +
-        (isLight
-          ? sound
-            ? "border-[#c13b2a]/45 bg-[#fdf1e8] text-[#9b3424]"
-            : "border-[#dfd2bc] bg-[#faf4e8]/85 text-[#5c5346] hover:border-[#bba98c] hover:text-[#1c1814]"
-          : sound
-            ? "border-[#e6b36c]/65 bg-[#2a1d14]/[0.82] text-[#ffda9c]"
-            : "border-white/25 bg-[#140e1a]/65 text-[#efe8dc] hover:border-white/40 hover:text-white") +
+        (isActive
+          ? "inline-flex h-8 w-8 items-center justify-center gap-2 rounded-full border backdrop-blur-sm transition-all duration-200 sm:w-auto sm:px-3 " +
+            (isLight
+              ? "border-[#c13b2a]/45 bg-[#fdf1e8] text-[#9b3424]"
+              : "border-[#e6b36c]/65 bg-[#2a1d14]/[0.82] text-[#ffda9c]")
+          : "inline-flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-sm transition-all duration-200 " +
+            (isLight
+              ? "border-[#dfd2bc] bg-[#faf4e8]/85 text-[#5c5346] hover:border-[#bba98c] hover:text-[#1c1814]"
+              : "border-white/25 bg-[#140e1a]/65 text-[#efe8dc] hover:border-white/40 hover:text-white")) +
         (className ? ` ${className}` : "")
       }
     >
-      {sound && playing ? (
-        <span aria-hidden className="flex h-3.5 items-end gap-[2px]">
-          <span className="bgm-bar bgm-bar-1 w-[2px] rounded-full bg-current" />
-          <span className="bgm-bar bgm-bar-2 w-[2px] rounded-full bg-current" />
-          <span className="bgm-bar bgm-bar-3 w-[2px] rounded-full bg-current" />
-        </span>
+      {isActive ? (
+        <>
+          <span aria-hidden className="flex h-3.5 items-end gap-[2px]">
+            <span className="bgm-bar bgm-bar-1 w-[2px] rounded-full bg-current" />
+            <span className="bgm-bar bgm-bar-2 w-[2px] rounded-full bg-current" />
+            <span className="bgm-bar bgm-bar-3 w-[2px] rounded-full bg-current" />
+          </span>
+          <span className="hidden max-w-[120px] truncate text-[11.5px] font-normal leading-none opacity-90 sm:inline">
+            {t(track.shortTitle)}
+          </span>
+        </>
       ) : (
         <svg
           viewBox="0 0 24 24"
-          width="14"
-          height="14"
+          width="15"
+          height="15"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.9"
@@ -476,23 +483,10 @@ export function SoundToggle({
           strokeLinejoin="round"
           aria-hidden
         >
-          <path d="M9 18V5l12-2v13" />
-          <circle cx="6" cy="18" r="3" />
-          <circle cx="18" cy="16" r="3" />
+          <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+          <line x1="22" y1="9" x2="16" y2="15" />
+          <line x1="16" y1="9" x2="22" y2="15" />
         </svg>
-      )}
-      <span className="font-mono-ui text-[10.5px] font-medium tracking-[0.06em]">
-        BGM
-      </span>
-      {sound && (
-        <>
-          <span aria-hidden className="hidden text-[11px] font-normal opacity-65 sm:inline">
-            ·
-          </span>
-          <span className="hidden max-w-[116px] truncate text-[11px] font-normal opacity-90 sm:inline">
-            {t(track.shortTitle)}
-          </span>
-        </>
       )}
     </button>
   );
