@@ -431,101 +431,69 @@ export function SoundToggle({
   const { sound, playing, track, toggleSound } = useAudio();
   const { t } = useLang();
   const isLight = variant === "light";
+  const credit = `${t(track.title)} · ${t(track.artist)} (${track.license})`;
 
   return (
-    <div className={`group relative inline-flex ${className}`}>
-      <button
-        type="button"
-        data-sound-toggle="true"
-        onClick={toggleSound}
-        aria-pressed={sound}
-        aria-label={
-          sound
-            ? playing
-              ? t({ zh: `关闭背景音乐与音效（${track.title.zh}）`, en: `Mute BGM & sound (${track.title.en})` })
-              : t({ zh: `点击开始播放背景音乐（${track.title.zh}）`, en: `Click to start BGM (${track.title.en})` })
-            : t({ zh: `打开背景音乐与音效（${track.title.zh}）`, en: `Play BGM & sound (${track.title.en})` })
-        }
-        className={
-          "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 backdrop-blur-sm transition-all duration-200 sm:px-3 " +
-          (isLight
-            ? sound
-              ? "border-[#c13b2a]/45 bg-[#fdf1e8] text-[#9b3424]"
-              : "border-[#dfd2bc] bg-[#faf4e8]/85 text-[#5c5346] hover:border-[#bba98c] hover:text-[#1c1814]"
-            : sound
-              ? "border-[#e6b36c]/65 bg-[#2a1d14]/[0.82] text-[#ffda9c]"
-              : "border-white/25 bg-[#140e1a]/65 text-[#efe8dc] hover:border-white/40 hover:text-white")
-        }
-      >
-        {sound && playing ? (
-          <span aria-hidden className="flex h-3.5 items-end gap-[2px]">
-            <span className="bgm-bar bgm-bar-1 w-[2px] rounded-full bg-current" />
-            <span className="bgm-bar bgm-bar-2 w-[2px] rounded-full bg-current" />
-            <span className="bgm-bar bgm-bar-3 w-[2px] rounded-full bg-current" />
-          </span>
-        ) : (
-          <svg
-            viewBox="0 0 24 24"
-            width="14"
-            height="14"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-          >
-            <path d="M9 18V5l12-2v13" />
-            <circle cx="6" cy="18" r="3" />
-            <circle cx="18" cy="16" r="3" />
-          </svg>
-        )}
-        <span className="font-mono-ui text-[10.5px] font-medium tracking-[0.06em]">
-          BGM
+    <button
+      type="button"
+      data-sound-toggle="true"
+      onClick={toggleSound}
+      aria-pressed={sound}
+      aria-label={
+        sound
+          ? playing
+            ? t({ zh: `关闭背景音乐与音效：${credit}`, en: `Mute BGM & sound: ${credit}` })
+            : t({ zh: `点击开始播放背景音乐：${credit}`, en: `Click to start BGM: ${credit}` })
+          : t({ zh: `打开背景音乐与音效：${credit}`, en: `Play BGM & sound: ${credit}` })
+      }
+      className={
+        "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 backdrop-blur-sm transition-all duration-200 sm:px-3 " +
+        (isLight
+          ? sound
+            ? "border-[#c13b2a]/45 bg-[#fdf1e8] text-[#9b3424]"
+            : "border-[#dfd2bc] bg-[#faf4e8]/85 text-[#5c5346] hover:border-[#bba98c] hover:text-[#1c1814]"
+          : sound
+            ? "border-[#e6b36c]/65 bg-[#2a1d14]/[0.82] text-[#ffda9c]"
+            : "border-white/25 bg-[#140e1a]/65 text-[#efe8dc] hover:border-white/40 hover:text-white") +
+        (className ? ` ${className}` : "")
+      }
+    >
+      {sound && playing ? (
+        <span aria-hidden className="flex h-3.5 items-end gap-[2px]">
+          <span className="bgm-bar bgm-bar-1 w-[2px] rounded-full bg-current" />
+          <span className="bgm-bar bgm-bar-2 w-[2px] rounded-full bg-current" />
+          <span className="bgm-bar bgm-bar-3 w-[2px] rounded-full bg-current" />
         </span>
-        {sound && (
-          <>
-            <span aria-hidden className="hidden text-[11px] font-normal opacity-65 sm:inline">
-              ·
-            </span>
-            <span className="hidden max-w-[116px] truncate text-[11px] font-normal opacity-90 sm:inline">
-              {t(track.shortTitle)}
-            </span>
-          </>
-        )}
-      </button>
-
-      <div
-        role="status"
-        className={
-          "pointer-events-none invisible absolute right-0 top-full z-40 mt-2 w-[236px] max-w-[calc(100vw-2.5rem)] translate-y-1 rounded-xl border px-3.5 py-2.5 text-left opacity-0 shadow-lg backdrop-blur-md transition-all duration-150 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 " +
-          (isLight
-            ? "border-[#e5dac6] bg-[#fdfbf6]/95 text-[#1d1915] shadow-[0_18px_40px_-14px_rgba(8,4,14,0.22)]"
-            : "border-[#e6b36c]/30 bg-[#1a1322]/92 text-[#f6efe4] shadow-[0_18px_40px_-14px_rgba(4,2,10,0.78)]")
-        }
-      >
-        <p
-          className={
-            "font-mono-ui text-[10px] tracking-[0.04em] " +
-            (isLight ? "text-[#9b3424]" : "text-[#e6b36c]")
-          }
+      ) : (
+        <svg
+          viewBox="0 0 24 24"
+          width="14"
+          height="14"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
         >
-          {sound
-            ? playing
-              ? t({ zh: "正在播放", en: "Now playing" })
-              : t({ zh: "点击任意处开始播放", en: "Click anywhere to start" })
-            : t({ zh: "当前页面配乐（已关闭）", en: "Page BGM (muted)" })}
-        </p>
-        <p className="mt-0.5 font-serif-zh text-[13px] font-semibold leading-snug">
-          {t(track.title)}
-        </p>
-        <p className={"mt-0.5 text-[11.5px] leading-snug " + (isLight ? "text-[#575046]" : "text-[#cfc6b8]")}>
-          {t(track.artist)}
-        </p>
-        <p className={"font-mono-ui mt-1.5 text-[10px] " + (isLight ? "text-[#8c7f6f]" : "text-[#9d9488]")}>
-          {track.license}
-        </p>
-      </div>
-    </div>
+          <path d="M9 18V5l12-2v13" />
+          <circle cx="6" cy="18" r="3" />
+          <circle cx="18" cy="16" r="3" />
+        </svg>
+      )}
+      <span className="font-mono-ui text-[10.5px] font-medium tracking-[0.06em]">
+        BGM
+      </span>
+      {sound && (
+        <>
+          <span aria-hidden className="hidden text-[11px] font-normal opacity-65 sm:inline">
+            ·
+          </span>
+          <span className="hidden max-w-[116px] truncate text-[11px] font-normal opacity-90 sm:inline">
+            {t(track.shortTitle)}
+          </span>
+        </>
+      )}
+    </button>
   );
 }
