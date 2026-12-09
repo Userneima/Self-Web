@@ -18,6 +18,7 @@
 | 「我的故事」双语正文、5 幕定稿摘要与附注 | `src/content/story.ts` |
 | 「我的故事」3D 分幕空间、各幕在同一世界里的位置、章节交界的推近切换（STORY_FLIGHTS）、氛围色温、镜头关键帧、滚动跳过的童年小故事区间与故事卡对应场景、滚动到场景进度的映射（文字完整显示段占更长滚动） | `src/components/story3d/config.ts` |
 | 3D 场景尺寸、配色、作品口味配色与镜头参数 | `src/components/stall3d/config.ts` |
+| 页面字体：中文用 Noto Serif SC / Plus Jakarta Sans，英文模式（`html[data-lang="en"]`）全站换 Literata | `src/app/globals.css` |
 | 中英双语状态（`localStorage.lang`）与切换 | `src/lib/lang.tsx` |
 | 全局 Web Audio 合成 BGM 与音效 | `src/lib/audio.tsx` |
 | 减弱动效监听 | `src/lib/reducedMotion.ts` |
@@ -30,6 +31,7 @@
 - **不堆装饰**：不引入重型第三方动画库（无 `framer-motion` / `lenis` / `react-intl` / `motion/` 组件），不叠双层边框或噪点遮罩。
 - **单一数据源**：邮箱、路径前缀、口味映射、文案均只在一处维护，不跨文件复制。
 - **中英双语**：所有对客文案使用 `{ zh, en }`，新改内容两侧同步。
+- **双语要测切换**：改字体、招牌、画在画布上的字这类随语言变的东西，除了直接用英文打开，还要先中文打开再点 EN 切过去看一次（2026-12-10 招牌字体只在切换后退回衬线字，直接英文打开测不出来）。
 - **不公开私人信息**：不放手机号、Skardi 内部评测数字、真实用户隐私截图或私有仓库路径；`docs/` 与 `private/` 不入库。
 
 ## 首屏加载（手机首次打开）
