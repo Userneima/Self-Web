@@ -314,17 +314,22 @@ export default function Act02WenzhouRoom({
           metalness={0.08}
         />
       </mesh>
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 3.2, 0.3]}>
-        <planeGeometry args={[4.8, 5.0]} />
+      {/* Ceiling and side walls are solid slabs: between chapters the room is seen from outside, as a box. */}
+      <mesh position={[0, 3.26, 0.3]}>
+        <boxGeometry args={[4.92, 0.12, 5.0]} />
         <meshStandardMaterial color="#121722" roughness={0.95} />
       </mesh>
-      <mesh rotation={[0, Math.PI / 2, 0]} position={[-2.4, 1.6, 0.3]} receiveShadow>
-        <planeGeometry args={[5.0, 3.2]} />
+      <mesh position={[-2.46, 1.6, 0.3]} receiveShadow>
+        <boxGeometry args={[0.12, 3.2, 5.0]} />
         <meshStandardMaterial map={wallTex ?? undefined} color="#ffffff" roughness={0.92} />
       </mesh>
-      <mesh rotation={[0, -Math.PI / 2, 0]} position={[2.4, 1.6, 0.3]} receiveShadow>
-        <planeGeometry args={[5.0, 3.2]} />
+      <mesh position={[2.46, 1.6, 0.3]} receiveShadow>
+        <boxGeometry args={[0.12, 3.2, 5.0]} />
         <meshStandardMaterial map={wallTex ?? undefined} color="#ffffff" roughness={0.92} />
+      </mesh>
+      <mesh position={[0, -0.17, 0.3]}>
+        <boxGeometry args={[5.22, 0.34, 5.3]} />
+        <meshStandardMaterial color="#221c19" roughness={0.92} />
       </mesh>
       <mesh rotation={[0, Math.PI, 0]} position={[0, 1.6, 2.8]}>
         <planeGeometry args={[4.8, 3.2]} />
