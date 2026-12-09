@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { SoundToggle } from "@/lib/audio";
 import { LangToggle } from "@/lib/lang";
 
-/** Shared warm-paper editorial shell for /resume and /p/[slug]. */
+/** Shared warm-paper editorial shell for /resume, /story, and /p/[slug]. */
 export default function ReadingShell({
   nav,
   actions,

@@ -97,7 +97,7 @@ export function LangToggle({
             aria-checked={active}
             onClick={() => setLang(opt.value)}
             className={
-              "inline-flex h-[26px] min-w-[30px] items-center justify-center rounded-full px-2 text-[11.5px] font-medium transition-colors duration-150 " +
+              "inline-flex h-[26px] min-w-[30px] items-center justify-center rounded-full px-2 text-[12px] font-medium transition-colors duration-150 " +
               (active
                 ? isLight
                   ? "bg-[#fffdf8] text-[#1c1814] shadow-sm"

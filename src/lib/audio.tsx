@@ -479,7 +479,7 @@ export function SoundToggle({
             <span className="bgm-bar bgm-bar-2 w-[2px] rounded-full bg-current" />
             <span className="bgm-bar bgm-bar-3 w-[2px] rounded-full bg-current" />
           </span>
-          <span className="hidden max-w-[120px] truncate text-[11.5px] font-normal leading-none opacity-90 sm:inline">
+          <span className="hidden max-w-[120px] truncate text-[12px] font-normal leading-none opacity-90 sm:inline">
             {t(track.shortTitle)}
           </span>
         </>

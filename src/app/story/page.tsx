@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
-import GoHome from "@/components/GoHome";
+import Story from "@/components/Story";
 
-export const metadata: Metadata = { title: "王愉超", robots: { index: false } };
+export const metadata: Metadata = {
+  title: "我的故事 · 王愉超",
+  description: "关于王愉超的成长与做产品的故事。Wang Yuchao's personal story.",
+};
 
 export default function StoryPage() {
-  return <GoHome />;
+  return <Story />;
 }

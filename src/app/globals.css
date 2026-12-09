@@ -121,10 +121,28 @@ body {
     animation-delay: -0.6s;
     animation-duration: 1.05s;
   }
+  .story-card-float {
+    animation: story-card-float 6.8s ease-in-out infinite alternate;
+  }
+  .story-charm-float {
+    animation: story-charm-float 5.4s ease-in-out infinite alternate;
+  }
+  .group:hover .story-card-float,
+  .group:hover .story-charm-float {
+    animation-play-state: paused;
+  }
 }
 @keyframes bgm-eq {
   from { transform: scaleY(0.42); }
   to { transform: scaleY(1); }
+}
+@keyframes story-card-float {
+  from { translate: 0 0; }
+  to { translate: 0 -5px; }
+}
+@keyframes story-charm-float {
+  from { translate: 0 0; }
+  to { translate: 0 -4px; }
 }
 
 /* Clean print formatting for /resume and /p/<slug> */

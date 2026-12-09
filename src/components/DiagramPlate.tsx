@@ -42,7 +42,7 @@ export function DiagramConnector({
         fillHeight ? "h-full" : ""
       }`}
     >
-      <span className="relative bg-[#f4ebdc] px-1.5 text-[11px] leading-snug text-[#6d4d2d] sm:px-2 sm:text-[12px]">
+      <span className="relative bg-[#f4ebdc] px-1.5 text-[12px] leading-snug text-[#6d4d2d] sm:px-2 sm:text-[12px]">
         {children}
       </span>
       <span

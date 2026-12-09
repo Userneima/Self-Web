@@ -73,6 +73,13 @@ export default function StallFallback() {
             <span>{t({ zh: "简历", en: "Resume" })}</span>
             <span aria-hidden>→</span>
           </Link>
+          <Link
+            href="/story"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#dfd2bc] bg-[#fffdf8] px-4 py-1.5 text-[13.5px] font-medium text-[#1c1814] transition-colors hover:border-[#c13b2a]/50 hover:text-[#c13b2a]"
+          >
+            <span>{t({ zh: "我的故事", en: "My story" })}</span>
+            <span aria-hidden>→</span>
+          </Link>
           <button
             type="button"
             onClick={openContact}

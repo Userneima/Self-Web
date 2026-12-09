@@ -1,7 +1,6 @@
-// Resume content, in Chinese and English. Facts come from his one-page resume
-// (~/00.长期任务/3.工作求职/5.工作经历/2.Skardi/7.简历素材/2026-11-13-一页简历/resume.html)
-// and ~/Projects/my-ai-memory/USER-详细.md. Phone number and internal Skardi
-// metrics are left out on purpose: this page is public.
+// Resume content, in Chinese and English. Facts come from his one-page resume and
+// his private profile. Phone number, internal Skardi metrics and unreleased Skardi
+// work are left out on purpose: this page is public.
 
 import { assetPath } from "@/lib/asset";
 import type { T } from "@/lib/lang";
@@ -13,9 +12,12 @@ export type Screenshot = { src: string; caption: T };
 
 export type DetailSection = {
   heading: T;
+  // When `lead` is set, the page shows the lead and the diagram,
+  // and folds `body` into a collapsed "full story" block.
+  lead?: T;
   body: T[];
   image?: Screenshot;
-  diagram?: "note-generation" | "task-carryover" | "daily-brief" | "agent-system";
+  diagram?: "note-generation" | "glimmer-system" | "daily-brief" | "agent-system" | "onboarding";
 };
 
 export type Entry = {
@@ -56,65 +58,55 @@ export const experience: Entry[] = [
     role: { zh: "产品实习生 · 开源和开发者增长", en: "Product intern · open source and developer growth" },
     time: NOW("2026.07"),
     preview: {
-      zh: "给 AI Agent 提供一层受管控的数据入口。我负责开源版与开发者增长，也深入做过 Cloud 每日简报质量归因和新方向交互样机。",
-      en: "A governed data layer for AI agents. I worked on open-source onboarding and developer growth, Cloud daily brief evaluation, and interactive prototypes for a new direction.",
+      zh: "Claude Code 这类写代码的 agent 不知道你的需求、讨论和数据，每次都得你复制粘贴。Skardi 让它自己去查，只读、留记录，不会改坏数据。",
+      en: "Coding agents like Claude Code don't know your requirements, discussions or data, so you keep pasting them in. Skardi lets the agent look things up itself: read-only, logged, and unable to break your data.",
     },
     links: [{ label: GITHUB, href: "https://github.com/SkardiLabs" }],
-    detail: [
-      {
-        heading: { zh: "这家公司在做什么", en: "What the company does" },
-        body: [
-          {
-            zh: "Skardi 给 AI Agent 提供一层受管控的数据入口，让它安全查询企业散落在数据库、Notion、GitHub 和 Slack 里的资料。开源版负责让开发者上手，托管版 Skardi Cloud 面向做 Agent 产品的团队。",
-            en: "Skardi gives AI agents a governed way into company data spread across databases, Notion, GitHub and Slack. The open-source release brings developers in, while hosted Skardi Cloud serves teams building agent products.",
-          },
-        ],
-      },
-    ],
+    detail: [],
     timeline: {
-      heading: { zh: "我在 Skardi 做的三段事", en: "Three threads of work at Skardi" },
+      heading: { zh: "我在 Skardi 查出来的事", en: "What I found at Skardi" },
       stages: [
         {
-          heading: { zh: "先把上手路径和对外定位收窄", en: "Narrowing onboarding and product positioning" },
+          heading: { zh: "新用户不是人，是 agent", en: "The new user isn't a person, it's an agent" },
+          lead: {
+            zh: "大家以为新用户会照着文档敲命令，其实他们直接把仓库链接丢给 agent 去装。",
+            en: "We assumed newcomers would follow the docs. They actually hand the repo link to an agent and let it install.",
+          },
+          diagram: "onboarding",
           body: [
             {
-              zh: "入职先把自己当新手按文档从头装一遍，又录制了一段真实新用户首次上手的全程并逐帧复盘。这才发现新用户根本不按文档一步步敲命令，而是**把仓库链接直接丢给 agent**，结果被甩到多条安装路径里无从选择。",
-              en: "Early on I installed the tool from scratch like a newcomer, then recorded a first-time user's unscripted setup and reviewed it frame by frame. New users didn't follow the docs step by step—they **dropped the repo link straight into an agent**, which pushed them into choosing between install paths with no context.",
+              zh: "刚入职时，我先把自己当纯新手，照着文档从头装了一遍，然后又录下一位真实新用户第一次安装的完整过程，一帧一帧回看。结果挺意外的，他根本没按文档一步步敲命令，而是**直接把仓库链接丢给自己的 agent**，让 agent 去装。",
+              en: "When I joined, I installed Skardi from scratch like a newcomer, then recorded a real new user's first install and went through it frame by frame. It surprised me: he didn't follow the docs at all. He **dropped the repo link straight into his agent** and let it do the install.",
             },
             {
-              zh: "据此推动安装脚本一步配齐 CLI、skill 和 MCP，把几个分散的插件合成一个跨宿主插件，并逐个在 Claude Code、Codex 等 agent 上实装验证。对外定位也对照同类开源产品和社区讨论收窄：不硬拼跨源联邦，主打省上下文和防 agent 改坏数据。",
-              en: "That led me to merge separate plugins into one cross-host pack, verify installation across Claude Code, Codex and other agents, and push the installer to wire up the CLI, skills and MCP in one pass. Using competitor and community evidence, I also narrowed positioning away from generic cross-source federation toward saving context and preventing agents from breaking data.",
+              zh: "顺着这个画面往下看，问题就清楚了。当时文档里同时摆着好几条安装路径：命令行工具、skill（写给 agent 看的操作说明）、MCP（让 agent 调用外部工具的接口），还有几个分开的插件。别说刚接触的开发者，agent 读完也不知道该走哪条。我当时就想，既然真正在装软件的是 agent，安装就得按它的习惯来改。",
+              en: "From there the problem was obvious. The docs offered several install paths at once: the CLI, skills (instructions written for agents), MCP (the interface agents use to call outside tools) and a few separate plugins. A newcomer couldn't tell which to take, and neither could the agent. Since the agent was the one doing the install, I figured the install had to be redesigned around it.",
             },
             {
-              zh: "中间自己还用 Rust 写过一条 skardi doctor 自检命令，后来引擎移出命令行，又拿不出用户真的需要它的证据，我就自己把改动关了。",
-              en: "Along the way I also wrote a skardi doctor command in Rust, then closed my own PR once the query engine moved out of the CLI and there was no user evidence justifying the extra maintenance.",
+              zh: "后来我推动安装脚本一步配齐命令行工具、skill 和 MCP，把几个插件合成一个通用插件，并在 Claude Code、Codex 等 agent 上逐个实装验证。我又对照同类开源产品和社区讨论，把对外定位收窄：不硬拼跨数据库的复杂联合查询，直接讲最实际的两个好处，帮 agent 省上下文，防止它把数据改坏。",
+              en: "I pushed for an installer that sets up the CLI, skills and MCP in one pass, merged the plugins into one that works across hosts, and verified the install on Claude Code, Codex and other agents. Comparing similar open-source products and community threads, I also narrowed the positioning: instead of competing on complex cross-database queries, lead with the two practical wins, saving the agent's context and keeping it from breaking data.",
             },
           ],
         },
         {
-          heading: { zh: "把每日简报的问题从改提示词拉回查数据", en: "Tracing Daily Brief quality from prompts back to data" },
-          body: [
-            {
-              zh: "Skardi Cloud 每天替用户生成工作摘要和待办，初版只会罗列流水账一样的查询。第一反应很容易是反复改提示词，但我先拆了送进模型的输入，查出根因在取数层：**零散查询没有附带任务上下文**，模型根本看不出这一串查询是为了完成什么工作。",
-              en: "Skardi Cloud writes each user a daily work summary and to-do list, but the early version only listed raw queries. Instead of tuning prompt wording right away, I inspected what actually reached the model and found the root cause upstream: **isolated queries carried no task context**, so the model couldn't tell what work they belonged to.",
-            },
-            {
-              zh: "用同款模型跑了带与不带任务目标的对照实验，把原本准备「新建一张表」的重方案收窄成在现有链路补一个任务字段、按任务归类。为了打通采集，我自己改了开源 Rust 命令行（由 code owner 评审合入）和控制台，再建了一套覆盖中英文的场景评测集，专门拦住中文输出容易凑待办、把未完成写成已完成的问题。",
-              en: "A controlled comparison with and without task intent narrowed a heavy new-table proposal down to adding one task field and grouping queries by task. To wire up collection end to end, I shipped the Rust CLI flag (reviewed and merged by the code owner) alongside console changes, then built a bilingual scenario evaluation set to catch Chinese outputs padding tasks or marking unfinished work as done.",
-            },
-          ],
+          heading: { zh: "模型不笨，是看不到", en: "The model wasn't dumb, it couldn't see" },
+          lead: {
+            zh: "大家以为简报像流水账是提示词没写好，其实是送进模型的数据缺了任务目标。",
+            en: "Everyone blamed the prompt for a brief that read like a log. The data going in simply had no task goal attached.",
+          },
           diagram: "daily-brief",
-        },
-        {
-          heading: { zh: "用可交互样机去推演还在探索的新方向", en: "Prototyping an exploratory direction before engineering" },
           body: [
             {
-              zh: "团队后来开始探索一个新的方向：项目里的目标和决定散落在会议记录、文档和看板里，过几周就没人记得当初为什么这么定、是谁拍的板。正式工程还没定型前，我先做了一版可交互的探索样机，用来和团队对齐画法与信息结构。",
-              en: "Later the team began exploring a new problem: goals and decisions scatter across meeting notes, docs and issue boards, so weeks later no one remembers why a call was made or who approved it. Before engineering locked down the design, I built an interactive exploratory prototype to test the layout and information model with the team.",
+              zh: "Skardi Cloud 有个每日简报，每天替用户整理一份工作摘要和待办，但初版写出来就像一天的查询流水账。大家的第一反应都是去调提示词。我没急着改，先把真正送进模型的输入拆开看，这才发现根因在取数：记下来的零散查询**根本没带上「这是为了完成哪件事」**，模型拿到的是一堆孤立动作，自然看不出它们在服务同一个任务。",
+              en: "Skardi Cloud writes each user a daily summary and to-do list, but the first version read like a log of the day's queries. The instinct was to tweak the prompt. I first took apart what actually reached the model and found the cause upstream: the recorded queries **carried nothing about what they were for**, so the model saw isolated actions and couldn't tell they served one task.",
             },
             {
-              zh: "样机把项目、目标和向下延展的决策时间线串成一棵树，每条连线都标明是**原文读到、模型推断还是人工确认**，找不到拍板人或来源的直接标成缺口。它只用于内部评审和推演，不算已上线功能，但帮我们把抽象的产品设想变成了可以当场点开讨论的东西。",
-              en: "The prototype connects projects, goals and decision timelines into a tree where every link states whether it was **read from the source, inferred by a model, or confirmed by a person**, flagging missing owners or sources directly as gaps. It stayed an internal exploration rather than a shipped feature, turning an abstract idea into something concrete to critique.",
+              zh: "为了验证，我用同一个模型做了两组对照，一组带任务目标，一组不带，对比下来很清楚，模型缺的不是推理能力，是任务上下文。拿着这个结果，我把原本准备「新建一张表」的重方案收窄成在现有链路里补一个任务字段、按任务归类。",
+              en: "To check, I ran the same model with and without the task goal. The comparison made it clear the model lacked context, not reasoning. With that result, I narrowed a plan to build a new table down to adding one task field to the existing pipeline and grouping queries by task.",
+            },
+            {
+              zh: "为了把任务信息从源头采上来，我自己改了开源的 Rust 命令行（由代码负责人评审合入）和控制台。另外建了一套中英文场景评测集，专门拦住中文输出里常见的两个问题：为了显得勤快硬凑待办，以及把做到一半的事写成已经做完。",
+              en: "To capture the task at the source, I changed the open-source Rust CLI (reviewed and merged by the code owner) and the console myself. I also built a bilingual scenario eval set aimed at two problems common in Chinese output: padding the to-do list, and reporting half-done work as finished.",
             },
           ],
         },
@@ -161,66 +153,68 @@ export const projects: Entry[] = [
     role: { zh: "独立开发 · 开源", en: "Solo build · open source" },
     time: NOW("2026.03"),
     preview: {
-      zh: "把看长视频课的学习流程交给 agent：剪掉空白、在本机转写纠错、写成笔记、存进飞书。",
-      en: "Hands the work of studying long video courses to an agent: cut the silences, transcribe and correct locally, write notes, file them in Feishu.",
+      zh: "处理交给 agent，学习留在界面上：在对话里给它一条视频链接或本机文件，它剪掉空白、在本机转写纠错、写成笔记存进飞书；看回放时，笔记跟着视频进度滚动。",
+      en: "The agent does the processing, the interface is for studying: give it a video link or local file in chat and it trims silence, transcribes and corrects locally, writes notes and saves them to Feishu. During playback, the notes scroll along with the video.",
     },
     links: [{ label: GITHUB, href: "https://github.com/Userneima/fluentflow-local" }],
-    detail: [
-      {
-        heading: { zh: "它做什么", en: "What it does" },
-        body: [
-          {
-            zh: "给一条视频链接或本机文件，它剪掉没人说话的空白，在本机转写并纠错，再写成笔记存进飞书。它给 agent 开放了整套工具，全程能在对话里完成。",
-            en: "Give it a video link or a local file. It cuts the silent parts, transcribes and corrects on your own machine, then writes notes into Feishu. Every step is exposed as a tool, so an agent can run the whole thing from a chat.",
-          },
-        ],
-      },
-    ],
+    detail: [],
     timeline: {
-      heading: { zh: "FluentFlow 是怎么做出来的", en: "How FluentFlow took shape" },
+      heading: { zh: "做 FluentFlow 时发现的事", en: "What I found building FluentFlow" },
       stages: [
         {
-          heading: { zh: "从考研刷长视频说起", en: "Starting from long exam-prep lectures" },
+          heading: { zh: "视频摘要不是笔记", en: "A video summary isn't a set of notes" },
+          lead: {
+            zh: "本来以为拿 AI 总结视频就够了，其实摘要会漏掉案例和知识点，没法拿来学。",
+            en: "I thought an AI summary of the video would do. Summaries drop the examples and details, so you can't study from them.",
+          },
           body: [
             {
-              zh: "考研时经常要啃几个小时的长视频课。一开始我边看边写，**反复暂停、手打笔记**，几小时的课拖好几天才能看完；往往笔记终于记好了，前面讲的什么也忘得差不多了，非常低效。",
-              en: "While preparing for graduate entrance exams, I constantly had multi-hour lecture videos to get through. At first I took notes while watching, **pausing over and over to type everything out**—a few hours of video stretched across days, and by the time the notes were finished, I had already forgotten the beginning.",
+              zh: "考研那会儿经常要啃几个小时的长视频课，最开始我都是边看边记，讲快了就暂停，手动把重点敲下来。结果几小时的课硬生生拖了好几天才看完，等笔记终于整理好，前面讲的内容也忘得差不多了。",
+              en: "Preparing for grad school exams, I kept working through lectures that ran for hours. At first I took notes as I watched, pausing whenever it went too fast and typing out the key points. A few hours of video dragged on for days, and by the time the notes were done I had mostly forgotten the beginning.",
             },
             {
-              zh: "后来试着用 AI 写笔记：先把视频导进剪映转录提取字幕，再把字幕发给 AI 整理。可剪映走的是云端转录，大视频光上传就很慢，只为了这一个功能开会员也不值当。搜了一圈替代工具，看到的又大多在做**视频摘要**，会漏掉很多案例和知识点，满足不了深入学习的需求，而且同样得传上云端转录，于是干脆自己搓了一个。",
-              en: "Later I tried an AI workflow: send the video to CapCut (Jianying) to extract captions, then feed the transcript to an AI. Because CapCut transcribes in the cloud, uploading large recordings crawled, and paying for a membership just for that wasn't worth it. Existing note tools I found mostly produced **broad summaries** that dropped examples and key details—too shallow for deep study, and still cloud-only—so I built my own.",
+              zh: "后来我试着用 AI 帮忙，先把视频导进剪映提取字幕，再把字幕发给 AI 整理。但剪映走的是云端转录，大视频光上传就要等很久，单独为这个功能开会员也挺不值当的。我又搜了一圈替代工具，发现大多在做**视频摘要**，几句话概括完事，课里的具体案例和知识点全漏掉了，根本没法用来学习，而且同样要把视频传上云端。想来想去，干脆自己做一个。",
+              en: "Then I tried AI: import the video into CapCut to pull captions, then hand the captions to an AI to tidy up. CapCut transcribes in the cloud, so big videos took forever just to upload, and paying for a membership for that one feature wasn't worth it. The alternatives I found were mostly doing **video summaries**, a few lines that skip the concrete examples and points you need to study, and they also needed the video in the cloud. So I built my own.",
             },
           ],
         },
         {
-          heading: { zh: "从线上版改到本地版", en: "Moving from the cloud to local processing" },
+          heading: { zh: "写笔记不贵，转录和存视频才贵", en: "Notes are cheap; transcription and storage aren't" },
+          lead: {
+            zh: "本来以为调 AI 写笔记最花钱，其实转录和存视频才是大头。",
+            en: "I assumed the AI writing the notes would cost the most. Transcription and video storage were the real expense.",
+          },
           body: [
             {
-              zh: "最早我想做成线上版，试了一圈才发现，主要成本在**转录和视频存储**。ElevenLabs、阿里云这些转录服务都要付费，录屏越长，转录成本越高。我手上的素材又有很多是本机存的大录屏，放到线上处理，还得先把文件传到服务器，光存这些长视频就要占不少空间。",
-              en: "I originally planned to run it in the cloud. In testing, the main costs turned out to be **transcription and video storage**. Services such as ElevenLabs and Alibaba Cloud charged for transcription, and longer recordings cost more. Much of my material was already on my computer as large screen recordings. To process them in the cloud, I'd have to upload those files and pay for the space they took up on a server.",
+              zh: "最早我想做成线上版，试了一圈才发现，真正花钱的不是调大模型写笔记，而是**转录和视频存储**。ElevenLabs、阿里云这些转录服务都要按量付费，录屏越长，转录就越贵。",
+              en: "I first planned a hosted version. After trying things out, I found the money wasn't going to the model writing notes but to **transcription and video storage**. Transcription services like ElevenLabs and Alibaba Cloud charge by usage, and the longer the recording, the higher the bill.",
             },
             {
-              zh: "算下来，写笔记反倒没那么贵。我就把转录和视频处理搬回本机，长录屏可以留在原来的地方，也省下了按时长付的转录费。",
-              en: "Writing the notes turned out to be the cheaper part. I moved transcription and video processing onto my computer, where the recordings could stay where they were and I could avoid paying for transcription by the minute.",
+              zh: "再加上我手上很多素材是存在本机的大录屏，走线上流程，光把文件传到服务器就要折腾半天，存在云端还要占不少空间。算了一笔账，写笔记反倒没那么贵，于是我把转录和视频处理全搬回本机，大录屏留在原地不动，也省下了按时长付的转录费。",
+              en: "On top of that, much of my material was large screen recordings stored locally. A hosted flow meant uploading them first and paying to store long videos. Doing the math, writing the notes was the cheap part, so I moved transcription and video processing onto my own machine: recordings stay where they are, and there's no per-minute transcription fee.",
             },
           ],
         },
         {
-          heading: { zh: "整稿直写会漏，改成分段写", en: "Writing in sections to catch what gets missed" },
+          heading: { zh: "AI 写笔记，最怕悄悄漏掉", en: "The real risk is what AI quietly leaves out" },
+          lead: {
+            zh: "本来以为整份稿子丢给 agent 就行，其实稿子一长它会悄悄漏掉知识点，还看不出来。",
+            en: "I thought handing the whole transcript to an agent was enough. On long transcripts it quietly drops points, and you can't tell from the notes.",
+          },
           body: [
             {
-              zh: "一开始，我把整份转录稿直接丢给 agent 写笔记。稿子一长，它就容易顾不过来，写出的笔记会漏掉课程里讲过的知识点。",
-              en: "At first, I handed the entire transcript to an agent and asked it to write notes. With long transcripts, it would lose track of parts of the lesson and leave points out.",
+              zh: "一开始的做法很直接，把整份转录稿丢给 agent 让它整理成笔记。用下来很快发现问题：课一长、稿子字数一多，agent 就顾不过来，写出来的笔记会把讲过的知识点悄悄吞掉。最麻烦的是，单看这份挺顺的笔记，根本看不出哪里漏了。",
+              en: "At first I simply gave the agent the whole transcript and asked for notes. The problem showed up fast: once a lecture ran long, the agent couldn't keep track and quietly dropped points that had been covered. Worse, the notes read smoothly, so nothing told you something was missing.",
             },
             {
-              zh: "后来我先从转录稿里提取知识点，列成一份大纲，再把字幕分段交给 agent，逐段写笔记。把各段合成一份完整笔记后，再**拿最初的大纲逐项对照**，检查有没有漏掉的内容。",
-              en: "I started by extracting the points covered in the transcript into an outline. Then I split the captions into sections and had the agent write notes for each one. After combining them into a single set of notes, I **checked it against the original outline** to see what was missing.",
+              zh: "后来我把写笔记拆成几步：先让 agent 从转录稿里把知识点提取出来，列成一份大纲，再把字幕切成一段一段交给它逐段写。所有段落合成完整笔记后，再**拿最初那份大纲逐项对照**，专门检查有没有漏掉的内容。",
+              en: "So I split the job into steps. The agent first extracts every point from the transcript into an outline, then writes notes section by section from the captions. Once the sections are combined, I **check the result against the original outline** item by item to catch anything missing.",
             },
           ],
           diagram: "note-generation",
         },
         {
-          heading: { zh: "边用边改，补上复习功能", en: "Adding study features through daily use" },
+          heading: { zh: "处理交给 agent，学习离不开界面", en: "Let the agent process; studying needs a screen" },
           image: {
             src: img("fluentflow-cut-review.webp"),
             caption: {
@@ -228,18 +222,22 @@ export const projects: Entry[] = [
               en: "Open the cut report from the history, listen to a flagged clip, and decide whether to keep it.",
             },
           },
+          lead: {
+            zh: "本来以为全在对话里处理就够了，其实看课读笔记离不开界面。",
+            en: "I thought everything could happen in chat. Reading notes alongside the lecture needs a proper interface.",
+          },
           body: [
             {
-              zh: "自己用久了，我也陆续补了些功能。看回放时，**笔记会跟着视频进度往下滚**。笔记里拿不准的地方，可以在手机上逐条核对。整理好的笔记可以一键导入飞书。",
-              en: "As I kept using it, I added features for the things I did most often. **The notes scroll along with playback.** I can review flagged passages in the notes on my phone and send the finished notes to Feishu in one click.",
+              zh: "平时处理视频这一步，我基本全在对话里让 agent 跑完。但真正开始学的时候，还是要对着视频读笔记，所以界面少不了：看回放时，**笔记会跟着视频进度往下滚**；笔记里拿不准的地方，可以在手机上逐条核对；整理好的笔记一键导入飞书。",
+              en: "For processing, I mostly let the agent run everything from a chat. But when it's time to study, I read the notes against the video, so the interface matters: during playback **the notes scroll along with the video**, uncertain passages can be checked one by one on my phone, and finished notes go to Feishu in one click.",
             },
             {
-              zh: "我自己主要让 agent 操作，朋友的反馈却几乎都落在界面上。于是重整了处理记录页：只看一次的短视频单独收起，AI 剪辑的存疑提醒可以一键全关，学完的课按课程文件夹归档。",
-              en: "I mostly drive it through an agent, but nearly all my friends' feedback was about the interface. So I reworked the history page: one-off short videos fold away, the AI edit's warnings can be dismissed in one click, and finished courses file into folders.",
+              zh: "后来朋友也用了起来，他们的反馈几乎全落在界面上。顺着这些反馈，我把处理记录页重新理了一遍：只看一次的短视频单独收起，AI 剪辑的存疑提醒可以一键全关，学完的课按课程文件夹归档。",
+              en: "When friends started using it, nearly all their feedback was about the interface. Following it, I reworked the processing history page: one-off short clips fold away, the AI edit's doubtful-cut reminders can be turned off in one go, and finished courses are filed by course folder.",
             },
             {
-              zh: "也修过表面正常、实际出错的问题：前端的默认参数覆盖了后端调好的模型设置，调参一直没生效；电脑睡眠让一段十几分钟的录音处理了一个多小时。",
-              en: "I also fixed bugs that looked fine on the surface: front-end defaults were overriding the tuned model settings, so tuning never took effect; and a sleeping laptop turned a fifteen-minute recording into an hour of processing.",
+              zh: "用的过程中也踩过表面正常、实际一直在出错的坑：前端的默认参数覆盖了后端调好的模型设置，调了半天参数一直没生效；还有一次电脑中途进了睡眠，一段十几分钟的录音硬是处理了一个多小时。",
+              en: "I also hit bugs that looked fine but weren't: front-end defaults overrode the model settings tuned on the back end, so my tuning never took effect; and once the computer went to sleep mid-run, turning a recording of a dozen-odd minutes into an hour-plus job.",
             },
           ],
         },
@@ -256,57 +254,88 @@ export const projects: Entry[] = [
     role: { zh: "独立开发", en: "Solo build" },
     time: NOW("2026.01"),
     preview: {
-      zh: "我每天在用的日记应用，本地优先，可选云同步。第一次用 agent 写出来的东西。",
-      en: "The diary app I use every day. Local first, with optional sync. The first thing I ever built with an agent.",
+      zh: "我每天在用的日记应用，本地优先、可选云同步，有网页版和桌面版，也是我第一次用 agent 做出来的东西。在我的个人数字化系统里，它是放日记和待办的地方。",
+      en: "The diary app I use every day: local first with optional sync, on the web and desktop, and the first thing I ever built with an agent. In my personal digital system, it's where my diary and to-dos live.",
     },
     links: [
       { label: GITHUB, href: "https://github.com/Userneima/Glimmer" },
     ],
-    detail: [
-      {
-        heading: { zh: "它做什么", en: "What it does" },
-        body: [
-          {
-            zh: "日记和个人知识管理应用，本地优先，可选云同步，有网页版和桌面版。我把它当成把个人生活和思考记录下来的一次实践，Apple Watch 全天录音也算它的一部分。",
-            en: "A diary and personal knowledge app, local first with optional sync, on the web and desktop. For me it's an experiment in recording my life and thinking; all-day Apple Watch recording is part of it too.",
-          },
-        ],
-      },
-    ],
+    detail: [],
     timeline: {
-      heading: { zh: "Glimmer 是怎么长成现在这样的", en: "How Glimmer took shape" },
+      heading: { zh: "做 Glimmer 时发现的事", en: "What I found building Glimmer" },
       stages: [
         {
-          heading: { zh: "第一次用 Agent 做了个日记软件", en: "Building my first diary app with an agent" },
+          heading: { zh: "做软件没我想的那么远", en: "Building software was closer than I thought" },
+          lead: {
+            zh: "本来以为做软件得先学会写代码，其实把想要什么说清楚，agent 就能做出来。",
+            en: "I assumed building software meant learning to code first. It turned out that if I explained clearly what I wanted, an agent could build it.",
+          },
           body: [
             {
-              zh: "2026 年寒假，我第一次用 agent 自己写了这个日记软件。**快速的正反馈**让我欲罢不能，同时这也是后续一切的起点。",
-              en: "During the 2026 winter break, I built this diary app myself with an agent for the first time. **Seeing progress so quickly** hooked me, and this was the starting point for everything I built afterward.",
+              zh: "2026 年寒假，我刚上研一，在抖音上频繁刷到有人说 Claude Code 这类 agent 有多强。我当时就好奇，干脆自己弄了一个，想顺手给自己写个每天能用的日记软件。",
+              en: "In the 2026 winter break, my first year of grad school, my Douyin feed kept showing clips about how capable agents like Claude Code were. I got curious, set one up, and decided to write myself a diary app I could use every day.",
+            },
+            {
+              zh: "东西真的造出来的那一刻，我简直惊为天人。只要把想要什么说清楚，agent 很快就能改出来，那种**快速的正反馈**和想法落地的爽感让我欲罢不能。Glimmer 就这样做出来了，它也是我后来做的所有东西的起点。",
+              en: "The moment it actually worked, it blew my mind. As long as I described what I wanted, the agent changed it quickly, and that **fast feedback** and the thrill of seeing an idea become real hooked me. That's how Glimmer came about, and it's where everything I built afterward started.",
             },
           ],
         },
         {
-          heading: { zh: "把待办放回日记正文", en: "Moving the checklist into the diary" },
+          heading: { zh: "待办放在日记里最顺手", en: "The checklist belongs in the diary" },
+          lead: {
+            zh: "本来以为待办该有个单独的任务面板，其实直接在日记正文里勾最顺手。",
+            en: "I thought tasks needed their own panel. Checking them off right inside the diary turned out to be easiest.",
+          },
           body: [
             {
-              zh: "早期做过独立的任务面板，日常用得更顺手的是直接在日记正文里勾选。后来我把面板去掉。打开最新的日记时，Glimmer 会问要不要**把以前没做完的事项挪到今天**。确认后，做完的部分留在原来的日记里，没做完的进这篇的「今日计划」。挪错了也可以撤销。",
-              en: "I built a separate task panel early on. In daily use, checking things off inside the diary felt easier, so I removed the panel. When I open the latest entry, Glimmer offers to **carry unfinished items forward**. Once I confirm, completed work stays in the original entry and the rest moves into this entry's plan. I can undo the move.",
+              zh: "早期做 Glimmer 的时候，我专门做过一个独立的任务面板。但自己每天用下来，更顺手的还是直接在日记正文里记、在正文里勾，后来我就干脆把面板去掉了。",
+              en: "Early on I built a separate task panel. Using Glimmer every day, though, writing and checking things off inside the diary itself felt easier, so I removed the panel.",
+            },
+            {
+              zh: "把待办全部放回正文后，每天打开最新一篇日记时，Glimmer 会先问我要不要**把以前没做完的事项挪到今天**。确认之后，已经做完的部分留在原来那篇日记里，没做完的放进这篇的「今日计划」，要是手滑挪错了，也可以撤销。",
+              en: "With tasks back in the entries, when I open the latest one Glimmer asks whether to **carry unfinished items forward to today**. Once I confirm, completed work stays in the original entry and the rest goes into today's plan. If I move something by mistake, I can undo it.",
             },
           ],
-          diagram: "task-carryover",
           image: {
             src: img("glimmer-carryover.webp"),
             caption: { zh: "在示例日记里，昨天未完成的「给河边路线补两张照片」已经挪入今日计划，可以撤销。", en: "In this sample entry, yesterday's unfinished photo task has moved into today's plan and can be undone." },
           },
         },
         {
-          heading: { zh: "每篇日记都能看见长期任务的下一步", en: "Seeing what comes next for longer projects" },
+          heading: { zh: "长期的事要摆在眼前", en: "Long-term work has to stay in sight" },
+          lead: {
+            zh: "本来以为日记只写当天要做的就够了，其实要做几周几个月的事会被淹掉。",
+            en: "I thought a diary only needed today's plan. Work that takes weeks or months gets buried that way.",
+          },
           body: [
             {
-              zh: "每天的日记只写今天要做的事。持续几周、几个月的事，我放在一篇「长期任务」里。Glimmer 把**每件事的下一步**显示在日记上方，写今天的计划时就能顺手看一眼。",
-              en: "The daily entry holds what I plan to do today. I keep work that takes weeks or months in a separate document. Glimmer shows **the next step for each project** above the entry, where I can glance at it while planning the day.",
+              zh: "每天的日记只适合写今天要做的事，那些得持续几周甚至几个月的事情，放在每天的日记里很容易被淹掉。后来我就单独建了一篇「长期任务」，专门放这类周期长的事情。",
+              en: "A daily entry suits what I plan to do today. Things that run for weeks or months easily get buried there, so I keep them in a separate document of long-term projects.",
+            },
+            {
+              zh: "为了让这些事一直摆在眼前，我让 Glimmer 把**每件长期任务的下一步**直接显示在日记上方，每次写今天的计划时，顺手就能看一眼。",
+              en: "To keep them in sight, Glimmer shows **the next step for each long-term project** right above the entry, so I can glance at it whenever I plan the day.",
             },
           ],
+        },
+        {
+          heading: { zh: "接下来：把进展和录音接进日记", en: "Next: feeding progress and recordings into the diary" },
+          lead: {
+            zh: "我想让日记不再只靠自己回忆，而是能结合平时做事的进展和生活录音来写。",
+            en: "I want the diary to stop relying on memory alone and draw on how my work is going and what I record day to day.",
+          },
+          body: [
+            {
+              zh: "现在日记里写什么，还是全靠我自己想起来什么写什么。接下来我打算往里面接两块东西。第一块来自我的毕设，我正在做一个工具，把我和 agent 开过的每一次对话按事情归成一条条线，能看出**哪件事在推进、每件事还差什么**，做好之后我打算把它接进 Glimmer，用来管我同时在推进的好几件事。",
+              en: "Right now, what goes into the diary depends entirely on what I happen to remember. I plan to connect two things. The first comes from my thesis: I'm building a tool that groups every conversation I've had with an agent into threads by topic, so I can see **which things are moving and what each still needs**. Once it's ready, I plan to connect it to Glimmer to manage the several things I'm pushing forward at once.",
+            },
+            {
+              zh: "第二块是生活里的录音。我打算买一个飞书录音豆，采集生活里的录音，交给我自己做的 FluentFlow 去分析，整理成生活里的参考材料，再让 AI 拿这些材料**补充我写日记时没注意到的视角**。在我的个人数字化系统里，日记本来就是中枢，把这些接进来以后，写日记就不用只靠我自己回忆了。",
+              en: "The second is everyday recordings. I plan to get a Feishu recorder, capture recordings from daily life, and have FluentFlow, which I built, analyze them into reference notes. AI can then use those notes to **add angles I missed when writing the diary**. The diary is already the hub of my personal digital system; with these connected, writing it won't rely on memory alone.",
+            },
+          ],
+          diagram: "glimmer-system",
         },
       ],
     },
@@ -317,94 +346,100 @@ export const projects: Entry[] = [
     role: { zh: "个人 Agent 工作环境 · 自己用 · 也在改", en: "My own agent setup · in daily use · still changing" },
     time: NOW("2026.07"),
     preview: {
-      zh: "把自己当成一个系统来用 AI 优化。跨多台设备和多个 agent 共用同一套记忆、分层规则、自动护栏与多模型分工，再靠真实长对话评测决定哪些规则留下。",
-      en: "Treating my own workflow as a system optimized with AI. Shared memory, layered rules, automatic hooks, and multi-model collaboration across machines and agents, with real long-context evals deciding what stays.",
+      zh: "我每天同时开好几个 agent 干活，换个对话它就忘了项目做到哪，规则写长了不看，几个对话还会互相弄没对方的改动。这是我为此给自己搭的工作环境，让它们记得住、守规矩、互相把关。",
+      en: "I run several agents at once every day. A new chat forgets where a project stands, long rules get ignored, and parallel chats wipe out each other's changes. This is the setup I built so they remember, follow the rules, and check each other's work.",
     },
     links: [
       { label: { zh: "规则评测指南", en: "Rule Evals Guide" }, href: "https://github.com/Userneima/agent-rule-evals" },
       { label: { zh: "公开 Skills", en: "Public Skills" }, href: "https://github.com/Userneima/agent-skills" },
       { label: { zh: "缓存倒计时工具", en: "Cache Menubar" }, href: "https://github.com/Userneima/claude-cache-menubar" },
     ],
-    detail: [
-      {
-        heading: { zh: "它是什么", en: "What it is" },
-        body: [
-          {
-            zh: "我平时做事的习惯，是**把自己当成一个系统来用 AI 优化**：每天哪些环节重复、卡在哪一步，能交给 agent 的直接交，交不出去的就自己写工具或脚本兜住，边用边改。",
-            en: "My habit is to **treat my own workflow as a system and optimize it with AI**. Whenever part of my day repeats or stalls, I hand it to an agent if I can, or build a tool or script to catch it if I can't, refining it in daily use.",
-          },
-          {
-            zh: "每天在 Mac 和 Windows 上同时开着 Claude Code、Codex、Antigravity 等多个 agent 推进不同项目，很快就会撞上同一批问题：换了对话或换了电脑就失忆、长对话压缩后丢结论、规则越写越长却没人照做、多对话共用目录互相踩改动。这套工作环境，就是为了解决这些问题一点点长出来的个人系统。",
-            en: "Running several projects a day across Mac and Windows with Claude Code, Codex, and Antigravity quickly runs into the same failure modes: losing context across chats or machines, dropping decisions after compaction, bloated rules that get ignored, and parallel sessions stepping on each other's files. This workspace is the personal system I built bit by bit to fix them.",
-          },
-        ],
-      },
-    ],
+    detail: [],
     timeline: {
-      heading: { zh: "这套个人 AI 系统是怎么搭起来的", en: "How I built and share this AI system" },
+      heading: { zh: "搭这套环境时发现的事", en: "What I found building this setup" },
       stages: [
         {
-          heading: { zh: "记忆与进度：不靠每次从头交代背景", en: "Memory and checkpoints: never re-explaining context" },
+          heading: { zh: "换个对话，就得从头交代", en: "Every new chat starts from zero" },
+          lead: {
+            zh: "本来以为 agent 会记住我，其实换个对话或换台电脑，它就从零开始。",
+            en: "I assumed agents would remember me. Switch chats or machines, and they start from zero.",
+          },
           body: [
             {
-              zh: "不同 agent 之间本来各存各的记忆，换台电脑或者换个工具就得重新交代一遍我是谁、项目做到哪了。我的做法是把个人档案、项目清单、阶段决策和每项任务的当前进度，全部写成纯 Markdown 放进私有 Git 仓库，由系统定时自动同步到每台设备。",
-              en: "Different agents normally keep isolated memories, so switching machines or tools meant re-explaining who I am and where each project stood. I moved my profile, project index, settled decisions, and active task checkpoints into plain Markdown Git repos that sync automatically across devices.",
+              zh: "刚开始在 Mac 和 Windows 之间切着用 Claude Code、Codex 和 Antigravity，最烦的就是每开一个新对话，都得重新交代一遍我是谁、手头有哪些项目、刚定了什么。它们各存各的记忆，互不相通，对话一长被自动压缩，前面刚定下的结论也经常跟着丢了。",
+              en: "Switching between Claude Code, Codex, and Antigravity on a Mac and a Windows machine, the most annoying part was re-explaining in every new chat who I am, what projects I have, and what we just decided. Each agent keeps its own memory, and when a long chat gets compacted, fresh decisions often vanish with it.",
             },
             {
-              zh: "开新对话时，钩子会自动拉取最新进度，把**当前项目的状态文件、最近一次对话的收尾记录**直接放进上下文；对话快到压缩线之前，系统会提醒先把刚定下的结论落盘、保存临时进度，再继续往下做。上下文压缩只压缩过程，定论留在文件里。",
-              en: "When a new session starts, a hook pulls the latest state and injects **the current project's progress file and the tail of the previous session**. Before context compaction hits, another check prompts the agent to persist settled conclusions first. Compaction trims the chatter, while decisions stay in files.",
+              zh: "所以我把个人档案、项目清单、定下的决定和每件事做到哪一步，全写成普通文本文件放进一个私有仓库，每台电脑自动同步。现在开新对话时，程序会自动把当前项目的进度和上次对话的收尾放进去；对话快被压缩之前，会先提醒 agent 把刚定下的结论写进文件。**压缩只压掉中间过程，结论留在文件里。**",
+              en: "So I wrote my profile, project list, decisions, and where each task stands into plain text files in a private repo that syncs to every machine. A new chat now starts with the current project's progress and the end of the last chat loaded automatically, and before a chat gets compacted, the agent is reminded to write down what was just decided. **Compaction only drops the back-and-forth; conclusions stay in files.**",
             },
           ],
         },
         {
-          heading: { zh: "规则与技能分层：只给当下这一步要看的东西", en: "Layered rules and skills: load only what this step needs" },
+          heading: { zh: "规则写得越全，越没人看", en: "The longer the rules, the less they're read" },
+          lead: {
+            zh: "本来以为规则写得越全越好，其实文件越长，agent 越容易忽略。",
+            en: "I thought more complete rules were better. The longer the file got, the more agents ignored it.",
+          },
           body: [
             {
-              zh: "早期我把所有踩过的坑都塞进一份全局规则，结果文件越滚越长，不仅每轮白占上下文，模型还越来越容易忽略。后来把整个配置改成了**一份正本、按需加载**：全局只留跨所有场景都成立的原则，其余按文件类型拆分（改代码、改界面、写技能、做交付，读到对应文件才注入），同时通过软链和生成脚本同步给 Claude Code、Codex、Antigravity 等多家工具。",
-              en: "Early on I dumped every hard-won lesson into one global instruction file. It grew bloated, burned context on every turn, and got ignored more often. I refactored it into a **single source of truth with on-demand loading**: global rules hold only universal principles, while specialized rules for code, UI, skills, and delivery inject only when matching files are touched, synced via symlinks and build scripts across Claude Code, Codex, and Antigravity.",
+              zh: "早期每踩一次坑，我就往总规则里补几行，觉得写得越细它越不会犯错。结果文件越滚越长，每次对话都白白占掉一大块地方，agent 反而越来越容易忽略里面的规矩。",
+              en: "Early on, every time something went wrong I added a few lines to my main rules file, thinking more detail meant fewer mistakes. The file kept growing, took up space in every chat, and agents ignored it more and more.",
             },
             {
-              zh: "常用工作流拆成独立的 skill，再按频率分成全局常驻、项目分层和仅手动调用三档。只有需要模型自己判断触发时机的才常驻，其余不占日常上下文预算；一部分通用的中文写作、文章配图和录屏整理 skill 也已经脱敏开源在 GitHub。",
-              en: "Repeatable workflows live as standalone skills split into three tiers: always-on global, project-scoped, and manual-only. Only workflows the model needs to self-trigger stay always-on, keeping daily context lean. A public subset for Chinese writing, article figures, and recording-to-notes is open-sourced on GitHub.",
+              zh: "后来我改成**一份正本、按需加载**：总规则只留到哪都成立的原则，改代码、改界面、做交付这些专门的规矩，碰到对应文件时才读进去，同一份正本同步给几家 agent 用。常用的做事流程拆成一个个 skill（写好的操作说明），分成每次都带着、只在某个项目里用、只在我手动叫时才用三档；其中中文写作、文章配图、录屏整理成笔记这几个通用的，去掉私人信息后开源在了 GitHub。",
+              en: "I switched to **one master copy, loaded on demand**: the main rules keep only principles that hold everywhere, while rules for code, UI, and delivery load only when the agent touches matching files, and the same copy syncs to every agent I use. Repeatable workflows became skills (written-out procedures) in three tiers: always loaded, project-only, and manual-only. The general ones for Chinese writing, article figures, and turning recordings into notes are open-sourced on GitHub with personal details removed.",
             },
           ],
         },
         {
-          heading: { zh: "硬性护栏（Hooks）：靠自觉一定会漏的，改成程序拦", en: "Programmatic hooks: enforce what willpower misses" },
+          heading: { zh: "对话一长，靠自觉的会漏", en: "In long chats, good intentions slip" },
+          lead: {
+            zh: "本来以为写进规则它就会照做，其实对话一长，靠自觉的规矩迟早会漏。",
+            en: "I thought writing a rule down meant it would be followed. In long chats, anything left to the agent's discipline eventually slips.",
+          },
           body: [
             {
-              zh: "用久了发现一个分界线：skill 是写给模型看的建议，只要对话一长，靠模型自觉遵守的约束迟早会失守。所以凡是出过事、又能用程序判定的规则，我都改成了在固定时机自动运行的 hook 脚本，跨 agent 复用同一套逻辑。",
-              en: "Daily use exposed a clear boundary: skills are advice for the model, and in long sessions anything relying on willpower eventually slips. Every recurring failure that code can detect became a lifecycle hook script shared across agents.",
+              zh: "规则理顺之后我又发现，skill 写得再清楚，也只是给 agent 看的文字建议，对话一拉长它就容易漏掉。所以凡是出过事、又能用程序判断的规矩，我都改成了在固定时机自动跑的 hook（到点自动触发的检查脚本），该拦的拦住，该提醒的提醒。",
+              en: "Once the rules were sorted out, I noticed that however clear a skill is, it's still written advice, and in a long chat the agent drops it. So every rule that had failed before and could be checked by code became a hook (a script that runs automatically at a fixed moment), blocking or warning as needed.",
             },
             {
-              zh: "比如多对话共用目录时拦掉全量暂存和会清掉别人改动的 git 命令；退出进程或删挪文件前先查有没有录音、渲染在跑；替我起草对外文字前先核对是否加载了写作规范；喊「做完了」之前检查真实运行记录里有没有跑过校验、改了界面有没有看过**改前改后同窗口对比图**；单轮子 agent 数量到上限就停下来防烧额度。",
-              en: "Hooks block broad git staging or destructive resets when parallel sessions share a checkout, check for active recordings or renders before stopping processes or moving files, verify the writing guide was loaded before sending outbound copy, check actual tool logs for tests and **before/after UI comparisons** before claiming completion, and cap subagents per turn to prevent quota blowups.",
+              zh: "比如几个对话共用一个文件夹时，拦住会把别人的改动一起提交或清掉的 git 命令；要停进程、删或挪文件之前，先查有没有录音、渲染正在跑；它说「做完了」之前，先查它是不是真跑过检查、**改了界面有没有看过改前改后的对比图**；一件事开的子 agent 到了上限就停下，免得把额度烧光。",
+              en: "For example: when several chats share a folder, it blocks git commands that would commit or wipe out another chat's changes; before stopping a process or deleting or moving files, it checks whether a recording or render is still running; before the agent says it's done, it checks that tests really ran and that **UI changes were compared before and after**; and once one task has opened its limit of sub-agents, it stops so quota doesn't burn out.",
             },
           ],
         },
         {
-          heading: { zh: "多模型分工与交叉审查：谁擅长什么就接什么", en: "Multi-model routing and cross-vendor review" },
+          heading: { zh: "不同模型挑出的毛病不重样", en: "Different models catch different bugs" },
+          lead: {
+            zh: "本来以为找最强的模型审一遍就够了，其实不同厂商的模型挑出的问题几乎不重叠。",
+            en: "I thought one review by the strongest model was enough. Models from different vendors find almost entirely different problems.",
+          },
           body: [
             {
-              zh: "按「要不要品味和判断」把活分档，而不是按代码行数分。方案设计、核心代码实现和最终验收留给主力强模型；成功标准能写死的机械批处理和大文件读取派给高性价比的轻量模型；对外起草和长技术报告转述交给表达更自然的模型。",
-              en: "Work is routed by whether it needs taste and judgment, not by size. Architecture, core code, and acceptance stay with the strongest primary model; mechanical batch tasks and heavy file reading with crisp pass criteria go to fast, low-cost models; external copy drafting uses models with more natural tone.",
+              zh: "我按「要不要品味和判断」来分活，不按大小分：定方案、写核心代码和最终验收留给最强的模型，成功标准能写死的机械活和读大文件交给便宜又快的模型，要发出去的文字交给写得更像人话的模型起稿。",
+              en: "I split work by whether it needs taste and judgment, not by size: planning, core code, and final acceptance stay with the strongest model; mechanical work with clear pass criteria and reading large files go to cheap, fast models; outgoing text is drafted by the model that sounds most natural.",
             },
             {
-              zh: "交付前的代码审查刻意换成**不同厂商的模型来做**。实测同一段改动交给几家模型各自审一遍，各自挑出的真实问题几乎不重叠。仓库里还接了推送前自动审查钩子，交付推送时自动扫一遍上次交付以来的全部改动，并单列出涉及权限、数据流向、密钥和删除的高风险变化，让我不用逐行读代码也能把关。",
-              en: "Pre-delivery code review intentionally uses a **model from a different vendor**. Testing the same diff across multiple model families showed their real bug findings barely overlapped. Personal repos also run a pre-push review hook on delivery pushes that audits every commit since the last release and highlights high-risk changes around permissions, data flow, secrets, and deletions.",
+              zh: "交付前的代码审查，我会**故意换一家厂商的模型来审**。之前拿同一段改动让几家模型各查一遍，它们揪出来的真问题几乎不重叠。我自己的仓库在交付推送时，还会自动把上次交付以来的全部改动过一遍，把涉及权限、数据去向、密钥和删除的改动单独列出来，我不用逐行读代码也能把关。",
+              en: "Before shipping, I **deliberately have a model from another vendor review the code**. When I had several models review the same change, the real problems they found barely overlapped. My own repos also review every change since the last delivery when I push, listing anything touching permissions, where data goes, secrets, or deletion separately, so I can sign off without reading every line.",
             },
           ],
         },
         {
-          heading: { zh: "评测驱动精简：规则管不管用，拿真实长对话测", en: "Eval-driven pruning: test rules in real long conversations" },
+          heading: { zh: "规则管不管用，短题测不出", en: "Short tests can't tell if a rule works" },
+          lead: {
+            zh: "本来以为几道短题就能测出规则有没有用，其实要接上真实的长对话才露馅。",
+            en: "I thought a few short tests could show whether a rule works. Problems only surfaced once I attached real long conversations.",
+          },
           body: [
             {
-              zh: "规则库最容易只加不删。我先给每条规则分成三类：事实（过时就改）、偏好（看带着会不会照做）、补丁（纠模型当下毛病，模型变强后可能不再需要），再定下全局规则**「只减不增」**的硬约束，要加新条款就得先合并或删掉同等篇幅。",
-              en: "Rule files naturally grow forever. I first classify every rule into facts (update when stale), preferences (test compliance), or patches (workarounds for current model habits that may become obsolete), and enforce a **strict size ceiling** on global rules so adding a new line requires pruning or merging an equal amount.",
+              zh: "规则特别容易只加不删。我把每条规则分成三类：过时就改的事实、看 agent 会不会照做的偏好、专门纠正模型当下毛病的补丁（模型变强后可能就用不上了），并给总规则定了**只减不增**：想加一条，就得先合并或删掉差不多长的内容。为了弄清补丁还有没有用，我自己花钱搭了一套评测（开源叫 agent-rule-evals），从我真实纠正过 agent 的聊天记录里出题，带规则和不带规则各跑一遍，只看它实际做了什么来判分。",
+              en: "Rules tend to pile up and never get removed. I sorted each one into facts (fix when outdated), preferences (check whether agents follow them), and patches (workarounds for a model's current habits that a stronger model may not need), and put a **no-growth limit** on the main rules: adding one means merging or removing about as much. To find out which patches still matter, I paid for and built an eval suite (open-sourced as agent-rule-evals) that turns real moments where I corrected an agent into test cases, runs each with and without the rule, and scores only what the agent actually did.",
             },
             {
-              zh: "为了验证补丁规则到底还有没有用，我自费搭了评测框架（已开源在 agent-rule-evals）：从自己真实纠正过 agent 的聊天记录里出题，带上和不带规则对照跑，只按实际操作结果判分。实测发现短小干净的任务测不出差别，19 道补丁短题里弱模型不带规则也能做对 18 道；把真实工作会话截出数万到十万级 token 的前文接上去，长对话下的失守才露出来。平时还会定期统计技能使用率和纠正率、回放历史对话体检护栏的误报率，没用的直接下线。",
-              en: "To verify whether patch rules still earn their keep, I built a self-funded eval suite (open-sourced as agent-rule-evals) from real moments I corrected an agent, running A/B trials graded strictly on actual side effects. Clean short tasks barely caught anything: even small models passed 18 of 19 short patch cases without the rule. Prepending tens of thousands of tokens from real work transcripts exposed where rules actually hold or break. Alongside evals, I periodically audit skill usage, correction rates, and hook false positives, retiring anything that stops helping.",
+              zh: "跑完才发现短小干净的题根本测不出差别：19 道补丁短题里，弱一点的模型不带规则也做对了 18 道。把真实工作对话里几万到十万 token（模型读的文字长度单位）的前文接上去，长对话里哪些规则守不住才露出来。平时我也会定期统计每个 skill 用了几次、我又纠正了几次，回放旧对话看检查脚本有没有误拦，没用的直接下线。",
+              en: "Short, clean tests showed almost no difference: across 19 short patch cases, a weaker model got 18 right without the rule. Only after prepending tens of thousands to a hundred thousand tokens from real work chats did it show which rules break down in long conversations. I also regularly count how often each skill is used and how often I still correct the agent, and replay old chats to check hooks for false alarms, retiring whatever stops helping.",
             },
           ],
         },

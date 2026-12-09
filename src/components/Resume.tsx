@@ -32,11 +32,14 @@ function EntryRow({ entry }: { entry: Entry }) {
         <div className="flex items-baseline justify-between gap-4">
           <span className="font-serif-zh text-[18px] font-semibold tracking-[-0.01em] text-[#1c1814] sm:text-[19px]">
             {entry.title}
-            <span
-              aria-hidden
-              className="ml-1.5 inline-block text-[13.5px] text-[#c13b2a]/70 transition-all duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#c13b2a]"
-            >
-              ↗
+            <span className="ml-2 inline-flex items-baseline gap-0.5 whitespace-nowrap font-sans text-[12px] font-normal tracking-normal text-[#c13b2a]/70 transition-colors duration-150 group-hover:text-[#c13b2a]">
+              {t({ zh: "查看详情", en: "Details" })}
+              <span
+                aria-hidden
+                className="inline-block transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              >
+                ↗
+              </span>
             </span>
           </span>
           <span className="font-mono-ui shrink-0 text-[12px] text-[#7c7061]">{t(entry.time)}</span>
@@ -84,9 +87,18 @@ export default function Resume() {
   return (
     <ReadingShell
       nav={
-        <Link href="/" className="link-draw text-[13.5px] text-[#5e5548] hover:text-[#1c1814]">
-          {t({ zh: "← 回到摊子", en: "← Back to the stall" })}
-        </Link>
+        <nav
+          aria-label={t({ zh: "页面导航", en: "Breadcrumb" })}
+          className="flex items-center gap-2 text-[13.5px] text-[#5e5548]"
+        >
+          <Link href="/" className="link-draw hover:text-[#1c1814]">
+            {t({ zh: "← 回到摊子", en: "← Stall" })}
+          </Link>
+          <span aria-hidden className="text-[#c5baa8]">/</span>
+          <Link href="/story" className="link-draw hover:text-[#1c1814]">
+            {t({ zh: "我的故事", en: "My story" })}
+          </Link>
+        </nav>
       }
       actions={
         <button
@@ -140,7 +152,7 @@ export default function Resume() {
                       className="group inline-flex flex-wrap items-center gap-2 text-left"
                     >
                       <span className="link-draw font-mono-ui text-[13.5px] text-[#1c1814]">{val}</span>
-                      <span className="print-hide rounded-md border border-[#dfd2bc] bg-[#f5eee0] px-2 py-0.5 text-[11.5px] font-medium text-[#6f4b21] transition-colors group-hover:border-[#c13b2a]/50 group-hover:text-[#c13b2a]">
+                      <span className="print-hide rounded-md border border-[#dfd2bc] bg-[#f5eee0] px-2 py-0.5 text-[12px] font-medium text-[#6f4b21] transition-colors group-hover:border-[#c13b2a]/50 group-hover:text-[#c13b2a]">
                         {copied ? t({ zh: "已复制 ✓", en: "Copied ✓" }) : t({ zh: "复制", en: "Copy" })}
                       </span>
                     </button>
@@ -167,7 +179,7 @@ export default function Resume() {
               className="link-draw inline-flex items-center gap-0.5 hover:text-[#1c1814]"
             >
               <span>{t(c.label)}</span>
-              <span aria-hidden className="text-[11px] text-[#c13b2a]">↗</span>
+              <span aria-hidden className="text-[12px] text-[#c13b2a]">↗</span>
             </a>
           ))}
         </div>

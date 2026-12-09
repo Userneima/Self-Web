@@ -1,25 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { buildVCard, contactProfile, socialLinks } from "@/content/contact";
+import { contactProfile, socialLinks } from "@/content/contact";
 import { assetPath } from "@/lib/asset";
 import { useAudio } from "@/lib/audio";
 import { copyText } from "@/lib/clipboard";
+import { downloadContactCardImage } from "@/lib/contactCardImage";
 import { useLang } from "@/lib/lang";
 
 type Feedback = "email" | "wechat" | "saved" | null;
-
-function triggerVCardDownload() {
-  const blob = new Blob([buildVCard()], { type: "text/vcard;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "Wang-Yuchao.vcf";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 /** Single-face contact card dialog showing direct copy actions and QR codes at once. */
 export default function ContactCardModal({
@@ -31,11 +20,11 @@ export default function ContactCardModal({
   onClose: () => void;
   isDay?: boolean;
 }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const { playStampThud } = useAudio();
 
   const [feedback, setFeedback] = useState<Feedback>(null);
-  const [copyError, setCopyError] = useState(false);
+  const [errorKind, setErrorKind] = useState<"copy" | "download" | null>(null);
 
   const timerRef = useRef<number | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -52,13 +41,13 @@ export default function ContactCardModal({
     if (open) {
       prevFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setFeedback(null);
-      setCopyError(false);
+      setErrorKind(null);
       const id = window.requestAnimationFrame(() => dialogRef.current?.focus());
       return () => window.cancelAnimationFrame(id);
     }
     clearTimer();
     setFeedback(null);
-    setCopyError(false);
+    setErrorKind(null);
     if (prevFocusRef.current && prevFocusRef.current.isConnected) {
       prevFocusRef.current.focus();
     }
@@ -95,16 +84,20 @@ export default function ContactCardModal({
   async function handleCopy(value: string, target: "email" | "wechat") {
     const ok = await copyText(value);
     if (ok) {
-      setCopyError(false);
+      setErrorKind(null);
       showFeedback(target);
     } else {
-      setCopyError(true);
+      setErrorKind("copy");
     }
   }
 
-  function handleSaveVCard() {
-    triggerVCardDownload();
-    showFeedback("saved");
+  async function handleDownloadCard() {
+    try {
+      await downloadContactCardImage(lang);
+      showFeedback("saved");
+    } catch {
+      setErrorKind("download");
+    }
   }
 
   if (!open) return null;
@@ -164,7 +157,7 @@ export default function ContactCardModal({
         <div className="mt-5 divide-y divide-[#ece2d0] border-y border-[#ece2d0]">
           <div className="flex flex-wrap items-center justify-between gap-2 py-3">
             <div className="min-w-0">
-              <p className="text-[11.5px] text-[#857765]">{t({ zh: "邮箱", en: "Email" })}</p>
+              <p className="text-[12px] text-[#857765]">{t({ zh: "邮箱", en: "Email" })}</p>
               <p className="font-mono-ui mt-0.5 break-all text-[13px] text-[#1c1814]">{contactProfile.email}</p>
             </div>
             <button
@@ -178,7 +171,7 @@ export default function ContactCardModal({
 
           <div className="flex flex-wrap items-center justify-between gap-2 py-3">
             <div className="min-w-0">
-              <p className="text-[11.5px] text-[#857765]">{t({ zh: "微信", en: "WeChat" })}</p>
+              <p className="text-[12px] text-[#857765]">{t({ zh: "微信", en: "WeChat" })}</p>
               <p className="font-mono-ui mt-0.5 text-[13px] text-[#1c1814]">{contactProfile.wechatId}</p>
             </div>
             <button
@@ -191,14 +184,16 @@ export default function ContactCardModal({
           </div>
         </div>
 
-        {copyError && (
-          <p className="mt-2 text-[11.5px] text-[#b4432f]">
-            {t({ zh: "自动复制失败，请手动选中上方文字", en: "Couldn't copy automatically — please select the text above" })}
+        {errorKind && (
+          <p className="mt-2 text-[12px] text-[#b4432f]">
+            {errorKind === "copy"
+              ? t({ zh: "自动复制失败，请手动选中上方文字", en: "Couldn't copy automatically. Please select the text above." })
+              : t({ zh: "名片图片没能生成，请稍后再试", en: "Couldn't create the card image. Please try again." })}
           </p>
         )}
 
         <div className="mt-4 grid grid-cols-2 gap-3">
-          <div className="flex flex-col items-center rounded-xl border border-[#ece2d0] bg-[#faf6ee]/70 p-3 text-center">
+          <div className="flex flex-col items-center rounded-xl border border-[#ece2d0] bg-[#faf6ee] p-3 text-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={assetPath(contactProfile.wechatQr)}
@@ -208,7 +203,7 @@ export default function ContactCardModal({
             <span className="mt-2 text-[12px] font-medium text-[#3d342a]">{t({ zh: "微信", en: "WeChat" })}</span>
           </div>
 
-          <div className="flex flex-col items-center rounded-xl border border-[#ece2d0] bg-[#faf6ee]/70 p-3 text-center">
+          <div className="flex flex-col items-center rounded-xl border border-[#ece2d0] bg-[#faf6ee] p-3 text-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={assetPath(contactProfile.xiaohongshuQr)}
@@ -230,19 +225,19 @@ export default function ContactCardModal({
                 className="link-draw inline-flex items-center gap-0.5 hover:text-[#1c1814]"
               >
                 <span>{t(s.label)}</span>
-                <span aria-hidden className="text-[11px] text-[#c13b2a]">↗</span>
+                <span aria-hidden className="text-[12px] text-[#c13b2a]">↗</span>
               </a>
             ))}
           </div>
           <button
             type="button"
-            onClick={handleSaveVCard}
+            onClick={() => void handleDownloadCard()}
             className="inline-flex items-center gap-1.5 rounded-full border border-[#d6be96] bg-[#faf2e2] px-3.5 py-1.5 text-[12.5px] font-medium text-[#5c3914] transition-colors hover:border-[#c13b2a]/60 hover:text-[#c13b2a]"
           >
             <span>
               {feedback === "saved"
-                ? t({ zh: "已保存 ✓", en: "Saved ✓" })
-                : t({ zh: "存进通讯录", en: "Save contact" })}
+                ? t({ zh: "已下载 ✓", en: "Downloaded ✓" })
+                : t({ zh: "下载名片", en: "Download card" })}
             </span>
           </button>
         </div>

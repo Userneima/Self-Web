@@ -11,6 +11,7 @@ export type StallView = "overview" | "counter";
 
 export const menuItems: { label: T; href: string }[] = [
   { label: { zh: "简历", en: "Resume" }, href: "/resume" },
+  { label: { zh: "我的故事", en: "My story" }, href: "/story" },
   { label: { zh: "联系我", en: "Contact" }, href: CONTACT_ACTION },
 ];
 
@@ -173,7 +174,13 @@ export function StallFooter({
           <span>{t({ zh: "简历", en: "Resume" })}</span>
           <span aria-hidden>→</span>
         </Link>
-        {/* On narrow screens the 3D menu board is hidden, so Contact sits alongside. */}
+        {/* On narrow screens the 3D menu board is hidden, so Story and Contact sit alongside. */}
+        <Link
+          href="/story"
+          className={`link-draw py-1.5 text-[13px] ${isDay ? "text-[#3f3328] hover:text-[#1c140e]" : "text-[#d6cec1] hover:text-[#fff6e8]"} ${showMenuLinks}`}
+        >
+          {t({ zh: "我的故事", en: "My story" })}
+        </Link>
         {onOpenContact && (
           <button
             type="button"
@@ -203,7 +210,7 @@ export function BallLabel({
   const { t: langT } = useLang();
   const t = translate ?? langT;
   const cardClass =
-    "w-[min(276px,82vw)] rounded-xl border border-[#e5dac6] bg-[#fdfbf6]/95 px-4 py-3 text-left text-[#1d1915] shadow-[0_18px_40px_-14px_rgba(8,4,14,0.72)] backdrop-blur-md " +
+    "w-[min(276px,82vw)] rounded-xl border border-[#e5dac6] bg-[#fdfbf6] px-4 py-3 text-left text-[#1d1915] shadow-[0_18px_40px_-14px_rgba(8,4,14,0.72)] backdrop-blur-md " +
     className;
 
   if (!ball.slug) {
@@ -222,7 +229,7 @@ export function BallLabel({
           {ball.kind && (
             <span
               className={
-                "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none " +
+                "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[12px] font-medium leading-none " +
                 (ball.kind === "internship"
                   ? "border-[#c13b2a]/25 bg-[#c13b2a]/[0.08] text-[#a63022]"
                   : "border-[#b89566]/45 bg-[#f4ead5] text-[#6d4820]")
@@ -237,6 +244,7 @@ export function BallLabel({
       {ball.preview && (
         <p className="mt-1.5 text-[12.5px] leading-[1.6] text-[#575046]">{t(ball.preview)}</p>
       )}
+      <p className="mt-1.5 text-[12px] leading-none text-[#a39888]">{t({ zh: "点击查看详情", en: "Click to open" })}</p>
     </>
   );
 

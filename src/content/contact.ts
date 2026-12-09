@@ -47,23 +47,3 @@ export const contactProfile: ContactProfile = {
   xiaohongshuQr: "/images/xiaohongshu-qr.jpg",
   website: "https://yuchao.tech",
 };
-
-/** Generate a standards-compliant CRLF vCard 3.0 payload for "Save contact". */
-export function buildVCard(): string {
-  const github = socialLinks.find((s) => s.id === "github")?.href;
-  const lines = [
-    "BEGIN:VCARD",
-    "VERSION:3.0",
-    "FN:王愉超 (Wang Yuchao)",
-    "N:王;愉超;;;",
-    "NICKNAME:章鱼烧",
-    "TITLE:AI Product Manager",
-    `EMAIL;TYPE=INTERNET:${contactProfile.email}`,
-    ...(contactProfile.wechatId ? [`X-SOCIALPROFILE;TYPE=wechat:${contactProfile.wechatId}`] : []),
-    "ADR;TYPE=HOME:;;;Hangzhou;;;China",
-    `URL:${contactProfile.website}`,
-    ...(github ? [`URL;TYPE=GitHub:${github}`] : []),
-    "END:VCARD",
-  ];
-  return lines.join("\r\n") + "\r\n";
-}

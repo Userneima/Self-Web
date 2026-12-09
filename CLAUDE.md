@@ -6,15 +6,17 @@
   - `/`：3D 章鱼烧摊首屏（`Stall3D` + Blender `octopus-chef.glb` / `takoyaki-balls.glb`，Web Audio 昼夜 BGM，无 WebGL 回退 `StallFallback`）。
   - `/resume`：王愉超的简历。
   - `/p/<slug>`：实习与作品详情页（`skardi`、`fluentflow`、`glimmer`、`agent-workspace`）。
-  - `/story`：目前重定向回 `/`（待故事重写完再启用）。
+  - `/story`：王愉超的成长与做产品的故事（3D 深夜长街漫游 + 时间线暖纸阅读页，含悬浮/轻点附注及作品直链）。
 
 ## Where things are decided
 
 | 概念 | 唯一权威位置 |
 |---|---|
 | 静态资源路径前缀（`NEXT_PUBLIC_BASE_PATH`） | `src/lib/asset.ts` |
-| 联系邮箱、微信号、二维码、社交链接、vCard | `src/content/contact.ts` |
+| 联系邮箱、微信号、二维码、社交链接 | `src/content/contact.ts` |
 | 简历条目、教育、技能、项目正文与时间轴 | `src/content/resume.ts` |
+| 「我的故事」双语正文、5 幕定稿摘要与附注 | `src/content/story.ts` |
+| 「我的故事」3D 分幕空间、氛围色温、切场与镜头关键帧、滚动跳过的童年小故事区间与故事卡对应场景 | `src/components/story3d/config.ts` |
 | 3D 场景尺寸、配色、作品口味配色与镜头参数 | `src/components/stall3d/config.ts` |
 | 中英双语状态（`localStorage.lang`）与切换 | `src/lib/lang.tsx` |
 | 全局 Web Audio 合成 BGM 与音效 | `src/lib/audio.tsx` |

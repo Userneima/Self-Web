@@ -297,11 +297,11 @@ export const camera = {
   target: [0.28, 1.56, 0] as [number, number, number],
   parallax: 0.32, // how far the mouse moves the camera
   // The camera backs off until this much width (either side of the target)
-  // fits on screen. Portrait screens only fit the stall; the menu board is
-  // hidden there because the footer repeats its links.
+  // fits on screen. Portrait screens back off a little and aim right of the
+  // stall centre so the menu board stays in frame.
   fitHalfWidth: 3.25,
-  fitHalfWidthNarrow: 2.32,
-  narrowTargetX: 0, // portrait: aim at the stall centre
+  fitHalfWidthNarrow: 3.0,
+  narrowTargetX: 0.42, // portrait: stall plus the menu board on its right
   narrowTargetY: 1.62,
   narrowAspect: 0.8,
   // Counter View ("拉近到板前"): elevated framing over both griddle rows while keeping the chef visible below the noren.

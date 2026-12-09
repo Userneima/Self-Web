@@ -8,7 +8,8 @@ import { useLang, usePageTitle } from "@/lib/lang";
 import AgentSystemDiagram from "./AgentSystemDiagram";
 import DailyBriefDiagram from "./DailyBriefDiagram";
 import NoteGenerationDiagram from "./NoteGenerationDiagram";
-import TaskCarryoverDiagram from "./TaskCarryoverDiagram";
+import OnboardingDiagram from "./OnboardingDiagram";
+import GlimmerSystemDiagram from "./GlimmerSystemDiagram";
 
 export default function EntryDetail({ slug }: { slug: string }) {
   const { lang, t } = useLang();
@@ -116,18 +117,18 @@ export default function EntryDetail({ slug }: { slug: string }) {
         >
           <Link
             href={`/p/${prev.slug}`}
-            className="group rounded-xl border border-[#dfd2bc] bg-[#fffdf8]/80 px-4 py-3.5 transition-colors duration-150 hover:border-[#c13b2a]/50 hover:bg-[#f7f0e2]"
+            className="group rounded-xl border border-[#dfd2bc] bg-[#fffdf8] px-4 py-3.5 transition-colors duration-150 hover:border-[#c13b2a]/50 hover:bg-[#f7f0e2]"
           >
-            <span className="font-mono-ui text-[11px] text-[#857867]">{t({ zh: "← 上一篇", en: "← Previous" })}</span>
+            <span className="font-mono-ui text-[12px] text-[#857867]">{t({ zh: "← 上一篇", en: "← Previous" })}</span>
             <p className="mt-1 font-serif-zh text-[17px] font-semibold text-[#1c1814] transition-colors group-hover:text-[#c13b2a]">
               {prev.title}
             </p>
           </Link>
           <Link
             href={`/p/${next.slug}`}
-            className="group rounded-xl border border-[#dfd2bc] bg-[#fffdf8]/80 px-4 py-3.5 text-left transition-colors duration-150 hover:border-[#c13b2a]/50 hover:bg-[#f7f0e2] sm:text-right"
+            className="group rounded-xl border border-[#dfd2bc] bg-[#fffdf8] px-4 py-3.5 text-left transition-colors duration-150 hover:border-[#c13b2a]/50 hover:bg-[#f7f0e2] sm:text-right"
           >
-            <span className="font-mono-ui text-[11px] text-[#857867]">{t({ zh: "下一篇 →", en: "Next →" })}</span>
+            <span className="font-mono-ui text-[12px] text-[#857867]">{t({ zh: "下一篇 →", en: "Next →" })}</span>
             <p className="mt-1 font-serif-zh text-[17px] font-semibold text-[#1c1814] transition-colors group-hover:text-[#c13b2a]">
               {next.title}
             </p>
@@ -141,28 +142,47 @@ export default function EntryDetail({ slug }: { slug: string }) {
 function DetailSectionBody({ section }: { section: DetailSection }) {
   const { t } = useLang();
 
+  const paragraphs = (
+    <div className="mt-4 space-y-4">
+      {section.body.map((paragraph, index) => (
+        <p key={index} className="text-[15.5px] leading-[1.9] text-[#353029] sm:text-[16px]">
+          {t(paragraph).split("**").map((text, part) =>
+            part % 2 === 0 ? (
+              text
+            ) : (
+              <strong key={part} className="u-highlight-a">
+                {text}
+              </strong>
+            ),
+          )}
+        </p>
+      ))}
+    </div>
+  );
+
   return (
     <>
-      <div className="mt-4 space-y-4">
-        {section.body.map((paragraph, index) => (
-          <p key={index} className="text-[15.5px] leading-[1.9] text-[#353029] sm:text-[16px]">
-            {t(paragraph).split("**").map((text, part) =>
-              part % 2 === 0 ? (
-                text
-              ) : (
-                <strong key={part} className="u-highlight-a">
-                  {text}
-                </strong>
-              ),
-            )}
-          </p>
-        ))}
-      </div>
+      {section.lead ? (
+        <p className="mt-3 text-[17px] font-semibold leading-[1.7] text-[#241c14] sm:text-[18px]">{t(section.lead)}</p>
+      ) : (
+        paragraphs
+      )}
       {section.diagram === "note-generation" && <NoteGenerationDiagram />}
-      {section.diagram === "task-carryover" && <TaskCarryoverDiagram />}
+      {section.diagram === "glimmer-system" && <GlimmerSystemDiagram />}
       {section.diagram === "daily-brief" && <DailyBriefDiagram />}
       {section.diagram === "agent-system" && <AgentSystemDiagram />}
+      {section.diagram === "onboarding" && <OnboardingDiagram />}
       {section.image && <ScreenshotFigure image={section.image} className="mt-6" lazy />}
+      {section.lead && (
+        <details className="group mt-4">
+          <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[13.5px] text-[#8f4714] hover:text-[#c13b2a] [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">{t({ zh: "展开完整经过", en: "Read the full story" })}</span>
+            <span className="hidden group-open:inline">{t({ zh: "收起", en: "Collapse" })}</span>
+            <span aria-hidden className="transition-transform duration-150 group-open:rotate-180">⌄</span>
+          </summary>
+          {paragraphs}
+        </details>
+      )}
     </>
   );
 }
@@ -182,7 +202,7 @@ function ScreenshotFigure({ image, className, lazy }: { image: Screenshot; class
         }}
         aria-label={t({ zh: "放大查看", en: "Expand" }) + " · " + caption}
         aria-haspopup="dialog"
-        className="group block w-full cursor-zoom-in overflow-hidden rounded-xl border border-[#e4d8c4] bg-[#f4ebdc]/60 p-2 text-left transition-colors duration-150 hover:border-[#c13b2a]/45 sm:p-2.5"
+        className="group block w-full cursor-zoom-in overflow-hidden rounded-xl border border-[#e4d8c4] bg-[#f4ebdc] p-2 text-left transition-colors duration-150 hover:border-[#c13b2a]/45 sm:p-2.5"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

@@ -42,3 +42,6 @@ next-env.d.ts
 
 # local working material (logo drafts, notes)
 private/
+
+# project docs (handoffs, copy drafts); kept local, not published
+docs/
