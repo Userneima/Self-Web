@@ -58,8 +58,8 @@ export const experience: Entry[] = [
     role: { zh: "产品实习生 · 开源和开发者增长", en: "Product intern · open source and developer growth" },
     time: NOW("2026.07"),
     preview: {
-      zh: "Claude Code 这类写代码的 agent 不知道你的需求、讨论和数据，每次都得你复制粘贴。Skardi 让它自己去查，只读、留记录，不会改坏数据。",
-      en: "Coding agents like Claude Code don't know your requirements, discussions or data, so you keep pasting them in. Skardi lets the agent look things up itself: read-only, logged, and unable to break your data.",
+      zh: "Skardi 让你的 agent 真正深入团队，了解企业的上下文。前期我负责开源仓库的迭代优化，后期负责付费版的功能完善和体验优化。",
+      en: "Skardi lets your agent really know your team's context. Early on I iterated on the open-source repos; later I filled out features and polished the experience of the paid version.",
     },
     links: [{ label: GITHUB, href: "https://github.com/SkardiLabs" }],
     detail: [],
