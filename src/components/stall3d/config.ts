@@ -339,6 +339,8 @@ export const camera = {
   narrowTargetX: 0, // portrait: the menu board stands in front of the stall (menuBoard.narrow)
   narrowTargetY: 1.62,
   narrowAspect: 0.8,
+  narrowFooterGapPx: 14, // free space kept between the menu board's feet and the footer bar
+  narrowFeetClearance: 0.2, // the board's front legs splay this far forward of its centre
   // Counter View ("拉近到板前"): elevated framing over both griddle rows while keeping the chef visible below the noren.
   counterPosition: [0, 2.22, 2.18] as [number, number, number],
   counterPositionNarrow: [0, 2.12, 2.44] as [number, number, number],

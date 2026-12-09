@@ -65,6 +65,16 @@ export default function Stall3D() {
   const [displayFontsReady, setDisplayFontsReady] = useState(false);
   const [hover, setHover] = useState<number | null>(null);
   const [view, setView] = useState<StallView>("overview");
+  // Height of the footer bar over the bottom of the 3D stage; phones keep the menu board above it.
+  const footerRef = useRef<HTMLDivElement>(null);
+  const [footerPx, setFooterPx] = useState(0);
+  useEffect(() => {
+    const el = footerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setFooterPx(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [zoomTo, setZoomTo] = useState<Vector3Like | null>(null);
   const [contactOpen, setContactOpen] = useState(false);
   const [mode, setMode] = useState<DayNightMode>("night");
@@ -330,6 +340,7 @@ export default function Stall3D() {
               hover={hover}
               labelRef={labelRef}
               menu={menuItems}
+              bottomInset={footerPx}
               zoomTo={zoomTo}
               onHover={(i) => {
                 // Real mouse hover; touch taps go through tapBall instead.
@@ -482,18 +493,19 @@ export default function Stall3D() {
         </div>
       )}
 
-      {/* The 3D menu board is hidden below aspect 0.8 (config camera.narrowAspect),
-          e.g. a portrait iPad at >=768px, so the footer links must show there too. */}
-      <StallFooter
-        isDay={isDay}
-        view={view}
-        onToggleView={toggleView}
-        showMenuLinks="md:hidden [@media(max-aspect-ratio:4/5)]:!flex"
-        onOpenContact={() => {
-          playWoodTap();
-          openContact();
-        }}
-      />
+      {/* Phones show the menu board in front of the stall; the footer links stay as the plain-HTML way in. */}
+      <div ref={footerRef} className="relative z-20">
+        <StallFooter
+          isDay={isDay}
+          view={view}
+          onToggleView={toggleView}
+          showMenuLinks="md:hidden [@media(max-aspect-ratio:4/5)]:!flex"
+          onOpenContact={() => {
+            playWoodTap();
+            openContact();
+          }}
+        />
+      </div>
 
       {contactOpen && <ContactCardModal open={contactOpen} onClose={closeContact} isDay={isDay} />}
 

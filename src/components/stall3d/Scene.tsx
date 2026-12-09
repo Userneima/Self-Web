@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { camera as C, colors, lanterns, lights, sky, slotPosition } from "./config";
+import { camera as C, colors, lanterns, lights, menuBoard, sky, slotPosition } from "./config";
 import type { StallView } from "@/components/stall-shared";
 import { ContactShadowsLite } from "./ContactShadowsLite";
 import { SceneCtx, type SceneInfo } from "./context";
@@ -32,6 +32,8 @@ export type SceneProps = {
   hover: number | null;
   labelRef?: RefObject<HTMLDivElement | null>;
   menu: MenuItem[];
+  /** px of page chrome (the footer bar) covering the bottom of the canvas. */
+  bottomInset?: number;
   zoomTo: THREE.Vector3Like | null;
   onHover: (i: number | null) => void;
   onBall: (i: number, at: THREE.Vector3) => void;
@@ -100,7 +102,7 @@ export default function Scene(p: SceneProps) {
         <ExposureSync exposure={palette.exposure} />
         <color attach="background" args={[isDay ? colors.skyDay : colors.sky]} />
         <fog attach="fog" args={[fogColor, 11, 24]} />
-        <CameraRig view={p.view} zoomTo={p.zoomTo} still={p.info.reduce} />
+        <CameraRig view={p.view} zoomTo={p.zoomTo} still={p.info.reduce} bottomInset={p.bottomInset ?? 0} />
 
         {/* Local procedural IBL (no external HDR downloads) switching cleanly between night and day. */}
         <ProceduralEnv isDay={isDay} />
@@ -186,7 +188,17 @@ function ExposureSync({ exposure }: { exposure: number }) {
 
 // Keeps the whole stall (or griddle in Counter View) in frame for any screen shape,
 // nudges the view with the mouse, and pushes in towards whatever was clicked.
-function CameraRig({ view, zoomTo, still }: { view: StallView; zoomTo: THREE.Vector3Like | null; still: boolean }) {
+function CameraRig({
+  view,
+  zoomTo,
+  still,
+  bottomInset,
+}: {
+  view: StallView;
+  zoomTo: THREE.Vector3Like | null;
+  still: boolean;
+  bottomInset: number;
+}) {
   const { camera, size, pointer, scene } = useThree();
   const target = useRef(new THREE.Vector3(...C.target));
   const zoomStart = useRef<number | null>(null);
@@ -196,6 +208,8 @@ function CameraRig({ view, zoomTo, still }: { view: StallView; zoomTo: THREE.Vec
   const scratchDesired = useRef(new THREE.Vector3());
   const scratchClose = useRef(new THREE.Vector3());
   const scratchDesiredLook = useRef(new THREE.Vector3());
+  const scratchFeet = useRef(new THREE.Vector3());
+  const scratchUp = useRef(new THREE.Vector3());
 
   useFrame(({ clock }, dt) => {
     const cam = camera as THREE.PerspectiveCamera;
@@ -224,7 +238,18 @@ function CameraRig({ view, zoomTo, still }: { view: StallView; zoomTo: THREE.Vec
       : isCounter
         ? C.counterFitHalfWidth
         : C.fitHalfWidth;
-    const dist = Math.max(baseDist, half / Math.tan(hfov / 2));
+    let dist = Math.max(baseDist, half / Math.tan(hfov / 2));
+    if (narrow && !isCounter) {
+      // Back off further if needed so the menu board's feet clear the footer bar:
+      // a point's height on screen is a / ((dist - b) * tan(fov/2)) in NDC.
+      const tanV = Math.tan(THREE.MathUtils.degToRad(C.fov / 2));
+      const feet = scratchFeet.current.set(menuBoard.narrow.x, 0, menuBoard.narrow.z + C.narrowFeetClearance).sub(look);
+      const up = scratchUp.current.set(0, 1, 0).addScaledVector(dir, -dir.y).normalize();
+      const a = feet.dot(up);
+      const b = feet.dot(dir);
+      const ndc = -1 + (2 * (bottomInset + C.narrowFooterGapPx)) / size.height;
+      if (a < 0 && ndc < 0) dist = Math.max(dist, b + a / (ndc * tanV));
+    }
 
     if (scene.fog instanceof THREE.Fog) {
       scene.fog.near = dist + 2.5;
