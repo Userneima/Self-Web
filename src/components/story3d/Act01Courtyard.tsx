@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { assetPath } from "@/lib/asset";
 import { BridgeMoon } from "./bridgeProps";
 import { BRIDGES, FLOATING_MEMORIES } from "./config";
+import { liteGlass } from "./phoneLite";
 
 const COURTYARD_URL = assetPath("/models/story-courtyard-s01.glb");
 const ARTIFACTS_URL = assetPath("/models/story-s01-artifacts.glb");
+const ARTIFACTS_DELAY_MS = 1500;
 
 function clamp(v: number, min: number, max: number) {
   return Math.max(min, Math.min(max, v));
@@ -62,7 +64,6 @@ export default function Act01Courtyard({
 }) {
   const { camera, size } = useThree();
   const { scene: courtyardScene } = useGLTF(COURTYARD_URL);
-  const { scene: artifactsScene } = useGLTF(ARTIFACTS_URL);
 
   const skyTex = useMemo(() => makeDuskSkyTexture(), []);
   useEffect(() => () => skyTex?.dispose(), [skyTex]);
@@ -76,27 +77,18 @@ export default function Act01Courtyard({
       const isBulb = child.name.includes("LBulb") || child.name.includes("Headlight");
       mesh.castShadow = !isBulb;
       mesh.receiveShadow = !isBulb;
+      liteGlass(mesh);
     });
     return clone;
   }, [courtyardScene]);
 
-  const artifactClones = useMemo(() => {
-    return FLOATING_MEMORIES.map((mem) => {
-      const src = artifactsScene.getObjectByName(mem.nodeName);
-      if (!src) return new THREE.Group();
-      const clone = src.clone(true);
-      clone.position.set(0, 0, 0);
-      clone.rotation.set(0, 0, 0);
-      clone.scale.setScalar(1);
-      clone.traverse((child) => {
-        const mesh = child as THREE.Mesh;
-        if (!mesh.isMesh) return;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-      });
-      return clone;
-    });
-  }, [artifactsScene]);
+  // The side-story models only show when a charm card is tapped, so they download after the courtyard
+  // is up instead of competing with it for the first paint.
+  const [artifactsWanted, setArtifactsWanted] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setArtifactsWanted(true), ARTIFACTS_DELAY_MS);
+    return () => window.clearTimeout(id);
+  }, []);
 
   const holderRefs = useRef<(THREE.Group | null)[]>([]);
   const steamGroupRef = useRef<THREE.Group>(null);
@@ -360,7 +352,11 @@ export default function Act01Courtyard({
           }}
           position={mem.homePos}
         >
-          <primitive object={artifactClones[idx]} />
+          {artifactsWanted && (
+            <Suspense fallback={null}>
+              <ArtifactModel nodeName={mem.nodeName} />
+            </Suspense>
+          )}
           {mem.hasSteam ? (
             <group ref={steamGroupRef} visible={false}>
               {[0, 1, 2, 3, 4, 5].map((si) => (
@@ -388,4 +384,24 @@ export default function Act01Courtyard({
 }
 
 useGLTF.preload(COURTYARD_URL);
-useGLTF.preload(ARTIFACTS_URL);
+
+function ArtifactModel({ nodeName }: { nodeName: string }) {
+  const { scene } = useGLTF(ARTIFACTS_URL);
+  const model = useMemo(() => {
+    const src = scene.getObjectByName(nodeName);
+    if (!src) return new THREE.Group();
+    const clone = src.clone(true);
+    clone.position.set(0, 0, 0);
+    clone.rotation.set(0, 0, 0);
+    clone.scale.setScalar(1);
+    clone.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      liteGlass(mesh);
+    });
+    return clone;
+  }, [scene, nodeName]);
+  return <primitive object={model} />;
+}

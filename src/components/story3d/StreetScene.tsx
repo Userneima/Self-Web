@@ -1,8 +1,8 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer } from "@react-three/drei";
+import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
 import * as THREE from "three";
 import { colors as stallColors } from "@/components/stall3d/config";
 import Act01Courtyard from "./Act01Courtyard";
@@ -28,6 +28,7 @@ import {
   type StoryCameraKeyframe,
 } from "./config";
 import { flightPose, makeFlightPose } from "./flights";
+import { isPortraitScreen } from "./phoneLite";
 import { ROOM_GRAD, ROOM_HIGHSCHOOL, ROOM_UNDERGRAD, drawSketchTablet, drawVocabApp } from "./rooms";
 
 /** Act 03's own copies: the notebook the Act 02 seam cuts to, and the sketch on the easel that cuts to Act 04. */
@@ -103,6 +104,61 @@ function Carriers({ refs }: { refs: React.MutableRefObject<Partial<Record<Carrie
 const LATER_ROOMS = [ROOM_HIGHSCHOOL, ROOM_UNDERGRAD, ROOM_GRAD];
 const FIRST_ROOM_ACT = 2;
 const CARDS_ACT = STORY_ACTS.length - 1;
+/** Later rooms start downloading this long after the first act is up, not when the visitor nears them. */
+const ROOM_PRELOAD_DELAY_MS = 1500;
+const PHONE_SHADOW_EVERY = 3;
+
+/**
+ * Compiles every shader the film will need before it is needed. Each act hides its group (lights
+ * included) when off screen, so every act switch changes the scene's light count, and three.js then
+ * builds new shader programs for every material on that frame: the hitch at each scene change.
+ * This walks each combination of visible acts the timeline can show, compiles it once, and uploads
+ * all textures, so a switch at scroll time only reuses cached programs.
+ */
+async function warmUpActs(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, cancelled: () => boolean) {
+  const acts = STORY_ACTS.map((_, i) => scene.getObjectByName(`story-act-${i}`) ?? null);
+  const combos = new Map<string, boolean[]>();
+  for (let k = 0; k <= 2000; k++) {
+    const v = STORY_ACTS.map((_, i) => actVisible(i, k / 2000));
+    combos.set(v.join(), v);
+  }
+  for (const v of combos.values()) {
+    if (cancelled()) return;
+    const restore: [THREE.Object3D, boolean][] = [];
+    acts.forEach((g, i) => {
+      if (!g) return;
+      if (v[i]) {
+        g.traverse((o) => {
+          if (!o.visible) {
+            restore.push([o, false]);
+            o.visible = true;
+          }
+        });
+      } else if (g.visible) {
+        restore.push([g, true]);
+        g.visible = false;
+      }
+    });
+    const done = gl.compileAsync(scene, camera);
+    for (const [o, vis] of restore) o.visible = vis;
+    await done;
+    await new Promise((r) => requestAnimationFrame(r));
+  }
+  if (cancelled()) return;
+  const seen = new Set<THREE.Texture>();
+  scene.traverse((o) => {
+    const mat = (o as THREE.Mesh).material;
+    if (!mat) return;
+    for (const m of Array.isArray(mat) ? mat : [mat]) {
+      for (const value of Object.values(m)) {
+        if (value instanceof THREE.Texture && !seen.has(value)) {
+          seen.add(value);
+          gl.initTexture(value);
+        }
+      }
+    }
+  });
+}
 
 const ALLEY_SHOPFRONTS: {
   x: number;
@@ -543,7 +599,7 @@ function CinemaWorld({
   reduce: boolean;
   onReady?: () => void;
 }) {
-  const { camera, scene, size } = useThree();
+  const { camera, scene, size, gl } = useThree();
   // Which acts' sets are drawn: the current act; during a seam, the room on screen at that side of the cut.
   const [shown, setShown] = useState<boolean[]>(() => STORY_ACTS.map((_, i) => i === 0));
   // Furthest act reached so far: later rooms download only once the visitor scrolls near them.
@@ -552,6 +608,7 @@ function CinemaWorld({
   const shownKeyRef = useRef("");
 
   const pointerRef = useRef({ x: 0, y: 0 });
+  const shadowFrameRef = useRef(0);
   const targetPos = useRef(new THREE.Vector3(...STORY_ACTS[0].cameraFrames[0].pos));
   const targetLook = useRef(new THREE.Vector3(...STORY_ACTS[0].cameraFrames[0].look));
   // Smoothed scroll progress (see PROGRESS_DAMPING); the rooms read it too, so their bridge twins swap in step.
@@ -568,6 +625,22 @@ function CinemaWorld({
   useEffect(() => {
     onReady?.();
   }, [onReady]);
+
+  const [roomsWanted, setRoomsWanted] = useState(false);
+  const [roomsLoaded, setRoomsLoaded] = useState(0);
+  const onRoomLoaded = useCallback(() => setRoomsLoaded((n) => n + 1), []);
+  useEffect(() => {
+    const id = window.setTimeout(() => setRoomsWanted(true), ROOM_PRELOAD_DELAY_MS);
+    return () => window.clearTimeout(id);
+  }, []);
+  // Re-run as rooms arrive; programs already built are cache hits, so later runs are cheap.
+  useEffect(() => {
+    let stop = false;
+    void warmUpActs(gl, scene, camera, () => stop);
+    return () => {
+      stop = true;
+    };
+  }, [gl, scene, camera, roomsLoaded]);
 
   useEffect(() => {
     const onPointerMove = (e: PointerEvent) => {
@@ -627,7 +700,8 @@ function CinemaWorld({
       sampleKeyframes(actCfg.cameraFrames, p, targetPos.current, targetLook.current, ACT_ORIGINS[nextAct]);
     }
 
-    if (nextAct !== prevActRef.current) {
+    const actChanged = nextAct !== prevActRef.current;
+    if (actChanged) {
       prevActRef.current = nextAct;
       setReachedAct((r) => Math.max(r, nextAct, hit ? hit.flight.toAct : 0));
     }
@@ -681,7 +755,15 @@ function CinemaWorld({
     // Phones: crop the landscape shot around its subject (see PORTRAIT_FRAME).
     const cam = camera as THREE.PerspectiveCamera;
     const { width: w, height: h } = size;
-    if (w / h < PORTRAIT_FRAME.maxAspect) {
+    const portrait = w / h < PORTRAIT_FRAME.maxAspect;
+    // Phones redraw the shadow maps every PHONE_SHADOW_EVERY frames instead of every frame: the rooms
+    // are still, so only slow drifting props lag a little. Act changes and seams redraw at once.
+    gl.shadowMap.autoUpdate = !portrait;
+    if (portrait) {
+      shadowFrameRef.current += 1;
+      if (hit || actChanged || shadowFrameRef.current % PHONE_SHADOW_EVERY === 0) gl.shadowMap.needsUpdate = true;
+    }
+    if (portrait) {
       const crop = hit ? 1 - pose.near : 1;
       const fullH = h * THREE.MathUtils.lerp(1, PORTRAIT_FRAME.zoom, crop);
       const fullW = fullH * PORTRAIT_FRAME.designAspect;
@@ -755,27 +837,36 @@ function CinemaWorld({
         shadow-mapSize-height={1024}
       />
 
-      <Act01Courtyard progressRef={visualProgressRef} active={shown[0]} reduce={reduce} />
-      <Act02WenzhouRoom active={shown[1]} progressRef={visualProgressRef} reduce={reduce} />
+      <group name="story-act-0">
+        <Act01Courtyard progressRef={visualProgressRef} active={shown[0]} reduce={reduce} />
+      </group>
+      <group name="story-act-1">
+        <Act02WenzhouRoom active={shown[1]} progressRef={visualProgressRef} reduce={reduce} />
+      </group>
       {LATER_ROOMS.map((spec, i) => {
         const actIdx = FIRST_ROOM_ACT + i;
-        if (reachedAct < actIdx - 1) return null;
+        if (!roomsWanted && reachedAct < actIdx - 1) return null;
         return (
-          <Suspense key={spec.url} fallback={null}>
-            <ActRoom
-              spec={spec}
-              active={shown[actIdx]}
-              origin={ACT_ORIGINS[actIdx]}
-              progressRef={visualProgressRef}
-              reduce={reduce}
-            >
-              {spec === ROOM_HIGHSCHOOL && <HighschoolBridges progressRef={visualProgressRef} />}
-            </ActRoom>
-          </Suspense>
+          <group key={spec.url} name={`story-act-${actIdx}`}>
+            <Suspense fallback={null}>
+              <ActRoom
+                spec={spec}
+                active={shown[actIdx]}
+                origin={ACT_ORIGINS[actIdx]}
+                progressRef={visualProgressRef}
+                reduce={reduce}
+                onLoaded={onRoomLoaded}
+              >
+                {spec === ROOM_HIGHSCHOOL && <HighschoolBridges progressRef={visualProgressRef} />}
+              </ActRoom>
+            </Suspense>
+          </group>
         );
       })}
       <Carriers refs={carrierRefs} />
-      <CardsAlley active={shown[CARDS_ACT]} reduce={reduce} />
+      <group name={`story-act-${CARDS_ACT}`}>
+        <CardsAlley active={shown[CARDS_ACT]} reduce={reduce} />
+      </group>
     </>
   );
 }
@@ -791,10 +882,16 @@ export default function StreetScene({
   reduce: boolean;
   onReady?: () => void;
 }) {
+  // Phones render at up to 1.5x pixels instead of 2x (or 3x): less than half the fill work, hard to tell
+  // apart. If frames still run slow, the monitor steps the pixel ratio down towards 1.
+  const [portrait] = useState(isPortraitScreen);
+  const [phoneDpr, setPhoneDpr] = useState(() =>
+    typeof window === "undefined" ? 1 : Math.min(window.devicePixelRatio || 1, 1.5),
+  );
   return (
     <Canvas
       shadows={{ type: THREE.PCFShadowMap }}
-      dpr={[1, 2]}
+      dpr={portrait ? phoneDpr : [1, 2]}
       camera={{
         fov: 34,
         position: STORY_ACTS[0].cameraFrames[0].pos,
@@ -808,6 +905,13 @@ export default function StreetScene({
       }}
       style={{ width: "100%", height: "100%", display: "block" }}
     >
+      {portrait && (
+        <PerformanceMonitor
+          flipflops={3}
+          onDecline={() => setPhoneDpr((d) => Math.max(1, d - 0.25))}
+          onFallback={() => setPhoneDpr(1)}
+        />
+      )}
       <Suspense fallback={null}>
         <CinemaWorld
           progressRef={progressRef}

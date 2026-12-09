@@ -6,6 +6,7 @@ import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { assetPath } from "@/lib/asset";
 import { bridgeTwinVisible, type BridgeKey } from "./config";
+import { liteGlass } from "./phoneLite";
 
 type ScreenAxis = "x" | "-x" | "y" | "-y" | "z" | "-z";
 
@@ -89,6 +90,7 @@ export default function ActRoom({
   origin,
   progressRef,
   reduce,
+  onLoaded,
   children,
 }: {
   spec: RoomSpec;
@@ -98,6 +100,8 @@ export default function ActRoom({
   origin: [number, number, number];
   progressRef: React.MutableRefObject<number>;
   reduce: boolean;
+  /** Called once the room's model has loaded and it is in the scene. */
+  onLoaded?: () => void;
   /** Extra objects placed in the room, e.g. match-cut twins of the previous act's objects. */
   children?: React.ReactNode;
 }) {
@@ -113,6 +117,7 @@ export default function ActRoom({
       if (!mesh.isMesh) return;
       mesh.castShadow = !child.name.startsWith("Glow_");
       mesh.receiveShadow = true;
+      liteGlass(mesh);
       const screen = spec.screens.find((s) => child.name.startsWith(s.mesh));
       if (!screen) return;
       const tex = makeCanvasTexture(screen);
@@ -128,6 +133,9 @@ export default function ActRoom({
   }, [scene, spec]);
 
   useEffect(() => () => textures.forEach((t) => t.dispose()), [textures]);
+  useEffect(() => {
+    onLoaded?.();
+  }, [onLoaded]);
 
   const lightRefs = useRef<(THREE.PointLight | null)[]>([]);
   useFrame(({ clock }) => {

@@ -1357,7 +1357,7 @@ export default function Story() {
           aria-label={t({ zh: "继续浏览", en: "Continue reading" })}
           className="print-hide mt-20 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-8 text-[13.5px] text-[#d5c8b5]"
         >
-          <Link href="/" className="link-draw hover:text-[#faf6ee]">
+          <Link href="/" prefetch={false} className="link-draw hover:text-[#faf6ee]">
             {t({ zh: "← 回到摊子", en: "← Stall" })}
           </Link>
           {is3D && (
@@ -1986,7 +1986,7 @@ export default function Story() {
       aria-label={t({ zh: "页面导航", en: "Breadcrumb" })}
       className="flex items-center gap-2 text-[13.5px] text-[#e5dccb]/90 transition-colors"
     >
-      <Link href="/" className="link-draw hover:text-[#faf6ee]">
+      <Link href="/" prefetch={false} className="link-draw hover:text-[#faf6ee]">
         {t({ zh: "← 回到摊子", en: "← Stall" })}
       </Link>
       <span aria-hidden className="text-[#f2ede4]/35">
