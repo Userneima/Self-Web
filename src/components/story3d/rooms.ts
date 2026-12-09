@@ -92,7 +92,7 @@ export function drawSketchTablet(ctx: CanvasRenderingContext2D, w: number, h: nu
   }
 }
 
-function drawVocabApp(ctx: CanvasRenderingContext2D, w: number, h: number) {
+export function drawVocabApp(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillStyle = "#f6f4ef";
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = "#2f5a8f";
@@ -151,8 +151,8 @@ export const ROOM_UNDERGRAD: RoomSpec = {
     { pos: [0.0, 2.6, 1.4], color: "#9aa6c8", intensity: 0.8, distance: 6 },
   ],
   screens: [
-    { mesh: "Screen_UG_Tablet", u: "x", v: "-z", px: [400, 600], draw: drawSketchTablet },
-    { mesh: "Screen_UG_Laptop", u: "-z", v: "y", px: [600, 380], draw: drawVocabApp },
+    { mesh: "Screen_UG_Tablet", u: "x", v: "-z", px: [400, 600], draw: drawSketchTablet, bridge: "sketchTablet" },
+    { mesh: "Screen_UG_Laptop", u: "-z", v: "y", px: [600, 380], draw: drawVocabApp, bridge: "laptopDorm" },
     { mesh: "Screen_UG_Calendar", u: "-z", v: "y", px: [320, 420], draw: drawCountdown },
   ],
 };
@@ -173,7 +173,7 @@ export const ROOM_GRAD: RoomSpec = {
   screens: [
     { mesh: "Screen_GR_MonA", u: "x", v: "y", px: [768, 460], draw: drawTerminal(7, "#79c0ff") },
     { mesh: "Screen_GR_MonB", u: "x", v: "y", px: [768, 460], draw: drawTerminal(19, "#7ee787") },
-    // Same vocabulary app as the dorm laptop: Act 05 opens on it (match cut).
-    { mesh: "Screen_GR_Laptop", u: "x", v: "y", px: [600, 380], draw: drawVocabApp },
+    // The vocabulary app carried from the dorm laptop lands here; Act 05 opens on it.
+    { mesh: "Screen_GR_Laptop", u: "x", v: "y", px: [600, 380], draw: drawVocabApp, bridge: "laptopGrad" },
   ],
 };

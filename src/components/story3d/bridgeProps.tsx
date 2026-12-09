@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { forwardRef, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { BRIDGE_MOON_RADIUS, type BridgeSurface } from "./config";
 
@@ -79,25 +79,34 @@ function makeMoonHaloTexture(): THREE.CanvasTexture | null {
   return tex;
 }
 
-/** Moon disc with its halo, facing +z. */
-export function BridgeMoon({ center, haloSize }: { center: readonly number[]; haloSize: number }) {
+/** Moon disc with its halo, facing +z. `overlay` draws it over everything (the carried copy flies through walls). */
+export function BridgeMoon({
+  center,
+  haloSize,
+  overlay = false,
+}: {
+  center: readonly number[];
+  haloSize: number;
+  overlay?: boolean;
+}) {
   const haloTex = useMemo(() => makeMoonHaloTexture(), []);
   useEffect(() => () => haloTex?.dispose(), [haloTex]);
   return (
     <group position={[center[0], center[1], center[2]]}>
-      <mesh position={[0, 0, -0.005]}>
+      <mesh position={[0, 0, -0.005]} renderOrder={overlay ? 20 : 0}>
         <planeGeometry args={[haloSize, haloSize]} />
         <meshBasicMaterial
           map={haloTex ?? undefined}
           transparent
           depthWrite={false}
+          depthTest={!overlay}
           blending={THREE.AdditiveBlending}
           fog={false}
         />
       </mesh>
-      <mesh>
+      <mesh renderOrder={overlay ? 21 : 0}>
         <circleGeometry args={[BRIDGE_MOON_RADIUS, 40]} />
-        <meshBasicMaterial color="#e8eefa" toneMapped={false} fog={false} />
+        <meshBasicMaterial color="#e8eefa" toneMapped={false} fog={false} depthTest={!overlay} />
       </mesh>
     </group>
   );
@@ -126,18 +135,7 @@ export function OpenNotebook() {
   );
 }
 
-/** A flat picture lying on a bridge surface, drawn once into a canvas texture. */
-export function BridgeSheet({
-  surface,
-  size,
-  px,
-  draw,
-}: {
-  surface: BridgeSurface;
-  size: [number, number];
-  px: [number, number];
-  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
-}) {
+function useSheetTexture(px: [number, number], draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) {
   const tex = useMemo(() => {
     if (typeof document === "undefined") return null;
     const canvas = document.createElement("canvas");
@@ -150,6 +148,41 @@ export function BridgeSheet({
     return t;
   }, [px, draw]);
   useEffect(() => () => tex?.dispose(), [tex]);
+  return tex;
+}
+
+/** A flat picture in its own xy plane facing +z (the carried copy, placed by its parent group). */
+export function Sheet({
+  size,
+  px,
+  draw,
+}: {
+  size: [number, number];
+  px: [number, number];
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
+}) {
+  const tex = useSheetTexture(px, draw);
+  return (
+    <mesh>
+      <planeGeometry args={size} />
+      <meshBasicMaterial map={tex ?? undefined} side={THREE.DoubleSide} />
+    </mesh>
+  );
+}
+
+/** A flat picture lying on a bridge surface, drawn once into a canvas texture. */
+export const BridgeSheet = forwardRef<THREE.Mesh, {
+  surface: BridgeSurface;
+  size: [number, number];
+  px: [number, number];
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
+}>(function BridgeSheet({
+  surface,
+  size,
+  px,
+  draw,
+}, ref) {
+  const tex = useSheetTexture(px, draw);
 
   const quaternion = useMemo(() => {
     const n = new THREE.Vector3(...surface.normal).normalize();
@@ -159,9 +192,9 @@ export function BridgeSheet({
   }, [surface]);
 
   return (
-    <mesh position={surface.center} quaternion={quaternion}>
+    <mesh ref={ref} position={surface.center} quaternion={quaternion}>
       <planeGeometry args={size} />
       <meshBasicMaterial map={tex ?? undefined} />
     </mesh>
   );
-}
+});

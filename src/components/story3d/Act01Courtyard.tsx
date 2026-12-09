@@ -270,7 +270,7 @@ export default function Act01Courtyard({
         />
       </mesh>
 
-      {/* Moon in the workshop window: the twin of the moon outside the Wenzhou window (match cut).
+      {/* Moon in the workshop window: the camera rides it to the moon outside the Wenzhou window.
           A night-sky panel just inside the left window's glass makes the moon read as outside. */}
       <mesh position={[BRIDGES.moonCourtyard.center[0], 4.3, BRIDGES.moonCourtyard.center[2] - 0.02]}>
         <planeGeometry args={[3.08, 0.94]} />

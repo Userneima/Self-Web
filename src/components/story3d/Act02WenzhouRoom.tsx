@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { BridgeMoon, OpenNotebook } from "./bridgeProps";
-import { BRIDGES } from "./config";
+import { ACT_ORIGINS, BRIDGES, bridgeTwinVisible } from "./config";
 
 type RainDrop = {
   x: number;
@@ -182,12 +182,16 @@ function makeShaftFadeTexture(): THREE.CanvasTexture | null {
  */
 export default function Act02WenzhouRoom({
   active,
+  progressRef,
   reduce,
 }: {
+  /** Drawn this frame: its own act, or one end of a flight in progress. */
   active: boolean;
+  progressRef: React.MutableRefObject<number>;
   reduce: boolean;
 }) {
   const rainGeoRef = useRef<THREE.BufferGeometry>(null);
+  const notebookRef = useRef<THREE.Group>(null);
   const dustRef = useRef<THREE.Points>(null);
 
   const wallTex = useMemo(() => makeDampPlasterTexture(), []);
@@ -243,7 +247,9 @@ export default function Act02WenzhouRoom({
   }, [dustGeo]);
 
   useFrame((state, delta) => {
-    if (!active || reduce) return;
+    if (!active) return;
+    if (notebookRef.current) notebookRef.current.visible = bridgeTwinVisible("notebookWenzhou", progressRef.current);
+    if (reduce) return;
     const dt = Math.min(0.05, delta);
 
     if (rainGeoRef.current) {
@@ -274,7 +280,7 @@ export default function Act02WenzhouRoom({
   });
 
   return (
-    <group visible={active}>
+    <group visible={active} position={ACT_ORIGINS[1]}>
       {/* Lighting strictly gated by `active` so zero bleed occurs in other acts */}
       <pointLight
         position={[-0.95, 1.85, -2.55]}
@@ -572,8 +578,8 @@ export default function Act02WenzhouRoom({
           </mesh>
         ))}
 
-        {/* Open ruled notebook: Act 03 opens on the same notebook (match cut) */}
-        <group position={[-0.08, 0.764, 0.06]} rotation={[0, -0.14, 0]}>
+        {/* Open ruled notebook: it flies to the high-school desk, where Act 03 opens on it */}
+        <group ref={notebookRef} position={[-0.08, 0.764, 0.06]} rotation={[0, -0.14, 0]}>
           <OpenNotebook />
         </group>
 

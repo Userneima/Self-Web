@@ -8,27 +8,41 @@ import { colors as stallColors } from "@/components/stall3d/config";
 import Act01Courtyard from "./Act01Courtyard";
 import Act02WenzhouRoom from "./Act02WenzhouRoom";
 import ActRoom from "./ActRoom";
-import { BridgeSheet, OpenNotebook } from "./bridgeProps";
+import { BridgeMoon, BridgeSheet, OpenNotebook, Sheet } from "./bridgeProps";
 import {
+  ACT_ORIGINS,
   BRIDGES,
+  BRIDGE_APP_SIZE,
   BRIDGE_SKETCH_SIZE,
-  MATCH_CUT_DISSOLVE_MS,
   STORY_ACTS,
   TIMELINE_CAMERA_FRAMES,
   actIndexAt,
+  actVisible,
+  bridgeTwinVisible,
+  flightAt,
+  type BridgeKey,
   type StoryCameraKeyframe,
 } from "./config";
-import { ROOM_GRAD, ROOM_HIGHSCHOOL, ROOM_UNDERGRAD, drawSketchTablet } from "./rooms";
+import { flightPose, makeFlightPose, smoothstep as easeStep } from "./flights";
+import { ROOM_GRAD, ROOM_HIGHSCHOOL, ROOM_UNDERGRAD, drawSketchTablet, drawVocabApp } from "./rooms";
 
-/** Act 03's twins: the notebook Act 02 ends on, and the sketch Act 04 opens on (as the easel's drawing). */
-function HighschoolBridges() {
+/** Act 03's own copies: the notebook that lands from Act 02, and the sketch on the easel that flies to Act 04. */
+function HighschoolBridges({ progressRef }: { progressRef: React.MutableRefObject<number> }) {
   const nb = BRIDGES.notebookHighschool.center;
+  const notebookRef = useRef<THREE.Group>(null);
+  const sketchRef = useRef<THREE.Mesh>(null);
+  useFrame(() => {
+    const p = progressRef.current;
+    if (notebookRef.current) notebookRef.current.visible = bridgeTwinVisible("notebookHighschool", p);
+    if (sketchRef.current) sketchRef.current.visible = bridgeTwinVisible("sketchEasel", p);
+  });
   return (
     <>
-      <group position={[nb[0], 0.764, nb[2]]} rotation={[0, -0.06, 0]}>
+      <group ref={notebookRef} position={[nb[0], 0.764, nb[2]]} rotation={[0, -0.06, 0]}>
         <OpenNotebook />
       </group>
       <BridgeSheet
+        ref={sketchRef}
         surface={BRIDGES.sketchEasel}
         size={[BRIDGE_SKETCH_SIZE[0] * 2, BRIDGE_SKETCH_SIZE[1] * 2]}
         px={SKETCH_PX}
@@ -38,6 +52,48 @@ function HighschoolBridges() {
   );
 }
 const SKETCH_PX: [number, number] = [400, 600];
+const APP_PX: [number, number] = [600, 380];
+
+type CarrierKind = "moon" | "notebook" | "sketch" | "app";
+const CARRIER_OF: Record<BridgeKey, CarrierKind> = {
+  moonCourtyard: "moon",
+  moonWenzhou: "moon",
+  notebookWenzhou: "notebook",
+  notebookHighschool: "notebook",
+  sketchEasel: "sketch",
+  sketchTablet: "sketch",
+  laptopDorm: "app",
+  laptopGrad: "app",
+};
+
+/**
+ * The copies that travel between rooms. Each group's frame matches a bridge surface (picture in local xy,
+ * facing +z); CinemaWorld places the one in flight every frame and hides the rest.
+ */
+function Carriers({ refs }: { refs: React.MutableRefObject<Partial<Record<CarrierKind, THREE.Group | null>>> }) {
+  const set = (k: CarrierKind) => (el: THREE.Group | null) => {
+    refs.current[k] = el;
+  };
+  return (
+    <>
+      <group ref={set("moon")} visible={false}>
+        <BridgeMoon center={[0, 0, 0]} haloSize={1.0} overlay />
+      </group>
+      <group ref={set("notebook")} visible={false}>
+        {/* OpenNotebook lies in its xz plane with the page top 9 mm above its origin. */}
+        <group rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -0.009]}>
+          <OpenNotebook />
+        </group>
+      </group>
+      <group ref={set("sketch")} visible={false}>
+        <Sheet size={BRIDGE_SKETCH_SIZE} px={SKETCH_PX} draw={drawSketchTablet} />
+      </group>
+      <group ref={set("app")} visible={false}>
+        <Sheet size={BRIDGE_APP_SIZE} px={APP_PX} draw={drawVocabApp} />
+      </group>
+    </>
+  );
+}
 
 const LATER_ROOMS = [ROOM_HIGHSCHOOL, ROOM_UNDERGRAD, ROOM_GRAD];
 const FIRST_ROOM_ACT = 2;
@@ -79,6 +135,22 @@ function smoothstep(t: number) {
 }
 
 function sampleKeyframes(
+  frames: StoryCameraKeyframe[],
+  p: number,
+  outPos: THREE.Vector3,
+  outLook: THREE.Vector3,
+  origin: readonly number[] = [0, 0, 0],
+) {
+  sampleLocalKeyframes(frames, p, outPos, outLook);
+  outPos.x += origin[0];
+  outPos.y += origin[1];
+  outPos.z += origin[2];
+  outLook.x += origin[0];
+  outLook.y += origin[1];
+  outLook.z += origin[2];
+}
+
+function sampleLocalKeyframes(
   frames: StoryCameraKeyframe[],
   p: number,
   outPos: THREE.Vector3,
@@ -412,6 +484,10 @@ function CardsAlley({ active, reduce }: { active: boolean; reduce: boolean }) {
   );
 }
 
+const SUN_OFFSET = new THREE.Vector3(-6, 12, 4);
+/** A camera target this far from the camera when the act changes is a jump (nav dots, charm cards), not a flight. */
+const SNAP_DISTANCE = 2.5;
+
 function CinemaWorld({
   progressRef,
   timelineProgressRef,
@@ -423,44 +499,28 @@ function CinemaWorld({
   reduce: boolean;
   onReady?: () => void;
 }) {
-  const { camera, scene, gl } = useThree();
-  const [activeAct, setActiveAct] = useState(0);
+  const { camera, scene } = useThree();
+  // Which acts' sets are drawn: the current act, plus both ends of a flight in progress.
+  const [shown, setShown] = useState<boolean[]>(() => STORY_ACTS.map((_, i) => i === 0));
   // Furthest act reached so far: later rooms download only once the visitor scrolls near them.
   const [reachedAct, setReachedAct] = useState(0);
   const prevActRef = useRef(0);
+  const shownKeyRef = useRef("");
 
   const pointerRef = useRef({ x: 0, y: 0 });
   const targetPos = useRef(new THREE.Vector3(...STORY_ACTS[0].cameraFrames[0].pos));
   const targetLook = useRef(new THREE.Vector3(...STORY_ACTS[0].cameraFrames[0].look));
   const currentLook = useRef(new THREE.Vector3(...STORY_ACTS[0].cameraFrames[0].look));
+  const pose = useMemo(() => makeFlightPose(), []);
+  const carrierRefs = useRef<Partial<Record<CarrierKind, THREE.Group | null>>>({});
+  const sunRef = useRef<THREE.DirectionalLight>(null);
+  const colorA = useMemo(() => new THREE.Color(), []);
+  const colorB = useMemo(() => new THREE.Color(), []);
+  const sunAt = useMemo(() => new THREE.Vector3(), []);
 
   useEffect(() => {
     onReady?.();
   }, [onReady]);
-
-  // Match-cut dissolve: a 2D canvas laid over the WebGL one holds the last frame of the outgoing act
-  // and fades out over the first frames of the incoming one.
-  const dissolveRef = useRef<HTMLCanvasElement | null>(null);
-  useEffect(() => {
-    const parent = gl.domElement.parentElement;
-    if (!parent) return;
-    const overlay = document.createElement("canvas");
-    overlay.setAttribute("aria-hidden", "true");
-    Object.assign(overlay.style, {
-      position: "absolute",
-      inset: "0",
-      width: "100%",
-      height: "100%",
-      pointerEvents: "none",
-      opacity: "0",
-    });
-    parent.appendChild(overlay);
-    dissolveRef.current = overlay;
-    return () => {
-      overlay.remove();
-      dissolveRef.current = null;
-    };
-  }, [gl]);
 
   useEffect(() => {
     const onPointerMove = (e: PointerEvent) => {
@@ -477,59 +537,90 @@ function CinemaWorld({
     const tlP = clamp(timelineProgressRef.current, 0, 1);
     const nextAct = actIndexAt(p);
     const actCfg = STORY_ACTS[nextAct];
+    const hit = flightAt(p);
 
-    if (nextAct !== prevActRef.current) {
-      // The story cards keep their dark cut (STORY_CUTS); every chapter seam dissolves instead.
-      const overlay = dissolveRef.current;
-      if (overlay && nextAct !== CARDS_ACT && prevActRef.current !== CARDS_ACT) {
-        // Render the outgoing act once more and copy it before the drawing buffer is cleared.
-        gl.render(scene, camera);
-        const src = gl.domElement;
-        overlay.width = src.width;
-        overlay.height = src.height;
-        overlay.getContext("2d")?.drawImage(src, 0, 0);
-        overlay.style.transition = "none";
-        overlay.style.opacity = "1";
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            overlay.style.transition = `opacity ${MATCH_CUT_DISSOLVE_MS}ms ease-out`;
-            overlay.style.opacity = "0";
-          }),
-        );
+    const nowShown = STORY_ACTS.map((_, i) => actVisible(i, p));
+    const shownKey = nowShown.join();
+    if (shownKey !== shownKeyRef.current) {
+      shownKeyRef.current = shownKey;
+      setShown(nowShown);
+    }
+
+    // Camera target: riding the carried object during a flight, else the act's own keyframes.
+    for (const k of Object.keys(carrierRefs.current) as CarrierKind[]) {
+      const g = carrierRefs.current[k];
+      if (g) g.visible = false;
+    }
+    if (hit) {
+      flightPose(hit.flight, hit.t, pose);
+      targetPos.current.copy(pose.camPos);
+      targetLook.current.copy(pose.camLook);
+      const g = carrierRefs.current[CARRIER_OF[hit.flight.a]];
+      if (g) {
+        g.visible = true;
+        g.position.copy(pose.carrierPos);
+        g.quaternion.copy(pose.carrierQuat);
+        g.scale.setScalar(pose.carrierScale);
       }
-      prevActRef.current = nextAct;
-      setActiveAct(nextAct);
-      setReachedAct((r) => Math.max(r, nextAct));
-
-      // Snap the camera at the seam so it never flies across empty space
-      if (nextAct === CARDS_ACT && tlP > 0.001) {
-        sampleKeyframes(TIMELINE_CAMERA_FRAMES, tlP, targetPos.current, targetLook.current);
-      } else {
-        sampleKeyframes(actCfg.cameraFrames, p, targetPos.current, targetLook.current);
-      }
-      camera.position.copy(targetPos.current);
-      currentLook.current.copy(targetLook.current);
-      camera.lookAt(currentLook.current);
-    }
-
-    if (scene.background instanceof THREE.Color) {
-      scene.background.set(actCfg.mood.bg);
-    }
-    if (scene.fog instanceof THREE.Fog) {
-      scene.fog.color.set(actCfg.mood.fogColor);
-      scene.fog.near = actCfg.mood.fogNear;
-      scene.fog.far = actCfg.mood.fogFar;
-    }
-
-    if (nextAct === CARDS_ACT && tlP > 0.001) {
+    } else if (nextAct === CARDS_ACT && tlP > 0.001) {
       sampleKeyframes(TIMELINE_CAMERA_FRAMES, tlP, targetPos.current, targetLook.current);
     } else {
-      sampleKeyframes(actCfg.cameraFrames, p, targetPos.current, targetLook.current);
+      sampleKeyframes(actCfg.cameraFrames, p, targetPos.current, targetLook.current, ACT_ORIGINS[nextAct]);
+    }
+
+    if (nextAct !== prevActRef.current) {
+      prevActRef.current = nextAct;
+      setReachedAct((r) => Math.max(r, nextAct, hit ? hit.flight.toAct : 0));
+      // Scrolling into the next act arrives by flight; a jump from the nav or a charm card snaps instead.
+      if (camera.position.distanceTo(targetPos.current) > SNAP_DISTANCE) {
+        camera.position.copy(targetPos.current);
+        currentLook.current.copy(targetLook.current);
+        camera.lookAt(currentLook.current);
+      }
+    }
+
+    // Sky, fog and the shared sun: blend across a flight from the outgoing act's to the incoming act's.
+    if (hit) {
+      const from = STORY_ACTS[hit.flight.fromAct].mood;
+      const to = STORY_ACTS[hit.flight.toAct].mood;
+      const e = easeStep(hit.t);
+      // Fog lifts mid-flight so the rooms read as lit boxes in the night.
+      const lift = Math.sin(Math.PI * hit.t);
+      if (scene.background instanceof THREE.Color) {
+        scene.background.copy(colorA.set(hit.flight.bgFrom ?? from.bg)).lerp(colorB.set(to.bg), e);
+      }
+      if (scene.fog instanceof THREE.Fog) {
+        scene.fog.color.copy(colorA.set(hit.flight.bgFrom ?? from.fogColor)).lerp(colorB.set(to.fogColor), e);
+        scene.fog.near = THREE.MathUtils.lerp(from.fogNear, to.fogNear, e) + lift * 18;
+        scene.fog.far = THREE.MathUtils.lerp(from.fogFar, to.fogFar, e) + lift * 45;
+      }
+      const oa = ACT_ORIGINS[hit.flight.fromAct];
+      const ob = ACT_ORIGINS[hit.flight.toAct];
+      sunAt.set(
+        THREE.MathUtils.lerp(oa[0], ob[0], e),
+        THREE.MathUtils.lerp(oa[1], ob[1], e),
+        THREE.MathUtils.lerp(oa[2], ob[2], e),
+      );
+    } else {
+      if (scene.background instanceof THREE.Color) scene.background.set(actCfg.mood.bg);
+      if (scene.fog instanceof THREE.Fog) {
+        scene.fog.color.set(actCfg.mood.fogColor);
+        scene.fog.near = actCfg.mood.fogNear;
+        scene.fog.far = actCfg.mood.fogFar;
+      }
+      sunAt.set(...ACT_ORIGINS[nextAct]);
+    }
+    const sun = sunRef.current;
+    if (sun) {
+      // Each room was lit with this light over it at the origin; keep it over whichever room is in view.
+      sun.position.copy(sunAt).add(SUN_OFFSET);
+      sun.target.position.copy(sunAt);
+      sun.target.updateMatrixWorld();
     }
 
     if (!reduce) {
       const elapsed = clock.elapsedTime;
-      // Sway less the closer the camera is to what it looks at, so match-cut close-ups stay still.
+      // Sway less the closer the camera is to what it looks at, so close-ups on carried objects stay still.
       const sway = clamp(targetPos.current.distanceTo(targetLook.current) / 2.5, 0.08, 1);
       const driftX = Math.sin(elapsed * 0.42) * 0.015;
       const driftY = Math.cos(elapsed * 0.34) * 0.012;
@@ -596,6 +687,7 @@ function CinemaWorld({
       <ambientLight intensity={0.28} color="#8490ba" />
       <hemisphereLight args={["#586ba4", "#22171e", 0.6]} />
       <directionalLight
+        ref={sunRef}
         position={[-6, 12, 4]}
         intensity={0.75}
         color="#bfd2ff"
@@ -604,20 +696,27 @@ function CinemaWorld({
         shadow-mapSize-height={1024}
       />
 
-      <Act01Courtyard progressRef={progressRef} active={activeAct === 0} reduce={reduce} />
-      <Act02WenzhouRoom active={activeAct === 1} reduce={reduce} />
+      <Act01Courtyard progressRef={progressRef} active={shown[0]} reduce={reduce} />
+      <Act02WenzhouRoom active={shown[1]} progressRef={progressRef} reduce={reduce} />
       {LATER_ROOMS.map((spec, i) => {
         const actIdx = FIRST_ROOM_ACT + i;
         if (reachedAct < actIdx - 1) return null;
         return (
           <Suspense key={spec.url} fallback={null}>
-            <ActRoom spec={spec} active={activeAct === actIdx} reduce={reduce}>
-              {spec === ROOM_HIGHSCHOOL && <HighschoolBridges />}
+            <ActRoom
+              spec={spec}
+              active={shown[actIdx]}
+              origin={ACT_ORIGINS[actIdx]}
+              progressRef={progressRef}
+              reduce={reduce}
+            >
+              {spec === ROOM_HIGHSCHOOL && <HighschoolBridges progressRef={progressRef} />}
             </ActRoom>
           </Suspense>
         );
       })}
-      <CardsAlley active={activeAct === CARDS_ACT} reduce={reduce} />
+      <Carriers refs={carrierRefs} />
+      <CardsAlley active={shown[CARDS_ACT]} reduce={reduce} />
     </>
   );
 }

@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { assetPath } from "@/lib/asset";
+import { bridgeTwinVisible, type BridgeKey } from "./config";
 
 type ScreenAxis = "x" | "-x" | "y" | "-y" | "z" | "-z";
 
@@ -16,6 +17,8 @@ export type RoomScreen = {
   v: ScreenAxis;
   draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
   px: [number, number];
+  /** This screen shows a carried object: hidden while its copy is in flight (see bridgeTwinVisible). */
+  bridge?: BridgeKey;
 };
 
 export type RoomLight = {
@@ -83,21 +86,28 @@ function makeCanvasTexture(screen: RoomScreen): THREE.CanvasTexture | null {
 export default function ActRoom({
   spec,
   active,
+  origin,
+  progressRef,
   reduce,
   children,
 }: {
   spec: RoomSpec;
+  /** Drawn this frame: its own act, or one end of a flight in progress. */
   active: boolean;
+  /** Where the room sits in the shared world. */
+  origin: [number, number, number];
+  progressRef: React.MutableRefObject<number>;
   reduce: boolean;
   /** Extra objects placed in the room, e.g. match-cut twins of the previous act's objects. */
   children?: React.ReactNode;
 }) {
   const { scene } = useGLTF(assetPath(spec.url));
 
-  const { room, textures } = useMemo(() => {
+  const { room, textures, bridgeMeshes } = useMemo(() => {
     const src = scene.getObjectByName(spec.root) ?? scene;
     const clone = src.clone(true);
     const made: THREE.Texture[] = [];
+    const bridged: { mesh: THREE.Object3D; key: BridgeKey }[] = [];
     clone.traverse((child) => {
       const mesh = child as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -112,15 +122,18 @@ export default function ActRoom({
       mesh.material = new THREE.MeshBasicMaterial({ map: tex });
       mesh.castShadow = false;
       made.push(tex);
+      if (screen.bridge) bridged.push({ mesh, key: screen.bridge });
     });
-    return { room: clone, textures: made };
+    return { room: clone, textures: made, bridgeMeshes: bridged };
   }, [scene, spec]);
 
   useEffect(() => () => textures.forEach((t) => t.dispose()), [textures]);
 
   const lightRefs = useRef<(THREE.PointLight | null)[]>([]);
   useFrame(({ clock }) => {
-    if (!active || reduce) return;
+    if (!active) return;
+    for (const b of bridgeMeshes) b.mesh.visible = bridgeTwinVisible(b.key, progressRef.current);
+    if (reduce) return;
     const t = clock.elapsedTime;
     spec.lights.forEach((l, i) => {
       const ref = lightRefs.current[i];
@@ -130,7 +143,7 @@ export default function ActRoom({
   });
 
   return (
-    <group visible={active}>
+    <group visible={active} position={origin}>
       <primitive object={room} />
       {children}
       {spec.lights.map((l, i) => (
