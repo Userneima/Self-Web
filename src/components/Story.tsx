@@ -173,7 +173,6 @@ export default function Story() {
   const reduce = useReducedMotion();
 
   const [webgl, setWebgl] = useState<boolean | null>(null);
-  const [isWide, setIsWide] = useState(false);
   const [sceneFailed, setSceneFailed] = useState(false);
 
   const [hoverId, setHoverId] = useState<string | null>(null);
@@ -231,10 +230,6 @@ export default function Story() {
 
   useEffect(() => {
     setWebgl(hasWebGL());
-    const mq = window.matchMedia("(min-width: 768px)");
-    const updateWide = () => setIsWide(mq.matches);
-    updateWide();
-    mq.addEventListener("change", updateWide);
 
     const host = window.location.hostname;
     const local = host === "127.0.0.1" || host === "localhost";
@@ -247,15 +242,13 @@ export default function Story() {
         if (loaded) setDraft(loaded);
       });
     }
-
-    return () => mq.removeEventListener("change", updateWide);
   }, []);
 
-  const isDesktop3D = webgl === true && isWide && !reduce && !sceneFailed;
+  const is3D = webgl === true && !reduce && !sceneFailed;
   const { focus: sceneFocusState, reset: resetSceneFocus } = sceneFocus;
   useEffect(() => {
-    if (!isDesktop3D && sceneFocusState) resetSceneFocus();
-  }, [isDesktop3D, sceneFocusState, resetSceneFocus]);
+    if (!is3D && sceneFocusState) resetSceneFocus();
+  }, [is3D, sceneFocusState, resetSceneFocus]);
   const openId = pinnedId ?? hoverId ?? focusId;
   const activeEditMode = isLocalhost && editMode;
   const langDraft = draft[lang];
@@ -698,7 +691,7 @@ export default function Story() {
 
   // Inertial scroll loop: runs only while catching up to scroll target, then idles cleanly
   useEffect(() => {
-    if (!isDesktop3D) {
+    if (!is3D) {
       const onScrollFallback = () => updateReadingHighlight();
       updateReadingHighlight();
       window.addEventListener("scroll", onScrollFallback, { passive: true });
@@ -796,7 +789,7 @@ export default function Story() {
       window.removeEventListener("scroll", scheduleTick);
       window.removeEventListener("resize", scheduleTick);
     };
-  }, [isDesktop3D, reduce, applyCinemaOverlays, updateReadingHighlight]);
+  }, [is3D, reduce, applyCinemaOverlays, updateReadingHighlight]);
 
   const scrollToTrackProgress = useCallback((pTarget: number) => {
     const track = trackRef.current;
@@ -994,18 +987,18 @@ export default function Story() {
       id="story-timeline"
       ref={timelineRef}
       style={{
-        background: isDesktop3D
+        background: is3D
           ? "linear-gradient(to bottom, rgba(10,8,18,0.08) 0%, rgba(10,8,18,0.24) 100%)"
           : "radial-gradient(ellipse at 50% 18%, rgba(217,163,91,0.18) 0%, rgba(110,92,180,0.14) 38%, rgba(16,12,28,0) 70%), linear-gradient(to bottom, #1b1430 0%, #141026 50%, #110d20 100%)",
       }}
       className={
         "relative z-10 overflow-hidden text-[#f2ede4] transition-opacity duration-300 " +
         (sceneFocus.focus ? "pointer-events-none opacity-0 " : "") +
-        (isDesktop3D ? "bg-transparent pt-12 " : "pt-24 ") +
+        (is3D ? "bg-transparent pt-12 " : "pt-24 ") +
         (activeEditMode ? "pb-40" : "pb-28")
       }
     >
-      {!isDesktop3D && (
+      {!is3D && (
         <>
           <div
             aria-hidden
@@ -1027,7 +1020,7 @@ export default function Story() {
       )}
 
       <div className="relative mx-auto max-w-[1040px] px-5 sm:px-6 md:px-10">
-        {!isDesktop3D && (
+        {!is3D && (
           <header className="mb-12 border-b border-white/10 pb-8 text-left">
             {activeEditMode ? (
               <div className="space-y-3 rounded-2xl border border-[#e7b97c]/35 bg-[#161124] p-5">
@@ -1272,7 +1265,7 @@ export default function Story() {
                               data-accessory-card={acc.id}
                               onClick={() => {
                                 const scenes = ACCESSORY_SCENES[acc.id];
-                                if (isDesktop3D && scenes) {
+                                if (is3D && scenes) {
                                   void sceneFocus.open(acc.id, scenes);
                                 } else {
                                   setReaderTarget({
@@ -1367,7 +1360,7 @@ export default function Story() {
           <Link href="/" className="link-draw hover:text-[#faf6ee]">
             {t({ zh: "← 回到摊子", en: "← Stall" })}
           </Link>
-          {isDesktop3D && (
+          {is3D && (
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
@@ -2034,7 +2027,7 @@ export default function Story() {
     </header>
   );
 
-  if (!isDesktop3D) {
+  if (!is3D) {
     return (
       <div className="min-h-screen overflow-x-clip bg-[#0c0a16] text-[#f2ede4]">
         {topHeader}

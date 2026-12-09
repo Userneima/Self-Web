@@ -17,6 +17,7 @@ import {
   FLIGHT_CUT,
   FLOATING_MEMORIES,
   MEMORY_SKIP,
+  PORTRAIT_FRAME,
   STORY_ACTS,
   TIMELINE_CAMERA_FRAMES,
   actIndexAt,
@@ -542,7 +543,7 @@ function CinemaWorld({
   reduce: boolean;
   onReady?: () => void;
 }) {
-  const { camera, scene } = useThree();
+  const { camera, scene, size } = useThree();
   // Which acts' sets are drawn: the current act; during a seam, the room on screen at that side of the cut.
   const [shown, setShown] = useState<boolean[]>(() => STORY_ACTS.map((_, i) => i === 0));
   // Furthest act reached so far: later rooms download only once the visitor scrolls near them.
@@ -676,6 +677,23 @@ function CinemaWorld({
     swayRef.current.lerp(swayTarget, reduce ? 1 : 1 - Math.exp(-4 * dt));
     camera.position.copy(targetPos.current).add(swayRef.current);
     camera.lookAt(targetLook.current);
+
+    // Phones: crop the landscape shot around its subject (see PORTRAIT_FRAME).
+    const cam = camera as THREE.PerspectiveCamera;
+    const { width: w, height: h } = size;
+    if (w / h < PORTRAIT_FRAME.maxAspect) {
+      const crop = hit ? 1 - pose.near : 1;
+      const fullH = h * THREE.MathUtils.lerp(1, PORTRAIT_FRAME.zoom, crop);
+      const fullW = fullH * PORTRAIT_FRAME.designAspect;
+      const x = fullW * (0.5 + (PORTRAIT_FRAME.centerX - 0.5) * crop) - w / 2;
+      const y = fullH / 2 - h * (0.5 + (PORTRAIT_FRAME.subjectY - 0.5) * crop);
+      const v = cam.view;
+      if (!v || v.fullWidth !== fullW || v.fullHeight !== fullH || v.offsetX !== x || v.offsetY !== y || v.width !== w || v.height !== h) {
+        cam.setViewOffset(fullW, fullH, x, y, w, h);
+      }
+    } else if (cam.view) {
+      cam.clearViewOffset();
+    }
   });
 
   return (

@@ -91,6 +91,21 @@ export function scrollFromSceneP(p: number): number {
   return Math.min(1, (p - (MEMORY_SKIP.to - MEMORY_SKIP.from)) / SCROLL_SPAN);
 }
 
+/**
+ * Portrait screens (phones) show a crop of the landscape shot. The camera renders as if on a
+ * designAspect-wide screen `zoom` times the phone's height (below 1 pulls back, so the crop keeps
+ * about half the desktop width), the phone shows the slice around centerX, and the shot's middle
+ * lands at subjectY from the top: model above, captions below. Seams ease back to a plain
+ * full-height frame so the bridge object still fills the screen at the cut.
+ */
+export const PORTRAIT_FRAME = {
+  maxAspect: 0.8, // width / height below this counts as portrait
+  designAspect: 1.6,
+  zoom: 0.6,
+  centerX: 0.52,
+  subjectY: 0.38,
+};
+
 export const PROLOGUE_RANGE = {
   fadeOutStart: 0.0252,
   fadeOutEnd: 0.0505,

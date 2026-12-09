@@ -80,6 +80,8 @@ export type FlightPose = {
   camPos: THREE.Vector3;
   camLook: THREE.Vector3;
   camUp: THREE.Vector3;
+  /** 0 at the room shot, 1 when the bridge object fills the screen. */
+  near: number;
 };
 
 export function makeFlightPose(): FlightPose {
@@ -91,6 +93,7 @@ export function makeFlightPose(): FlightPose {
     camPos: new THREE.Vector3(),
     camLook: new THREE.Vector3(),
     camUp: new THREE.Vector3(0, 1, 0),
+    near: 0,
   };
 }
 
@@ -116,6 +119,7 @@ export function flightPose(f: StoryFlight, t: number, aspect: number, tanHalfV: 
   const { pos, look } = bridgeShot(s, dist, tilt);
 
   out.key = key;
+  out.near = near;
   out.carrierPos.set(...s.center);
   out.carrierQuat.copy(q);
   out.carrierScale = shot.scale;
