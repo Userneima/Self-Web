@@ -15,11 +15,12 @@ export const menuItems: { label: T; href: string }[] = [
   { label: { zh: "联系我", en: "Contact" }, href: CONTACT_ACTION },
 ];
 
-export type BallKind = "internship" | "solo";
+export type BallKind = "internship" | "solo" | "charity";
 
 const BALL_KIND_LABEL: Record<BallKind, T> = {
   internship: { zh: "实习项目", en: "Internship" },
   solo: { zh: "独立项目", en: "Solo project" },
+  charity: { zh: "公益项目", en: "Pro bono" },
 };
 
 // Balls on the griddle: 5 columns x 2 rows = 10 wells total.
@@ -55,7 +56,7 @@ const PROJECT_FILL_ORDER: [0 | 1, number][] = [
 ];
 
 const stallEntries = [
-  ...projects.map((p) => ({ ...p, kind: "solo" as const })),
+  ...projects.map((p) => ({ ...p, kind: p.charity ? ("charity" as const) : ("solo" as const) })),
   ...experience.map((p) => ({ ...p, kind: "internship" as const })),
 ];
 
@@ -232,7 +233,9 @@ export function BallLabel({
                 "inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[12px] font-medium leading-none " +
                 (ball.kind === "internship"
                   ? "border-[#c13b2a]/25 bg-[#c13b2a]/[0.08] text-[#a63022]"
-                  : "border-[#b89566]/45 bg-[#f4ead5] text-[#6d4820]")
+                  : ball.kind === "charity"
+                    ? "border-[#4f7a4a]/35 bg-[#e8f0e0] text-[#3b6236]"
+                    : "border-[#b89566]/45 bg-[#f4ead5] text-[#6d4820]")
               }
             >
               {t(BALL_KIND_LABEL[ball.kind])}

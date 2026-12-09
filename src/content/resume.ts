@@ -31,6 +31,8 @@ export type Entry = {
   timeline?: { heading: T; stages: DetailSection[] };
   // Screenshot shown on the detail page.
   image?: Screenshot;
+  // Pro bono work gets its own badge on the stall instead of "solo project".
+  charity?: boolean;
 };
 
 const GITHUB: T = { zh: "GitHub", en: "GitHub" };
@@ -440,6 +442,116 @@ export const projects: Entry[] = [
             {
               zh: "跑完才发现短小干净的题根本测不出差别：19 道补丁短题里，弱一点的模型不带规则也做对了 18 道。把真实工作对话里几万到十万 token（模型读的文字长度单位）的前文接上去，长对话里哪些规则守不住才露出来。平时我也会定期统计每个 skill 用了几次、我又纠正了几次，回放旧对话看检查脚本有没有误拦，没用的直接下线。",
               en: "Short, clean tests showed almost no difference: across 19 short patch cases, a weaker model got 18 right without the rule. Only after prepending tens of thousands to a hundred thousand tokens from real work chats did it show which rules break down in long conversations. I also regularly count how often each skill is used and how often I still correct the agent, and replay old chats to check hooks for false alarms, retiring whatever stops helping.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    slug: "panda-wiki",
+    title: "Panda Wiki",
+    charity: true,
+    image: {
+      src: img("panda-wiki-review.webp"),
+      caption: {
+        zh: "审核台：同一字段的几种说法并排，右边是标出原句的报道原文",
+        en: "The review desk: competing claims side by side, with the quoted sentence highlighted in the article on the right",
+      },
+    },
+    role: { zh: "FDE 实践 · 产品和主力开发 · 四人队伍", en: "FDE practice · product and most of the build · team of four" },
+    time: same("2026.11 — 2026.12"),
+    preview: {
+      zh: "在腾讯 AI 向善实战赛里，给公益机构「成都约未来」做的熊猫百科核查工具：AI 从新闻里找熊猫的新消息、逐字段比对，一致的自动更新，冲突的摆出原文交给志愿者拍板。",
+      en: "A panda encyclopedia checker I built for the nonprofit Chengdu Yueweilai in Tencent's AI for Good challenge: AI finds panda news, compares it field by field, updates what agrees, and puts conflicting sources in front of volunteers to decide.",
+    },
+    links: [{ label: GITHUB, href: "https://github.com/Userneima/panda-wiki-workbench" }],
+    detail: [],
+    timeline: {
+      heading: { zh: "交付时发现的事", en: "What I found while delivering it" },
+      stages: [
+        {
+          heading: { zh: "AI 只摆证据，不替人写", en: "AI lays out the evidence, people decide" },
+          lead: {
+            zh: "本来以为让 AI 自动写百科就行，其实搜索摘要也会出错，只能把带原文的证据摆给人判。",
+            en: "I assumed AI could just write the entries. Even search snippets get facts wrong, so the tool can only put sourced evidence in front of people.",
+          },
+          body: [
+            {
+              zh: "2026 年 11 月底参加腾讯 AI 向善实战赛，我们四人队伍对接的是公益机构「成都约未来」，我负责产品和大部分开发。他们的「熊猫村」小程序收录了 900 多只大熊猫和熊猫县、村的资料，平时只有两位志愿者维护：每只熊猫都要人工全网搜、整理成文字，机构审一遍，再一条条填进小程序，后台再审一遍，积压多了根本来不及更新，以前还出过谱系号（大熊猫的身份证号）标错名字的事。",
+              en: "In late November 2026 I joined Tencent's AI for Good challenge. Our team of four worked with Chengdu Yueweilai, a nonprofit, and I handled the product and most of the build. Their Panda Village mini program covers 900+ giant pandas plus the counties and villages they come from, kept up by two volunteers: each panda is searched by hand, written up, reviewed by the organisation, typed into the mini program, then reviewed again. With a backlog, updates fall behind, and a studbook number (a panda's ID) has been attached to the wrong name before.",
+            },
+            {
+              zh: "我用真实报道搭第一版原型时就撞上一个坑：搜索工具返回的摘要把和叶的鉴定日期写成了 2026 年，点开原文其实是 2024 年。所以我定了规则，每个字段值都必须附一段报道原文，由程序核对这段原文确实在抓下来的网页里，对不上就不进结果。顺着这套逻辑跑查证测试时，还查出了机构库里一处老错误：福宝和和叶的谱系号都写成了 1238，而 1238 其实是和叶的。",
+              en: "Building the first prototype on real news, I hit a trap right away: a search snippet put He Ye's identification date in 2026, while the article said 2024. So every extracted value must carry a quote from the article, and code checks that the quote really is on the saved page; if not, it's dropped. Running that check also turned up an old error in their database: Fu Bao and He Ye both had studbook number 1238, which belongs to He Ye.",
+            },
+          ],
+        },
+        {
+          heading: { zh: "审核的主角是冲突，不是字段", en: "Review is about conflicts, not fields" },
+          lead: {
+            zh: "本来以为每个字段都要送人把关，访谈后才知道机构要的是：一致的自动过，只审冲突和大事。",
+            en: "I assumed every field needed a human check. The interview showed they wanted matches to pass on their own, and only conflicts and big events reviewed.",
+          },
+          body: [
+            {
+              zh: "原方案里，AI 抓出来的每个字段都要送进审核台让人确认。12 月 4 日做需求访谈，机构说得很直接：比对没问题的自动上传，有冲突的再由人确认，人审时发现 AI 弄错了，能直接跟它说让它改。两位志愿者本来就只顾得上热门熊猫，把所有字段堆到他们面前，只是把原来的体力活换了个地方。",
+              en: "The original plan sent every field the AI found to a review screen. At the requirements interview on 4 December the organisation was blunt: upload what matches automatically, have a person confirm the conflicts, and when a reviewer spots an AI mistake, let them just tell the AI to fix it. Two volunteers already only keep up with the popular pandas; piling every field on them would just move the grind somewhere else.",
+            },
+            {
+              zh: "访谈完我把审核流程重写了：说法一致、有两家不同媒体原文支持的自动写入，随时能撤回；说法不一的送人审；去世、命名、放归这类大事，以及涉及隐私和精确位置的，一律人审。访谈还冒出两个原方案没想到的需求：新出生和野生熊猫要能自动建条目；熊猫页和它的熊猫县、村页要能互相跳，让熊猫粉丝顺着熊猫关注到背后的村子。",
+              en: "After the interview I rewrote the review flow: a claim backed by quotes from two different outlets is written automatically and can be undone; conflicting claims go to a person; deaths, namings, releases into the wild, and anything touching privacy or exact locations always go to a person. The interview also surfaced two needs the plan had missed: new cubs and wild pandas should get entries automatically, and each panda's page should link to its county and village so fans follow the panda to the village behind it.",
+            },
+          ],
+        },
+        {
+          heading: { zh: "别逐只去搜，从新闻出发", en: "Start from the news, not the list" },
+          lead: {
+            zh: "本来以为要拿 900 多只熊猫挨个去搜，其实大多数最近没报道，先扫新闻再对库才对。",
+            en: "I assumed we'd search all 900+ pandas one by one. Most had no recent news, so reading the news first and then matching the database worked better.",
+          },
+          body: [
+            {
+              zh: "最初是照着花名册点名，拿机构库里的熊猫一只只去全网搜。跑起来立刻撞墙：每轮要上万次搜索，搜索站很快开始限流，而且跑完一圈发现，大多数熊猫最近根本没有新报道，请求全打空了。",
+              en: "At first we went down the roll call, searching the web for each panda in their database. It hit a wall at once: tens of thousands of searches per round, search sites started rate limiting, and after a full pass most pandas had no recent news at all, so nearly every request came back empty.",
+            },
+            {
+              zh: "我把方向调了个头：先读最近 30 天的熊猫新闻，让模型认出报道里提到了哪只熊猫，再去和机构库比对。对得上的进入逐字段核对，对不上的列为新建条目的候选。这样每轮的花费跟着新闻量走，不跟着库的大小涨，也正好接住了机构要的「自动新建条目」。",
+              en: "So I turned it around: read the last 30 days of panda news, have the model work out which pandas each story is about, then match them against the database. Matches go on to field-by-field checks; pandas not in the database become candidates for new entries. Each round now costs as much as the news volume, not the database size, and it also covers the automatic new entries they asked for.",
+            },
+          ],
+        },
+        {
+          heading: { zh: "AI 感不在配色，在没见过用户", en: "The AI look wasn't about colours" },
+          lead: {
+            zh: "本来以为换套配色就能去掉界面的 AI 感，其实是没见过真实用户怎么干活。",
+            en: "I thought a new colour scheme would fix the AI look. The real problem was that I'd never seen how the actual users work.",
+          },
+          body: [
+            {
+              zh: "审核台第一版我自己看着都觉得 AI 感很重，米色底配彩色胶囊标签，像套出来的后台模板。改成黑白衬线的校对台样子，又太素，像一张只有文字的报纸。后来想明白，两版都是在换皮，都是照着赛题和自己的想象画的，我根本没看过两位志愿者平时怎么查资料、怎么拍板、审完又怎么填进后台。",
+              en: "Even I thought the first review screen looked AI-made: beige background, colourful pill tags, like a template admin panel. A black-and-white serif proofreading look swung too far and read like a text-only newspaper. Then it clicked that both were reskins drawn from the brief and my imagination. I had never seen how the two volunteers look things up, make calls, or enter results into their back office.",
+            },
+            {
+              zh: "于是我读了机构小程序的源码和数据库导出，把审核台的核对项对齐到他们真实的表字段上；配色不再自己调，直接沿用访谈时机构展示的小程序 3.0 设计稿，暖米白底配深森林绿。首页也从「这一轮的报告」改成「待办」，审核人一打开就知道有几件事要处理、从哪一条开始。",
+              en: "So I read their mini program's source code and database export and matched the review items to their real table fields. Instead of picking colours myself, I reused the 3.0 design they showed at the interview: warm off-white with deep forest green. The home page changed from a report on this round to a to-do list, so a reviewer sees right away how many items are waiting and where to start.",
+            },
+          ],
+        },
+        {
+          heading: { zh: "照着机构的限制去交付", en: "Delivering within their limits" },
+          lead: {
+            zh: "本来以为做完核查功能就算交付，其实得顺着机构的预算、网络和后台条件把工具接进去。",
+            en: "I thought delivery meant finishing the checking features. It meant fitting the tool to their budget, network and back office.",
+          },
+          body: [
+            {
+              zh: "机构只能用腾讯公益给的 WorkBuddy（腾讯的 AI agent 工具）积分，不能另买模型接口，所以模型调用全走 WorkBuddy：网页里扫码绑定机构的账号，默认用便宜的模型，每天设积分上限，看板上按月预算把消耗算清楚。机构还希望不依赖某个人的电脑或账号，任意设备打开都能接着审，于是做成在线网站，审核记录存在服务端；志愿者和评委在国内不开代理，就换成国内能直连的域名和香港节点。",
+              en: "The organisation can only use WorkBuddy (Tencent's AI agent tool) credits donated by Tencent's charity arm, not a separately paid model API. So every model call goes through WorkBuddy: they link their account by scanning a QR code on the page, a cheap model is the default, there's a daily credit cap, and a dashboard tracks spending against a monthly budget. They also didn't want to depend on any one person's computer or account, and wanted to pick up reviews from any device, so it became a website with review records stored on the server. Volunteers and judges in China don't use a VPN, so it moved to a domain that loads directly there, served from Hong Kong.",
+            },
+            {
+              zh: "最后是数据怎么回到小程序。机构后台没有给外部程序写入的接口，我们也不绕开他们的审核流程直接改库，而是把审核结果导出成一份按他们表字段排好的后台修改清单，运营照着在后台改就行。",
+              en: "The last piece was getting data back into the mini program. Their back office has no write interface for outside programs, and we didn't go around their own review process to edit the database directly. Review results export as a change list laid out by their table fields, and their staff apply it in the back office.",
             },
           ],
         },

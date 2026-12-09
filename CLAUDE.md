@@ -5,7 +5,7 @@
 - 路由（Next.js 静态导出 `output: "export"`，全站字体自托管、零外部字体请求）：
   - `/`：3D 章鱼烧摊首屏（`Stall3D` + Blender `octopus-chef.glb` / `takoyaki-balls.glb`，Web Audio 昼夜 BGM，无 WebGL 回退 `StallFallback`）。
   - `/resume`：王愉超的简历。
-  - `/p/<slug>`：实习与作品详情页（`skardi`、`fluentflow`、`glimmer`、`agent-workspace`）。
+  - `/p/<slug>`：实习与作品详情页（`skardi`、`fluentflow`、`glimmer`、`agent-workspace`、`panda-wiki`；`charity: true` 的条目在首屏标「公益项目」）。
   - `/story`：王愉超的成长与做产品的故事（3D 深夜长街漫游 + 时间线暖纸阅读页，含悬浮/轻点附注及作品直链）。
 
 ## Where things are decided

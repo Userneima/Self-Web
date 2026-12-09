@@ -159,6 +159,8 @@ export const flavorBySlug: Record<string, { model: string; dot: string }> = {
   fluentflow: { model: "Ball_FluentFlow", dot: "#e87863" },
   glimmer: { model: "Ball_Glimmer", dot: "#eab032" },
   "agent-workspace": { model: "Ball_AgentWorkspace", dot: "#79a84f" },
+  // shortcut: reuses the Skardi ball mesh, give it its own Blender variant if the look should differ
+  "panda-wiki": { model: "Ball_Skardi", dot: "#3f7d5a" },
 };
 
 // Rigged Blender GLB Octopus Chef standing on the rear pedestal behind the griddle,
