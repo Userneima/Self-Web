@@ -62,14 +62,14 @@ export const storySections: StorySection[] = [
       {
         zh: [
           "印象最深刻的就是院子中间的废品回收站，我经常和院里的其他朋友一起在里面淘千奇百怪的东西，说是朋友，但他们大部分都比我大很多，从小学到大学，",
-          { text: "唯独没有幼儿园的", note: "我嫌他们都没开智" },
+          { text: "唯独没有幼儿园的", note: "开智太早" },
           "。他们教我下象棋、搓泡沫小船……",
         ],
         en: [
           "What stuck with me most was the scrap yard right in the middle of the courtyard. I used to rummage through it with the other kids for all sorts of strange finds. I say kids, though almost all of them were much older than me, from elementary school all the way up to college, with ",
           {
             text: "no kindergarteners at all",
-            note: "I felt they hadn't quite woken up to the world yet",
+            note: "I wised up too early",
           },
           ". They taught me Chinese chess and how to build little foam boats.",
         ],
@@ -117,14 +117,14 @@ export const storySections: StorySection[] = [
           {
             zh: [
               "印象最深刻的就是院子中间的废品回收站，我经常和院里的其他朋友一起在里面淘千奇百怪的东西，说是朋友，但他们大部分都比我大很多，从小学到大学，",
-              { text: "唯独没有幼儿园的", note: "我嫌他们都没开智" },
+              { text: "唯独没有幼儿园的", note: "开智太早" },
               "。他们教我下象棋、搓泡沫小船……",
             ],
             en: [
               "What stuck with me most was the scrap yard right in the middle of the courtyard. I used to rummage through it with the other kids for all sorts of strange finds. I say kids, though almost all of them were much older than me, from elementary school all the way up to college, with ",
               {
                 text: "no kindergarteners at all",
-                note: "I felt they hadn't quite woken up to the world yet",
+                note: "I wised up too early",
               },
               ". They taught me Chinese chess and how to build little foam boats.",
             ],
@@ -221,10 +221,10 @@ export const storySections: StorySection[] = [
       },
       {
         zh: [
-          "到了初中，那是我人生中最黑暗的时期，家庭变故叠加学校老师的针对，夜里我常被噩梦惊醒，梦到坠崖、被杀，上课也完全没法清醒，大脑昏昏沉沉，基本都在睡觉，学习成绩也位列末尾。关于当时我的很多记忆都已经缺失掉了，像是大脑开了保护机制，我能想起来的故事甚至没有幼儿园多。",
+          "到了初中，那是我人生中最黑暗的时期，家庭变故叠加学校老师的针对，夜里我常被噩梦惊醒，上课也完全没法清醒，大脑昏昏沉沉，基本都在睡觉，学习成绩也位列末尾。关于当时我的很多记忆都已经缺失掉了，像是大脑开了保护机制，我能想起来的故事甚至没有幼儿园多。",
         ],
         en: [
-          "Middle school was the darkest stretch of my life. Family turmoil piled on top of being singled out by a teacher at school. At night I kept waking up from nightmares about falling off cliffs or being killed; during the day I could barely stay awake in class, my head foggy, sleeping through most lessons, sitting near the bottom of the rankings. A lot of my memories from those years are simply gone, as if my brain switched on a defense mechanism. I can remember fewer stories from then than from kindergarten.",
+          "Middle school was the darkest stretch of my life. Family turmoil piled on top of being singled out by a teacher at school. At night I kept waking up from nightmares; during the day I could barely stay awake in class, my head foggy, sleeping through most lessons, sitting near the bottom of the rankings. A lot of my memories from those years are simply gone, as if my brain switched on a defense mechanism. I can remember fewer stories from then than from kindergarten.",
         ],
       },
       {

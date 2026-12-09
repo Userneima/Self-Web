@@ -183,6 +183,7 @@ export default function Story() {
 
   const [activeChapter, setActiveChapter] = useState<StorySceneId>("childhood");
   const [readerTarget, setReaderTarget] = useState<ReaderTarget>(null);
+  const readerPanelRef = useRef<HTMLDivElement | null>(null);
 
   // Localhost-only in-page copy editing state
   const [isLocalhost, setIsLocalhost] = useState(false);
@@ -480,6 +481,11 @@ export default function Story() {
       document.removeEventListener("pointerdown", onPointerDownDoc);
     };
   }, [openId, closeAll]);
+
+  // Moving to another chapter or story inside the open reader starts it from the top.
+  useEffect(() => {
+    if (readerPanelRef.current) readerPanelRef.current.scrollTop = 0;
+  }, [readerTarget]);
 
   // Lock background scroll & close Floating Reader Modal on Escape
   useEffect(() => {
@@ -1525,6 +1531,7 @@ export default function Story() {
         className="print-hide fixed inset-0 z-50 flex items-center justify-center bg-[#06040b]/76 p-4 backdrop-blur-md sm:p-6"
       >
         <div
+          ref={readerPanelRef}
           onClick={(e) => e.stopPropagation()}
           style={{ animation: reduce ? undefined : "modal-appear 0.24s cubic-bezier(0.22,1,0.36,1)" }}
           className="relative max-h-[82vh] w-full max-w-[680px] overflow-y-auto rounded-2xl border border-[#f2d8b2]/24 bg-[#161124] p-6 text-[#f2ede4] shadow-[0_32px_90px_-16px_rgba(0,0,0,0.9)] sm:p-9"
