@@ -217,6 +217,9 @@ export const STORY_ACTS: StoryActConfig[] = [
       { p: 0.0505, pos: [9.2, 4.5, 5.2], look: [-3.0, 2.0, -3.5] },
       { p: 0.082, pos: [-2.6, 2.75, -3.7], look: [-3.0, 1.85, -14.2] },
       { p: 0.1325, pos: [-4.2, 2.45, -6.0], look: [-2.4, 1.50, -14.5] },
+      // Match cut into Act 02: push up into the workshop window with the moon in it (COURTYARD_MOON)
+      // just before the scroll jumps to Wenzhou.
+      { p: 0.1641, pos: [-5.45, 3.75, -15.4], look: [-5.6, 4.35, -19.2] },
       { p: 0.1955, pos: [-2.4, 2.0, -2.2], look: [-3.2, 1.55, 4.8] },
       { p: 0.2586, pos: [-2.8, 2.0, 4.8], look: [-3.8, 1.9, 14.5] },
       { p: 0.3217, pos: [1.0, 2.55, 6.8], look: [-3.8, 2.2, 16.0] },
@@ -254,10 +257,13 @@ export const STORY_ACTS: StoryActConfig[] = [
       accentColor: "#9ab8de",
     },
     cameraFrames: [
-      { p: 0.4163, pos: [0.52, 1.34, 1.82], look: [-0.05, 1.1, -1.65] },
+      // Match cut from Act 01: open on the moon through the rain window, then pull back into the room.
+      { p: 0.4163, pos: [-0.94, 1.86, -1.75], look: [-0.95, 2.05, -4.35] },
+      { p: 0.4352, pos: [0.52, 1.34, 1.82], look: [-0.05, 1.1, -1.65] },
       { p: 0.4668, pos: [0.22, 1.28, 1.45], look: [-0.28, 1.06, -1.65] },
       { p: 0.511, pos: [-0.24, 1.16, 0.92], look: [-0.78, 0.98, -1.65] },
-      { p: 0.5425, pos: [-0.36, 1.12, 0.72], look: [-0.86, 0.96, -1.65] },
+      // Match cut into Act 03: push down onto the notebook on the desk.
+      { p: 0.5425, pos: [-0.98, 1.22, -1.12], look: [-1.0, 0.77, -1.5] },
     ],
   },
   {
@@ -290,10 +296,13 @@ export const STORY_ACTS: StoryActConfig[] = [
       accentColor: "#e3c07e",
     },
     cameraFrames: [
-      { p: 0.5425, pos: [-0.6, 1.6, 2.4], look: [-0.9, 1.15, -1.2] },
+      // Match cut from Act 02: open on the desk top under the lamp, then pull back.
+      { p: 0.5425, pos: [1.05, 1.55, -0.6], look: [1.05, 0.77, -1.25] },
+      { p: 0.5598, pos: [-0.6, 1.6, 2.4], look: [-0.9, 1.15, -1.2] },
       { p: 0.5887, pos: [-0.1, 1.55, 2.4], look: [0.15, 1.1, -1.4] },
       { p: 0.629, pos: [0.3, 1.45, 1.7], look: [0.65, 1.15, -1.6] },
-      { p: 0.6579, pos: [0.5, 1.4, 1.2], look: [0.6, 1.3, -1.8] },
+      // Match cut into Act 04: the blank board on the easel he put down, framed below its dust cloth.
+      { p: 0.6579, pos: [-1.0, 0.92, 0.55], look: [-1.52, 0.98, -0.88] },
     ],
   },
   {
@@ -326,10 +335,13 @@ export const STORY_ACTS: StoryActConfig[] = [
       accentColor: "#9cc8b4",
     },
     cameraFrames: [
-      { p: 0.6579, pos: [0.6, 1.65, 2.25], look: [0.0, 1.45, -2.3] },
+      // Match cut from Act 03: open on the sketch on his drawing tablet, then pull back.
+      { p: 0.6579, pos: [-1.2, 1.3, -0.2], look: [-1.33, 0.78, -0.35] },
+      { p: 0.6752, pos: [0.6, 1.65, 2.25], look: [0.0, 1.45, -2.3] },
       { p: 0.7041, pos: [0.4, 1.55, 1.8], look: [-1.0, 1.1, -0.6] },
       { p: 0.7445, pos: [0.0, 1.45, 1.2], look: [-1.35, 1.0, -0.4] },
-      { p: 0.7733, pos: [-0.25, 1.38, 0.85], look: [-1.45, 0.95, -0.3] },
+      // Match cut into Act 05: push in on the laptop screen.
+      { p: 0.7733, pos: [-1.0, 0.98, 0.22], look: [-1.51, 0.88, 0.2] },
     ],
   },
   {
@@ -362,7 +374,9 @@ export const STORY_ACTS: StoryActConfig[] = [
       accentColor: "#a9b9ff",
     },
     cameraFrames: [
-      { p: 0.7733, pos: [0.1, 1.3, 0.15], look: [0.0, 1.1, -1.6] },
+      // Match cut from Act 04: open on the agent terminal, then pull back.
+      { p: 0.7733, pos: [-0.34, 1.11, -0.68], look: [-0.35, 1.1, -1.53] },
+      { p: 0.7906, pos: [0.1, 1.3, 0.15], look: [0.0, 1.1, -1.6] },
       { p: 0.8195, pos: [0.35, 1.45, 1.1], look: [0.05, 1.05, -1.4] },
       { p: 0.8599, pos: [0.4, 1.55, 1.9], look: [0.6, 0.9, -0.6] },
       { p: 0.8887, pos: [0.3, 1.6, 2.25], look: [1.3, 0.6, 0.1] },
@@ -410,11 +424,20 @@ export const TIMELINE_CAMERA_FRAMES: StoryCameraKeyframe[] = [
   { p: 1.0, pos: [0.3, 2.55, 8.9], look: [0.0, 1.95, -0.2] },
 ];
 
+/**
+ * Dark cuts left on the timeline. Chapter seams no longer go through black: each act ends pushed in on
+ * an object and the next opens on a matching one (see cameraFrames), and StreetScene dissolves a
+ * snapshot of the last frame over the first (MATCH_CUT_DISSOLVE_MS). Only the story-card backdrop keeps one.
+ */
 export const STORY_CUTS: StoryCutConfig[] = [
-  { center: MEMORY_SKIP.from, halfWidth: 0.016, color: "#090812" },
-  { center: 0.4163, halfWidth: 0.016, color: "#090812" },
-  { center: 0.5425, halfWidth: 0.016, color: "#090812" },
-  { center: 0.6579, halfWidth: 0.016, color: "#090812" },
-  { center: 0.7733, halfWidth: 0.016, color: "#090812" },
   { center: 0.8887, halfWidth: 0.016, color: "#090812" },
 ];
+
+/** How long the snapshot of the outgoing act fades over the incoming one at a chapter seam. */
+export const MATCH_CUT_DISSOLVE_MS = 650;
+
+/**
+ * Moon seen in the workshop's back-wall window at the end of Act 01, sized to match the moon Act 02
+ * opens on (both about 0.055 of the camera distance). Sits just inside the glass of the left window.
+ */
+export const COURTYARD_MOON = { pos: [-5.6, 4.35, -19.12] as [number, number, number], radius: 0.21 };

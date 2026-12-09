@@ -9,6 +9,7 @@ import Act01Courtyard from "./Act01Courtyard";
 import Act02WenzhouRoom from "./Act02WenzhouRoom";
 import ActRoom from "./ActRoom";
 import {
+  MATCH_CUT_DISSOLVE_MS,
   STORY_ACTS,
   TIMELINE_CAMERA_FRAMES,
   actIndexAt,
@@ -400,7 +401,7 @@ function CinemaWorld({
   reduce: boolean;
   onReady?: () => void;
 }) {
-  const { camera, scene } = useThree();
+  const { camera, scene, gl } = useThree();
   const [activeAct, setActiveAct] = useState(0);
   // Furthest act reached so far: later rooms download only once the visitor scrolls near them.
   const [reachedAct, setReachedAct] = useState(0);
@@ -414,6 +415,30 @@ function CinemaWorld({
   useEffect(() => {
     onReady?.();
   }, [onReady]);
+
+  // Match-cut dissolve: a 2D canvas laid over the WebGL one holds the last frame of the outgoing act
+  // and fades out over the first frames of the incoming one.
+  const dissolveRef = useRef<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    const parent = gl.domElement.parentElement;
+    if (!parent) return;
+    const overlay = document.createElement("canvas");
+    overlay.setAttribute("aria-hidden", "true");
+    Object.assign(overlay.style, {
+      position: "absolute",
+      inset: "0",
+      width: "100%",
+      height: "100%",
+      pointerEvents: "none",
+      opacity: "0",
+    });
+    parent.appendChild(overlay);
+    dissolveRef.current = overlay;
+    return () => {
+      overlay.remove();
+      dissolveRef.current = null;
+    };
+  }, [gl]);
 
   useEffect(() => {
     const onPointerMove = (e: PointerEvent) => {
@@ -432,11 +457,29 @@ function CinemaWorld({
     const actCfg = STORY_ACTS[nextAct];
 
     if (nextAct !== prevActRef.current) {
+      // The story cards keep their dark cut (STORY_CUTS); every chapter seam dissolves instead.
+      const overlay = dissolveRef.current;
+      if (overlay && nextAct !== CARDS_ACT && prevActRef.current !== CARDS_ACT) {
+        // Render the outgoing act once more and copy it before the drawing buffer is cleared.
+        gl.render(scene, camera);
+        const src = gl.domElement;
+        overlay.width = src.width;
+        overlay.height = src.height;
+        overlay.getContext("2d")?.drawImage(src, 0, 0);
+        overlay.style.transition = "none";
+        overlay.style.opacity = "1";
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            overlay.style.transition = `opacity ${MATCH_CUT_DISSOLVE_MS}ms ease-out`;
+            overlay.style.opacity = "0";
+          }),
+        );
+      }
       prevActRef.current = nextAct;
       setActiveAct(nextAct);
       setReachedAct((r) => Math.max(r, nextAct));
 
-      // Snap camera cleanly at the dark dissolve seam so it never flies across empty space
+      // Snap the camera at the seam so it never flies across empty space
       if (nextAct === CARDS_ACT && tlP > 0.001) {
         sampleKeyframes(TIMELINE_CAMERA_FRAMES, tlP, targetPos.current, targetLook.current);
       } else {

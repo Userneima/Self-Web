@@ -501,6 +501,11 @@ export default function Act02WenzhouRoom({
             blending={THREE.AdditiveBlending}
           />
         </mesh>
+        {/* Moon disc the act opens on, matching the moon in the Act 01 workshop window */}
+        <mesh position={[-0.95, 2.05, -4.34]}>
+          <circleGeometry args={[0.14, 32]} />
+          <meshBasicMaterial color="#e8eefa" toneMapped={false} />
+        </mesh>
         {/* Neighboring dark tiled eave silhouette */}
         <mesh position={[-0.9, 1.16, -3.55]} rotation={[0.35, 0, 0]}>
           <boxGeometry args={[2.8, 0.08, 0.9]} />
