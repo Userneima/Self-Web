@@ -465,7 +465,7 @@ export const projects: Entry[] = [
       zh: "在腾讯 AI 向善实战赛里，给公益机构「成都约未来」做的熊猫百科核查工具：AI 从新闻里找熊猫的新消息、逐字段比对，一致的自动更新，冲突的摆出原文交给志愿者拍板。",
       en: "A panda encyclopedia checker I built for the nonprofit Chengdu Yueweilai in Tencent's AI for Good challenge: AI finds panda news, compares it field by field, updates what agrees, and puts conflicting sources in front of volunteers to decide.",
     },
-    links: [{ label: GITHUB, href: "https://github.com/Userneima/panda-wiki-workbench" }],
+    links: [],
     detail: [],
     timeline: {
       heading: { zh: "交付时发现的事", en: "What I found while delivering it" },
