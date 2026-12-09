@@ -146,7 +146,7 @@ export function CelestialBody({
 
   useFrame(({ clock }, dt) => {
     if (placeRef.current) {
-      const marginNdc = (2 * sky.celestial.topMarginPx) / size.height;
+      const marginNdc = (2 * (narrow ? sky.celestial.topMarginPxNarrow : sky.celestial.topMarginPx)) / size.height;
       const top = radius * 1.25;
       let y = pos[1];
       for (let i = 0; i < 24; i++) {

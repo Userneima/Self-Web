@@ -259,11 +259,11 @@ export const menuBoard = {
   // each can be big enough to read on a phone.
   narrow: {
     x: 0.54, // on the camera's line through the stall centre
-    z: 7.25,
+    z: 6.7,
     rotationY: 0.07, // square to the camera
     width: 1.95,
     height: 0.7,
-    legHeight: 1.12,
+    legHeight: 0.92,
     titleSize: { zh: 92, en: 88 },
     titleY: 0.2,
     ruleY: 0.36,
@@ -294,6 +294,8 @@ export const sky = {
     hitScale: 1.9,
     // Min gap between the Sun/Moon top edge and the viewport top (World.tsx clamps).
     topMarginPx: 14,
+    // Phones frame the stall higher, so the body would reach the header buttons; keep it below them.
+    topMarginPxNarrow: 78,
     // Desktop arc: left low (p=0) -> cleanly above signboard (p=0.5) -> right low (p=1).
     wide: {
       minX: -4.65,
@@ -335,9 +337,9 @@ export const camera = {
   // fits on screen. Portrait screens frame just the stall and move the menu
   // board to the ground in front of it.
   fitHalfWidth: 3.25,
-  fitHalfWidthNarrow: 2.32,
+  fitHalfWidthNarrow: 2.1,
   narrowTargetX: 0, // portrait: the menu board stands in front of the stall (menuBoard.narrow)
-  narrowTargetY: 1.62,
+  narrowTargetY: 1.12,
   narrowAspect: 0.8,
   narrowFooterGapPx: 14, // free space kept between the menu board's feet and the footer bar
   narrowFeetClearance: 0.2, // the board's front legs splay this far forward of its centre
