@@ -41,6 +41,7 @@
 - BGM 用 AAC `.m4a`（72kbps、44.1kHz、faststart），换曲时从原始文件转：`ffmpeg -i <原始> -vn -c:a aac_at -aac_at_mode cvbr -b:a 72k -ar 44100 -movflags +faststart public/audio/<名>.m4a`。
 - Blender 导出的 GLB 提交前跑 `scripts/compress-models.sh`（meshopt 压缩）。
 - 招牌毛笔字只含用到的字：改中文招牌文字后跑 `scripts/subset-sign-font.sh "<全部招牌汉字>"`。
+- 首屏占位图 `src/components/stall3d/posters/*.webp` 是 3D 场景加载前先显示的截图：改了首屏里看得见的东西（构图、镜头、招牌、菜单板、摊位部件）就重拍昼夜 × 手机电脑四张，否则加载完会看到东西突然冒出来或跳位（2026-12-10 菜单板挪位后没重拍，手机首屏先显示没有菜单的旧图）。拍法：临时副本里去掉 `CelestialBody`（月亮太阳位置随时间变，不进占位图），中文模式，只露出 canvas，手机 370×800、电脑 1120×700 按 2 倍像素截，再 `cwebp -q 72 -resize` 成 540×1168 和 1280×800。
 
 ## 验证命令
 
