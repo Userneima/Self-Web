@@ -288,7 +288,7 @@ export const storySections: StorySection[] = [
     id: "undergrad",
     year: { zh: "2021–2025", en: "2021–2025" },
     shortLabel: { zh: "大学", en: "Undergrad" },
-    title: { zh: "大学，积蓄力量不断成长", en: "Undergrad: Building Strength & Growing" },
+    title: { zh: "本科，积蓄力量不断成长", en: "Undergrad: Building Strength & Growing" },
     paragraphs: [
       {
         zh: [
@@ -459,7 +459,7 @@ export const floatingMemoryCopy: Record<string, { stamp: T; title: T; body: { zh
       en: "A Courtyard Packed With Workshops",
     },
     body: {
-      zh: ["故事的开始，是在石家庄租满各色小作坊的工业大院，父母常年在外打工，便把我交给了做布的爷爷奶奶。"],
+      zh: ["故事的开始，是在石家庄租满各色小作坊的工业大院，父母常年在外打工，便把我交给了做布的爷爷奶奶带。"],
       en: [
         "My story starts in Shijiazhuang, inside an industrial courtyard packed with all kinds of small workshops. My parents worked away from home year-round, so they left me to be raised by my grandparents, who made fabric there.",
       ],

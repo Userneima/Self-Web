@@ -345,8 +345,8 @@ export const STORY_ACTS: StoryActConfig[] = [
       en: "05 Grad School",
     },
     quote: {
-      zh: "在研一的第一个寒假，我接触到了 agent，那种快速的正反馈和想法落地的爽感让我欲罢不能。",
-      en: "During my first winter break in grad school, I ran into an agent. That immediate feedback loop and seeing an idea turn real hooked me completely.",
+      zh: "在研一的第一个寒假，我接触到了 agent，那种快速的正反馈和想法落地的爽感让我欲罢不能，自此开始了飞速的成长。",
+      en: "During my first winter break in grad school, I ran into an agent. That immediate feedback loop and seeing an idea turn real hooked me completely, and I've been growing fast ever since.",
     },
     start: 0.7733,
     end: 0.8887,
