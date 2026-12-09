@@ -792,8 +792,8 @@ export default function Story() {
     };
   }, [is3D, reduce, applyCinemaOverlays, updateReadingHighlight]);
 
-  // Snap to a caption: when scrolling stops while a caption is still fading in or out (or just
-  // short of it), glide to the nearest point where it is fully shown.
+  // Snap to a caption: when scrolling stops while a caption is more than half faded in or out,
+  // glide the short way to where it is fully shown.
   useEffect(() => {
     if (!is3D) return;
     const SETTLE_MS = 180;
@@ -808,17 +808,22 @@ export default function Story() {
       if (scrolled <= 0 || scrolled >= maxScroll) return;
       const p = scenePFromScroll(scrolled / maxScroll);
       for (const c of TRACK_CAPTIONS) {
-        const lead = c.fadeIn[1] - c.fadeIn[0];
-        if (p < c.fadeIn[0] - lead || p > c.fadeOut[1]) continue;
+        if (p < c.fadeIn[0] || p > c.fadeOut[1]) continue;
         if (p >= c.dwell[0] && p <= c.dwell[1]) return;
-        // Coming in, land past the end of the camera's push-in; going back, just inside the end.
+        // Only finish a caption that is already at least half shown, and only by a short
+        // glide to the nearest edge of its full span: stops inside a scene change stay put,
+        // so the change itself is never skipped.
+        const shown =
+          p < c.dwell[0]
+            ? (p - c.fadeIn[0]) / Math.max(1e-4, c.fadeIn[1] - c.fadeIn[0])
+            : 1 - (p - c.fadeOut[0]) / Math.max(1e-4, c.fadeOut[1] - c.fadeOut[0]);
+        if (shown < 0.5) return;
         const span = c.dwell[1] - c.dwell[0];
-        const pTarget = p < c.dwell[0] ? c.dwell[0] + span * 0.35 : c.dwell[1] - span * 0.12;
+        const pTarget = p < c.dwell[0] ? c.dwell[0] + span * 0.05 : c.dwell[1] - span * 0.05;
         const trackTopDoc = track.getBoundingClientRect().top + window.scrollY;
-        window.scrollTo({
-          top: trackTopDoc + scrollFromSceneP(pTarget) * maxScroll,
-          behavior: reduce ? "auto" : "smooth",
-        });
+        const top = trackTopDoc + scrollFromSceneP(pTarget) * maxScroll;
+        if (Math.abs(top - window.scrollY) > window.innerHeight * 0.3) return;
+        window.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
         return;
       }
     };
