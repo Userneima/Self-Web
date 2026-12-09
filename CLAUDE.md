@@ -16,7 +16,7 @@
 | 联系邮箱、微信号、二维码、社交链接 | `src/content/contact.ts` |
 | 简历条目、教育、技能、项目正文与时间轴 | `src/content/resume.ts` |
 | 「我的故事」双语正文、5 幕定稿摘要与附注 | `src/content/story.ts` |
-| 「我的故事」3D 分幕空间、各幕在同一世界里的位置、章节交界的推近切换（STORY_FLIGHTS）、氛围色温、镜头关键帧、滚动跳过的童年小故事区间与故事卡对应场景 | `src/components/story3d/config.ts` |
+| 「我的故事」3D 分幕空间、各幕在同一世界里的位置、章节交界的推近切换（STORY_FLIGHTS）、氛围色温、镜头关键帧、滚动跳过的童年小故事区间与故事卡对应场景、滚动到场景进度的映射（文字完整显示段占更长滚动） | `src/components/story3d/config.ts` |
 | 3D 场景尺寸、配色、作品口味配色与镜头参数 | `src/components/stall3d/config.ts` |
 | 中英双语状态（`localStorage.lang`）与切换 | `src/lib/lang.tsx` |
 | 全局 Web Audio 合成 BGM 与音效 | `src/lib/audio.tsx` |
