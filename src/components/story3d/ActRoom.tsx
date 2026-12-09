@@ -17,7 +17,7 @@ export type RoomScreen = {
   v: ScreenAxis;
   draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
   px: [number, number];
-  /** This screen shows a carried object: hidden while its copy is in flight (see bridgeTwinVisible). */
+  /** This screen shows a bridge object: hidden during its seam, while the shared copy stands in (see bridgeTwinVisible). */
   bridge?: BridgeKey;
 };
 
@@ -92,7 +92,7 @@ export default function ActRoom({
   children,
 }: {
   spec: RoomSpec;
-  /** Drawn this frame: its own act, or one end of a flight in progress. */
+  /** Drawn this frame: its own act, or the side of a seam cut it is on. */
   active: boolean;
   /** Where the room sits in the shared world. */
   origin: [number, number, number];

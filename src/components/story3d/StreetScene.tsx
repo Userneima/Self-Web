@@ -14,6 +14,7 @@ import {
   BRIDGES,
   BRIDGE_APP_SIZE,
   BRIDGE_SKETCH_SIZE,
+  FLIGHT_CUT,
   STORY_ACTS,
   TIMELINE_CAMERA_FRAMES,
   actIndexAt,
@@ -22,11 +23,12 @@ import {
   flightAt,
   type BridgeKey,
   type StoryCameraKeyframe,
+  type StoryFlight,
 } from "./config";
-import { flightPose, makeFlightPose, smoothstep as easeStep } from "./flights";
+import { flightPose, makeFlightPose } from "./flights";
 import { ROOM_GRAD, ROOM_HIGHSCHOOL, ROOM_UNDERGRAD, drawSketchTablet, drawVocabApp } from "./rooms";
 
-/** Act 03's own copies: the notebook that lands from Act 02, and the sketch on the easel that flies to Act 04. */
+/** Act 03's own copies: the notebook the Act 02 seam cuts to, and the sketch on the easel that cuts to Act 04. */
 function HighschoolBridges({ progressRef }: { progressRef: React.MutableRefObject<number> }) {
   const nb = BRIDGES.notebookHighschool.center;
   const notebookRef = useRef<THREE.Group>(null);
@@ -67,8 +69,9 @@ const CARRIER_OF: Record<BridgeKey, CarrierKind> = {
 };
 
 /**
- * The copies that travel between rooms. Each group's frame matches a bridge surface (picture in local xy,
- * facing +z); CinemaWorld places the one in flight every frame and hides the rest.
+ * The shared copies that stand in for both rooms' bridge objects during a seam, so the full-screen frames on
+ * either side of the cut are pixel-identical. Each group's frame matches a bridge surface (picture in local xy,
+ * facing +z); CinemaWorld places the one on screen every frame and hides the rest.
  */
 function Carriers({ refs }: { refs: React.MutableRefObject<Partial<Record<CarrierKind, THREE.Group | null>>> }) {
   const set = (k: CarrierKind) => (el: THREE.Group | null) => {
@@ -485,8 +488,12 @@ function CardsAlley({ active, reduce }: { active: boolean; reduce: boolean }) {
 }
 
 const SUN_OFFSET = new THREE.Vector3(-6, 12, 4);
-/** A camera target this far from the camera when the act changes is a jump (nav dots, charm cards), not a flight. */
+/** A camera target this far from the camera when the act changes is a jump (nav dots, charm cards): snap to it. */
 const SNAP_DISTANCE = 2.5;
+
+function otherEnd(f: StoryFlight, key: BridgeKey): BridgeKey {
+  return key === f.a ? f.b : f.a;
+}
 
 function CinemaWorld({
   progressRef,
@@ -500,7 +507,7 @@ function CinemaWorld({
   onReady?: () => void;
 }) {
   const { camera, scene } = useThree();
-  // Which acts' sets are drawn: the current act, plus both ends of a flight in progress.
+  // Which acts' sets are drawn: the current act; during a seam, the room on screen at that side of the cut.
   const [shown, setShown] = useState<boolean[]>(() => STORY_ACTS.map((_, i) => i === 0));
   // Furthest act reached so far: later rooms download only once the visitor scrolls near them.
   const [reachedAct, setReachedAct] = useState(0);
@@ -512,6 +519,8 @@ function CinemaWorld({
   const targetLook = useRef(new THREE.Vector3(...STORY_ACTS[0].cameraFrames[0].look));
   const currentLook = useRef(new THREE.Vector3(...STORY_ACTS[0].cameraFrames[0].look));
   const pose = useMemo(() => makeFlightPose(), []);
+  // Which end of a seam was on screen last frame, so crossing its cut can snap the camera.
+  const sideRef = useRef<BridgeKey | null>(null);
   const carrierRefs = useRef<Partial<Record<CarrierKind, THREE.Group | null>>>({});
   const sunRef = useRef<THREE.DirectionalLight>(null);
   const colorA = useMemo(() => new THREE.Color(), []);
@@ -546,16 +555,22 @@ function CinemaWorld({
       setShown(nowShown);
     }
 
-    // Camera target: riding the carried object during a flight, else the act's own keyframes.
+    // Camera target: closing in on / pulling back from the bridge object during a seam, else the act's keyframes.
     for (const k of Object.keys(carrierRefs.current) as CarrierKind[]) {
       const g = carrierRefs.current[k];
       if (g) g.visible = false;
     }
+    let cutNow = false;
     if (hit) {
-      flightPose(hit.flight, hit.t, pose);
+      const cam = camera as THREE.PerspectiveCamera;
+      flightPose(hit.flight, hit.t, cam.aspect, Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), pose);
       targetPos.current.copy(pose.camPos);
       targetLook.current.copy(pose.camLook);
-      const g = carrierRefs.current[CARRIER_OF[hit.flight.a]];
+      camera.up.copy(pose.camUp);
+      // The full-screen swap is a cut: the camera jumps with it instead of easing across the world.
+      cutNow = sideRef.current !== null && sideRef.current !== pose.key && sideRef.current === otherEnd(hit.flight, pose.key);
+      sideRef.current = pose.key;
+      const g = carrierRefs.current[CARRIER_OF[pose.key]];
       if (g) {
         g.visible = true;
         g.position.copy(pose.carrierPos);
@@ -563,44 +578,39 @@ function CinemaWorld({
         g.scale.setScalar(pose.carrierScale);
       }
     } else if (nextAct === CARDS_ACT && tlP > 0.001) {
+      sideRef.current = null;
+      camera.up.set(0, 1, 0);
       sampleKeyframes(TIMELINE_CAMERA_FRAMES, tlP, targetPos.current, targetLook.current);
     } else {
+      sideRef.current = null;
+      camera.up.set(0, 1, 0);
       sampleKeyframes(actCfg.cameraFrames, p, targetPos.current, targetLook.current, ACT_ORIGINS[nextAct]);
     }
 
-    if (nextAct !== prevActRef.current) {
+    const actChanged = nextAct !== prevActRef.current;
+    if (actChanged) {
       prevActRef.current = nextAct;
       setReachedAct((r) => Math.max(r, nextAct, hit ? hit.flight.toAct : 0));
-      // Scrolling into the next act arrives by flight; a jump from the nav or a charm card snaps instead.
-      if (camera.position.distanceTo(targetPos.current) > SNAP_DISTANCE) {
-        camera.position.copy(targetPos.current);
-        currentLook.current.copy(targetLook.current);
-        camera.lookAt(currentLook.current);
-      }
+    }
+    // A seam cut, or a jump from the nav or a charm card, lands at once instead of easing there.
+    if (cutNow || (actChanged && camera.position.distanceTo(targetPos.current) > SNAP_DISTANCE)) {
+      camera.position.copy(targetPos.current);
+      currentLook.current.copy(targetLook.current);
+      camera.lookAt(currentLook.current);
     }
 
-    // Sky, fog and the shared sun: blend across a flight from the outgoing act's to the incoming act's.
+    // Sky, fog and the shared sun: the outgoing act's until the seam cut, the incoming act's after it.
     if (hit) {
-      const from = STORY_ACTS[hit.flight.fromAct].mood;
-      const to = STORY_ACTS[hit.flight.toAct].mood;
-      const e = easeStep(hit.t);
-      // Fog lifts mid-flight so the rooms read as lit boxes in the night.
-      const lift = Math.sin(Math.PI * hit.t);
-      if (scene.background instanceof THREE.Color) {
-        scene.background.copy(colorA.set(hit.flight.bgFrom ?? from.bg)).lerp(colorB.set(to.bg), e);
-      }
+      const before = hit.t < FLIGHT_CUT;
+      const mood = STORY_ACTS[before ? hit.flight.fromAct : hit.flight.toAct].mood;
+      const bg = before && hit.flight.bgFrom ? hit.flight.bgFrom : null;
+      if (scene.background instanceof THREE.Color) scene.background.set(bg ?? mood.bg);
       if (scene.fog instanceof THREE.Fog) {
-        scene.fog.color.copy(colorA.set(hit.flight.bgFrom ?? from.fogColor)).lerp(colorB.set(to.fogColor), e);
-        scene.fog.near = THREE.MathUtils.lerp(from.fogNear, to.fogNear, e) + lift * 18;
-        scene.fog.far = THREE.MathUtils.lerp(from.fogFar, to.fogFar, e) + lift * 45;
+        scene.fog.color.set(bg ?? mood.fogColor);
+        scene.fog.near = mood.fogNear;
+        scene.fog.far = mood.fogFar;
       }
-      const oa = ACT_ORIGINS[hit.flight.fromAct];
-      const ob = ACT_ORIGINS[hit.flight.toAct];
-      sunAt.set(
-        THREE.MathUtils.lerp(oa[0], ob[0], e),
-        THREE.MathUtils.lerp(oa[1], ob[1], e),
-        THREE.MathUtils.lerp(oa[2], ob[2], e),
-      );
+      sunAt.set(...ACT_ORIGINS[before ? hit.flight.fromAct : hit.flight.toAct]);
     } else {
       if (scene.background instanceof THREE.Color) scene.background.set(actCfg.mood.bg);
       if (scene.fog instanceof THREE.Fog) {

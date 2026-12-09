@@ -192,8 +192,8 @@ type Vec3 = [number, number, number];
 export type BridgeSurface = { center: Vec3; normal: Vec3; up: Vec3 };
 
 /**
- * Carried objects. Each chapter ends framed on one of these; it lifts off and is carried (see STORY_FLIGHTS) into
- * the next room, where it lands on its twin's spot and the next chapter opens on it. Coordinates are local to
+ * Bridge objects. Each chapter ends closing in on one of these until it fills the screen; the cut lands on its
+ * twin in the next room (see STORY_FLIGHTS), and the next chapter pulls back from it. Coordinates are local to
  * the act that owns the surface (BRIDGE_ACT); ACT_ORIGINS places each act in the shared world.
  */
 export const BRIDGE_MOON_RADIUS = 0.12;
@@ -268,7 +268,7 @@ function shot(key: BridgeKey) {
 
 /**
  * Where each act's set sits in the one shared world (act-local + origin = world). The Wenzhou room hangs in the
- * night straight beyond the courtyard workshop window, so the moon shot flies forward into it; the later rooms
+ * night straight beyond the courtyard workshop window; the later rooms
  * follow to its right, each a little higher.
  */
 const WENZHOU_ORIGIN: Vec3 = [
@@ -293,28 +293,28 @@ export type StoryFlight = {
   toAct: number;
   a: BridgeKey;
   b: BridgeKey;
-  /** Camera offset from the carried object at mid-flight, pulled back to show both rooms; null keeps the shot locked on it. */
-  wide: Vec3 | null;
-  /** Hide the outgoing set for the whole flight (the courtyard: its moon shot is already all night sky). */
+  /** Hide the outgoing set while the camera closes in (the courtyard: its moon shot is already all night sky). */
   hideFromAct?: boolean;
-  /** Background at the start of the flight, when it differs from the outgoing act's. */
+  /** Background while closing in, when it differs from the outgoing act's. */
   bgFrom?: string;
 };
 
-/** How long (in scene progress) the camera holds on a bridge before it lifts off and after it lands. */
+/** How long (in scene progress) the camera holds on a bridge before a seam starts and after it ends. */
 const BRIDGE_HOLD = 0.008;
-const FLIGHT_WIDE: Vec3 = [0, 1.3, 6.0];
 
 /**
- * Chapter seams. The camera never cuts: it rides the carried object from one room to the next. Act 01's flight
+ * Chapter seams. The camera closes in on the bridge object until it fills the screen, cuts to its twin in the
+ * next room at the same full-screen framing (FLIGHT_CUT), then pulls back to reveal the new room. Act 01's seam
  * starts right after the scroll jumps over MEMORY_SKIP; the others straddle the act boundary.
  */
 export const STORY_FLIGHTS: StoryFlight[] = [
-  { from: 0.4163, to: 0.4563, fromAct: 0, toAct: 1, a: "moonCourtyard", b: "moonWenzhou", wide: null, hideFromAct: true, bgFrom: "#070d18" },
-  { from: 0.5225, to: 0.5625, fromAct: 1, toAct: 2, a: "notebookWenzhou", b: "notebookHighschool", wide: FLIGHT_WIDE },
-  { from: 0.6379, to: 0.6779, fromAct: 2, toAct: 3, a: "sketchEasel", b: "sketchTablet", wide: FLIGHT_WIDE },
-  { from: 0.7533, to: 0.7933, fromAct: 3, toAct: 4, a: "laptopDorm", b: "laptopGrad", wide: FLIGHT_WIDE },
+  { from: 0.4163, to: 0.4563, fromAct: 0, toAct: 1, a: "moonCourtyard", b: "moonWenzhou", hideFromAct: true, bgFrom: "#070d18" },
+  { from: 0.5225, to: 0.5625, fromAct: 1, toAct: 2, a: "notebookWenzhou", b: "notebookHighschool" },
+  { from: 0.6379, to: 0.6779, fromAct: 2, toAct: 3, a: "sketchEasel", b: "sketchTablet" },
+  { from: 0.7533, to: 0.7933, fromAct: 3, toAct: 4, a: "laptopDorm", b: "laptopGrad" },
 ];
+/** Seam progress at which the full-screen object swaps rooms. */
+export const FLIGHT_CUT = 0.5;
 
 export function flightAt(p: number): { flight: StoryFlight; t: number } | null {
   for (const flight of STORY_FLIGHTS) {
@@ -323,7 +323,7 @@ export function flightAt(p: number): { flight: StoryFlight; t: number } | null {
   return null;
 }
 
-/** Whether a room's own copy of a carried object shows: the outgoing one until lift-off, the incoming one from landing. */
+/** Whether a room's own copy of a bridge object shows: hidden for the whole seam, while the shared copy stands in. */
 export function bridgeTwinVisible(key: BridgeKey, p: number): boolean {
   for (const f of STORY_FLIGHTS) {
     if (f.a === key) return p < f.from;
@@ -332,11 +332,13 @@ export function bridgeTwinVisible(key: BridgeKey, p: number): boolean {
   return true;
 }
 
-/** Whether act `i`'s set is drawn at progress `p`: its own act, plus both ends of a flight in progress. */
+/** Whether act `i`'s set is drawn at progress `p`: during a seam, the outgoing room before the cut, the incoming one after. */
 export function actVisible(i: number, p: number): boolean {
   const hit = flightAt(p);
-  if (hit && (hit.flight.toAct === i || (hit.flight.fromAct === i && !hit.flight.hideFromAct))) return true;
-  if (hit && hit.flight.fromAct === i) return false;
+  if (hit) {
+    if (hit.t < FLIGHT_CUT) return hit.flight.fromAct === i && !hit.flight.hideFromAct;
+    return hit.flight.toAct === i;
+  }
   return actIndexAt(p) === i;
 }
 
@@ -371,7 +373,7 @@ export const STORY_ACTS: StoryActConfig[] = [
       { p: 0.0505, pos: [9.2, 4.5, 5.2], look: [-3.0, 2.0, -3.5] },
       { p: 0.082, pos: [-2.6, 2.75, -3.7], look: [-3.0, 1.85, -14.2] },
       { p: 0.1325, pos: [-4.2, 2.45, -6.0], look: [-2.4, 1.50, -14.5] },
-      // The moon in the workshop window, held until the scroll jumps to the flight into Wenzhou.
+      // The moon in the workshop window, held until the scroll jumps to the seam into Wenzhou.
       { p: 0.1641 - BRIDGE_HOLD, ...shot("moonCourtyard") },
       { p: 0.1641, ...shot("moonCourtyard") },
       { p: 0.1955, pos: [-2.4, 2.0, -2.2], look: [-3.2, 1.55, 4.8] },
@@ -414,10 +416,12 @@ export const STORY_ACTS: StoryActConfig[] = [
       // Landed from Act 01: the moon through the rain window, then pull back into the room.
       { p: 0.4563, ...shot("moonWenzhou") },
       { p: 0.4563 + BRIDGE_HOLD, ...shot("moonWenzhou") },
+      // Straight back through the middle upper pane (between the mullions) before turning into the room.
+      { p: 0.4683, pos: [-0.95, 2.0, -1.65], look: [-0.95, 2.05, -4.34] },
       { p: 0.4723, pos: [0.52, 1.34, 1.82], look: [-0.05, 1.1, -1.65] },
       { p: 0.485, pos: [0.22, 1.28, 1.45], look: [-0.28, 1.06, -1.65] },
       { p: 0.498, pos: [-0.24, 1.16, 0.92], look: [-0.78, 0.98, -1.65] },
-      // Down onto the open notebook, which then flies to the high-school desk.
+      // Down onto the open notebook; the seam closes in on it and cuts to the high-school desk.
       { p: 0.5225 - BRIDGE_HOLD, ...shot("notebookWenzhou") },
       { p: 0.5225, ...shot("notebookWenzhou") },
     ],
@@ -458,7 +462,9 @@ export const STORY_ACTS: StoryActConfig[] = [
       { p: 0.5805, pos: [-0.6, 1.6, 2.4], look: [-0.9, 1.15, -1.2] },
       { p: 0.5925, pos: [-0.1, 1.55, 2.4], look: [0.15, 1.1, -1.4] },
       { p: 0.62, pos: [0.3, 1.45, 1.7], look: [0.65, 1.15, -1.6] },
-      // The sketch on the easel, which flies to the dorm and lands on his drawing tablet.
+      // The sketch on the easel, approached square-on from across the room so the easel legs stay beside it;
+      // the seam closes in on it and cuts to his drawing tablet in the dorm.
+      { p: 0.6262, pos: [-1.11, 1.33, 0.52], look: [-1.544, 1.152, -0.901] },
       { p: 0.6379 - BRIDGE_HOLD, ...shot("sketchEasel") },
       { p: 0.6379, ...shot("sketchEasel") },
     ],
@@ -496,10 +502,12 @@ export const STORY_ACTS: StoryActConfig[] = [
       // Landed from Act 03: the same sketch on his drawing tablet, then pull back.
       { p: 0.6779, ...shot("sketchTablet") },
       { p: 0.6779 + BRIDGE_HOLD, ...shot("sketchTablet") },
+      // Rise straight up off the tablet first, clear of the things on the desk.
+      { p: 0.6899, pos: [-1.2, 1.42, 0.25], look: [-1.33, 0.78, -0.35] },
       { p: 0.6959, pos: [0.6, 1.65, 2.25], look: [0.0, 1.45, -2.3] },
       { p: 0.708, pos: [0.4, 1.55, 1.8], look: [-1.0, 1.1, -0.6] },
       { p: 0.733, pos: [0.0, 1.45, 1.2], look: [-1.35, 1.0, -0.4] },
-      // The vocabulary app on his laptop, which flies to the laptop at his grad desk.
+      // The vocabulary app on his laptop; the seam closes in on it and cuts to the laptop at his grad desk.
       { p: 0.7533 - BRIDGE_HOLD, ...shot("laptopDorm") },
       { p: 0.7533, ...shot("laptopDorm") },
     ],
@@ -537,6 +545,8 @@ export const STORY_ACTS: StoryActConfig[] = [
       // Landed from Act 04: the same app on the laptop at his grad desk, then pull back to the agents.
       { p: 0.7933, ...shot("laptopGrad") },
       { p: 0.7933 + BRIDGE_HOLD, ...shot("laptopGrad") },
+      // Back off the laptop along its screen before swinging to the monitors, clear of the left one.
+      { p: 0.8053, pos: [0.8, 1.05, -0.55], look: [1.097, 0.88, -1.432] },
       { p: 0.8113, pos: [0.1, 1.3, 0.15], look: [0.0, 1.1, -1.6] },
       { p: 0.825, pos: [0.35, 1.45, 1.1], look: [0.05, 1.05, -1.4] },
       { p: 0.8599, pos: [0.4, 1.55, 1.9], look: [0.6, 0.9, -0.6] },

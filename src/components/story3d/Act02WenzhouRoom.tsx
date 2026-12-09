@@ -185,7 +185,7 @@ export default function Act02WenzhouRoom({
   progressRef,
   reduce,
 }: {
-  /** Drawn this frame: its own act, or one end of a flight in progress. */
+  /** Drawn this frame: its own act, or the side of a seam cut it is on. */
   active: boolean;
   progressRef: React.MutableRefObject<number>;
   reduce: boolean;

@@ -3,7 +3,11 @@ import {
   ACT_ORIGINS,
   BRIDGES,
   BRIDGE_ACT,
+  BRIDGE_APP_SIZE,
+  BRIDGE_MOON_RADIUS,
   BRIDGE_SHOTS,
+  BRIDGE_SKETCH_SIZE,
+  FLIGHT_CUT,
   bridgeShot,
   type BridgeKey,
   type BridgeSurface,
@@ -18,103 +22,106 @@ export function surfaceQuaternion(s: BridgeSurface): THREE.Quaternion {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, n));
 }
 
-function worldCenter(key: BridgeKey): THREE.Vector3 {
-  return new THREE.Vector3(...BRIDGES[key].center).add(new THREE.Vector3(...ACT_ORIGINS[BRIDGE_ACT[key]]));
-}
-
-function shotOffset(key: BridgeKey): THREE.Vector3 {
-  const { dist, tilt } = BRIDGE_SHOTS[key];
-  const { pos } = bridgeShot(BRIDGES[key], dist, tilt);
-  return new THREE.Vector3(...pos).sub(new THREE.Vector3(...BRIDGES[key].center));
-}
-
-/** Rooms are open toward +z: carried objects leave and enter through that side, at this height and depth. */
-const DOORWAY_Y = 1.5;
-const DOORWAY_Z = 3.4;
-const LIFT = 0.25;
-
-type PreparedFlight = {
-  curve: THREE.CatmullRomCurve3;
-  qa: THREE.Quaternion;
-  qb: THREE.Quaternion;
-  offA: THREE.Vector3;
-  offB: THREE.Vector3;
-  scaleA: number;
-  scaleB: number;
-  wide: THREE.Vector3 | null;
-};
-
-const prepared = new Map<StoryFlight, PreparedFlight>();
-
-function prepare(f: StoryFlight): PreparedFlight {
-  const hit = prepared.get(f);
+const surfaces = new Map<BridgeKey, { s: BridgeSurface; q: THREE.Quaternion }>();
+/** Bridge surface in world coordinates (its act's origin added), with its picture rotation. */
+function worldSurface(key: BridgeKey): { s: BridgeSurface; q: THREE.Quaternion } {
+  const hit = surfaces.get(key);
   if (hit) return hit;
-  const a = worldCenter(f.a);
-  const b = worldCenter(f.b);
-  const pts = [a];
-  if (f.wide) {
-    const oa = ACT_ORIGINS[f.fromAct];
-    const ob = ACT_ORIGINS[f.toAct];
-    pts.push(a.clone().add(new THREE.Vector3(0, LIFT, 0)));
-    pts.push(new THREE.Vector3(a.x, oa[1] + DOORWAY_Y, oa[2] + DOORWAY_Z));
-    pts.push(new THREE.Vector3(b.x, ob[1] + DOORWAY_Y, ob[2] + DOORWAY_Z));
-    pts.push(b.clone().add(new THREE.Vector3(0, LIFT, 0)));
-  }
-  pts.push(b);
-  const made: PreparedFlight = {
-    curve: new THREE.CatmullRomCurve3(pts, false, "centripetal"),
-    qa: surfaceQuaternion(BRIDGES[f.a]),
-    qb: surfaceQuaternion(BRIDGES[f.b]),
-    offA: shotOffset(f.a),
-    offB: shotOffset(f.b),
-    scaleA: BRIDGE_SHOTS[f.a].scale,
-    scaleB: BRIDGE_SHOTS[f.b].scale,
-    wide: f.wide ? new THREE.Vector3(...f.wide) : null,
-  };
-  prepared.set(f, made);
+  const c = BRIDGES[key].center;
+  const o = ACT_ORIGINS[BRIDGE_ACT[key]];
+  const s: BridgeSurface = { ...BRIDGES[key], center: [c[0] + o[0], c[1] + o[1], c[2] + o[2]] };
+  const made = { s, q: surfaceQuaternion(s) };
+  surfaces.set(key, made);
   return made;
 }
+
+/** What has to cover the whole screen at the cut, at scale 1: a disc radius, or a picture's width and height. */
+const FILL_SIZE: Record<BridgeKey, number | [number, number]> = {
+  moonCourtyard: BRIDGE_MOON_RADIUS,
+  moonWenzhou: BRIDGE_MOON_RADIUS,
+  // Two open pages side by side, a little inside their outer edges.
+  notebookWenzhou: [0.34, 0.22],
+  notebookHighschool: [0.34, 0.22],
+  sketchEasel: BRIDGE_SKETCH_SIZE,
+  sketchTablet: BRIDGE_SKETCH_SIZE,
+  laptopDorm: BRIDGE_APP_SIZE,
+  laptopGrad: BRIDGE_APP_SIZE,
+};
+/** Fraction of the exact covering distance, so the edges stay off screen even with the slight tilt. */
+const OVERFILL = 0.8;
+/** Tilt of the full-screen shot: square-on, but not exactly straight down (lookAt needs a horizontal hint). */
+const FILL_TILT = 0.08;
+/** Seam progress spent closing in (from the start) and pulling back (to the end); the rest holds full screen. */
+const MOVE = 0.4;
 
 export function smoothstep(t: number) {
   const c = Math.max(0, Math.min(1, t));
   return c * c * (3 - 2 * c);
 }
 
+/** Camera distance (at scale 1) where the bridge object covers the screen; never farther than most of its shot. */
+function fillDistance(f: StoryFlight, aspect: number, tanHalfV: number): number {
+  const size = FILL_SIZE[f.a];
+  const cover =
+    typeof size === "number"
+      ? size / (tanHalfV * Math.hypot(1, aspect))
+      : Math.min(size[1] / 2 / tanHalfV, size[0] / 2 / (tanHalfV * aspect));
+  const shotA = BRIDGE_SHOTS[f.a].dist / BRIDGE_SHOTS[f.a].scale;
+  const shotB = BRIDGE_SHOTS[f.b].dist / BRIDGE_SHOTS[f.b].scale;
+  return Math.min(cover * OVERFILL, shotA * 0.7, shotB * 0.7);
+}
+
 export type FlightPose = {
+  /** Which end of the seam is on screen: the outgoing bridge before the cut, the incoming one after. */
+  key: BridgeKey;
   carrierPos: THREE.Vector3;
   carrierQuat: THREE.Quaternion;
   carrierScale: number;
   camPos: THREE.Vector3;
   camLook: THREE.Vector3;
+  camUp: THREE.Vector3;
 };
 
 export function makeFlightPose(): FlightPose {
   return {
+    key: "moonCourtyard",
     carrierPos: new THREE.Vector3(),
     carrierQuat: new THREE.Quaternion(),
     carrierScale: 1,
     camPos: new THREE.Vector3(),
     camLook: new THREE.Vector3(),
+    camUp: new THREE.Vector3(0, 1, 0),
   };
 }
 
-const offTmp = new THREE.Vector3();
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
+const upTmp = new THREE.Vector3();
 
-/** Where the carried object and the camera riding with it are at flight progress t (0..1). */
-export function flightPose(f: StoryFlight, t: number, out: FlightPose): FlightPose {
-  const pf = prepare(f);
-  const e = smoothstep(t);
-  pf.curve.getPointAt(e, out.carrierPos);
-  out.carrierQuat.slerpQuaternions(pf.qa, pf.qb, e);
-  out.carrierScale = THREE.MathUtils.lerp(pf.scaleA, pf.scaleB, e);
-  offTmp.lerpVectors(pf.offA, pf.offB, e);
-  if (pf.wide) {
-    // Pull back to show the rooms while the object is in the open, then close in again to land.
-    const pull = smoothstep(t / 0.3) * smoothstep((1 - t) / 0.3);
-    offTmp.lerp(pf.wide, pull);
-  }
-  out.camPos.copy(out.carrierPos).add(offTmp);
-  out.camLook.copy(out.carrierPos);
+/**
+ * Camera and bridge object at seam progress t (0..1). Before FLIGHT_CUT the camera closes in on the outgoing
+ * object until it fills the screen; after, it starts from the same full-screen framing on the incoming twin
+ * and pulls back to that bridge's own shot. Camera "up" turns toward the picture's up as it closes in, so both
+ * sides of the cut are framed identically.
+ */
+export function flightPose(f: StoryFlight, t: number, aspect: number, tanHalfV: number, out: FlightPose): FlightPose {
+  const before = t < FLIGHT_CUT;
+  const key = before ? f.a : f.b;
+  const near = before ? smoothstep(t / MOVE) : smoothstep((1 - t) / MOVE);
+  const shot = BRIDGE_SHOTS[key];
+  const fill = fillDistance(f, aspect, tanHalfV) * shot.scale;
+  // Geometric blend: the push-in keeps a steady feel from far to close.
+  const dist = shot.dist * Math.pow(fill / shot.dist, near);
+  const tilt = THREE.MathUtils.lerp(shot.tilt, FILL_TILT, near);
+  const { s, q } = worldSurface(key);
+  const { pos, look } = bridgeShot(s, dist, tilt);
+
+  out.key = key;
+  out.carrierPos.set(...s.center);
+  out.carrierQuat.copy(q);
+  out.carrierScale = shot.scale;
+  out.camPos.set(...pos);
+  out.camLook.set(...look);
+  upTmp.set(...s.up).normalize();
+  out.camUp.copy(WORLD_UP).lerp(upTmp, near).normalize();
   return out;
 }
-
