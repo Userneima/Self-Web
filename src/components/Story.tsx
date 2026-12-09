@@ -1138,6 +1138,11 @@ export default function Story() {
             )}
           </header>
         )}
+        {is3D && (
+          <p className="mb-10 text-center font-serif-zh text-[18px] text-[#e7d9c2] sm:text-[20px]">
+            {t({ zh: "以下是完整的文字故事", en: "Below is the full story, in words" })}
+          </p>
+        )}
 
         {/* Luminous orbital timeline axis with solid opaque staggered cards */}
         <div className="relative space-y-10 pl-7 md:space-y-14 md:pl-0">
@@ -2244,7 +2249,7 @@ export default function Story() {
                 : null;
               const ctaText = activeEditMode
                 ? t({ zh: "编辑这一章 →", en: "Edit chapter →" })
-                : t({ zh: "打开这一章 →", en: "Open chapter →" });
+                : t({ zh: "查看完整故事内容 →", en: "Read the full story →" });
 
               return (
                 <div
