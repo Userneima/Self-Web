@@ -73,24 +73,6 @@ export type StoryCutConfig = {
 export const MEMORY_SKIP = { from: 0.1641, to: 0.4163 };
 /** The track ends right after the dark cut into the story-card backdrop (the last STORY_ACTS entry). */
 export const TRACK_END_P = 0.9047;
-const SCROLL_SPAN = TRACK_END_P - (MEMORY_SKIP.to - MEMORY_SKIP.from);
-
-/** Scroll length of the cinema track; Act 01 keeps its original 820svh pacing inside it. */
-export const TRACK_SVH = Math.round(1300 * SCROLL_SPAN);
-
-/** Scroll progress of the track (0..1) → scene timeline p. */
-export function scenePFromScroll(s: number): number {
-  const x = s * SCROLL_SPAN;
-  return x <= MEMORY_SKIP.from ? x : x + (MEMORY_SKIP.to - MEMORY_SKIP.from);
-}
-
-/** Scene timeline p → scroll progress of the track; p inside the skipped span maps to the cut. */
-export function scrollFromSceneP(p: number): number {
-  if (p <= MEMORY_SKIP.from) return p / SCROLL_SPAN;
-  if (p < MEMORY_SKIP.to) return MEMORY_SKIP.from / SCROLL_SPAN;
-  return Math.min(1, (p - (MEMORY_SKIP.to - MEMORY_SKIP.from)) / SCROLL_SPAN);
-}
-
 /**
  * Portrait screens (phones) show a crop of the landscape shot. The camera renders as if on a
  * designAspect-wide screen `zoom` times the phone's height (below 1 pulls back, so the crop keeps
@@ -638,6 +620,61 @@ export const STORY_ACTS: StoryActConfig[] = [
 
 /** The five life chapters shown as cinema captions and nav dots (everything but the card backdrop). */
 export const CHAPTER_ACTS = STORY_ACTS.filter((act) => act.sectionId);
+
+/**
+ * Caption windows the scroll track passes through: the five chapters plus Act 01's fabrics story
+ * (the other side stories sit inside MEMORY_SKIP). Their fully shown spans take DWELL_STRETCH
+ * times more scroll than the camera moves, so a flick does not carry the reader past the text.
+ */
+export const TRACK_CAPTIONS: { fadeIn: [number, number]; dwell: [number, number]; fadeOut: [number, number] }[] = [
+  ...CHAPTER_ACTS,
+  ...FLOATING_MEMORIES,
+].filter((w) => w.dwell[1] <= MEMORY_SKIP.from || (w.dwell[0] >= MEMORY_SKIP.to && w.dwell[1] <= TRACK_END_P));
+const DWELL_STRETCH = 2.5;
+
+/** Scene timeline split into pieces with their scroll weight (0 = jumped over, >1 = slowed down). */
+const SCROLL_PIECES = (() => {
+  const cuts = new Set<number>([0, MEMORY_SKIP.from, MEMORY_SKIP.to, TRACK_END_P]);
+  TRACK_CAPTIONS.forEach((w) => w.dwell.forEach((p) => cuts.add(p)));
+  const sorted = [...cuts].sort((a, b) => a - b);
+  let len = 0;
+  const pieces: { p0: number; p1: number; w: number; s0: number }[] = [];
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const [p0, p1] = [sorted[i], sorted[i + 1]];
+    const mid = (p0 + p1) / 2;
+    const w =
+      mid > MEMORY_SKIP.from && mid < MEMORY_SKIP.to
+        ? 0
+        : TRACK_CAPTIONS.some((c) => mid > c.dwell[0] && mid < c.dwell[1])
+          ? DWELL_STRETCH
+          : 1;
+    pieces.push({ p0, p1, w, s0: len });
+    len += (p1 - p0) * w;
+  }
+  return { pieces, len };
+})();
+
+/** Scroll length of the cinema track; one unit of plain camera motion keeps its 1300svh pacing. */
+export const TRACK_SVH = Math.round(1300 * SCROLL_PIECES.len);
+
+/** Scroll progress of the track (0..1) → scene timeline p. */
+export function scenePFromScroll(s: number): number {
+  const x = Math.max(0, Math.min(1, s)) * SCROLL_PIECES.len;
+  for (const piece of SCROLL_PIECES.pieces) {
+    if (piece.w === 0) continue;
+    const s1 = piece.s0 + (piece.p1 - piece.p0) * piece.w;
+    if (x <= s1) return piece.p0 + (x - piece.s0) / piece.w;
+  }
+  return TRACK_END_P;
+}
+
+/** Scene timeline p → scroll progress of the track; p inside the skipped span maps to the cut. */
+export function scrollFromSceneP(p: number): number {
+  for (const piece of SCROLL_PIECES.pieces) {
+    if (p <= piece.p1) return (piece.s0 + (Math.max(p, piece.p0) - piece.p0) * piece.w) / SCROLL_PIECES.len;
+  }
+  return 1;
+}
 
 /** Index into STORY_ACTS of the act that owns track progress `p`. */
 export function actIndexAt(p: number): number {

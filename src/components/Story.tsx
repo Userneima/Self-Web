@@ -21,6 +21,7 @@ import {
   actIndexAt,
   scenePFromScroll,
   scrollFromSceneP,
+  TRACK_CAPTIONS,
   TRACK_SVH,
 } from "@/components/story3d/config";
 import { useSceneFocus } from "@/components/story3d/useSceneFocus";
@@ -790,6 +791,63 @@ export default function Story() {
       window.removeEventListener("resize", scheduleTick);
     };
   }, [is3D, reduce, applyCinemaOverlays, updateReadingHighlight]);
+
+  // Snap to a caption: when scrolling stops while a caption is still fading in or out (or just
+  // short of it), glide to the nearest point where it is fully shown.
+  useEffect(() => {
+    if (!is3D) return;
+    const SETTLE_MS = 180;
+    let timer = 0;
+    let touching = false;
+
+    const snap = () => {
+      const track = trackRef.current;
+      if (!track || touching || focusActiveRef.current) return;
+      const maxScroll = Math.max(1, track.offsetHeight - window.innerHeight);
+      const scrolled = -track.getBoundingClientRect().top;
+      if (scrolled <= 0 || scrolled >= maxScroll) return;
+      const p = scenePFromScroll(scrolled / maxScroll);
+      for (const c of TRACK_CAPTIONS) {
+        const lead = c.fadeIn[1] - c.fadeIn[0];
+        if (p < c.fadeIn[0] - lead || p > c.fadeOut[1]) continue;
+        if (p >= c.dwell[0] && p <= c.dwell[1]) return;
+        // Coming in, land past the end of the camera's push-in; going back, just inside the end.
+        const span = c.dwell[1] - c.dwell[0];
+        const pTarget = p < c.dwell[0] ? c.dwell[0] + span * 0.35 : c.dwell[1] - span * 0.12;
+        const trackTopDoc = track.getBoundingClientRect().top + window.scrollY;
+        window.scrollTo({
+          top: trackTopDoc + scrollFromSceneP(pTarget) * maxScroll,
+          behavior: reduce ? "auto" : "smooth",
+        });
+        return;
+      }
+    };
+
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(snap, SETTLE_MS);
+    };
+    const onTouchStart = () => {
+      touching = true;
+      window.clearTimeout(timer);
+    };
+    const onTouchEnd = () => {
+      touching = false;
+      schedule();
+    };
+
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
+    };
+  }, [is3D, reduce]);
 
   const scrollToTrackProgress = useCallback((pTarget: number) => {
     const track = trackRef.current;
