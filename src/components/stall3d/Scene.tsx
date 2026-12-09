@@ -167,7 +167,7 @@ export default function Scene(p: SceneProps) {
         <FrontPlate onClick={p.view === "overview" ? p.onEnterCounter : undefined} />
         <Wheel />
         <Stools />
-        <MenuBoard items={p.menu} onSelect={p.onMenu} />
+        <NarrowAware>{(narrow) => <MenuBoard narrow={narrow} items={p.menu} onSelect={p.onMenu} />}</NarrowAware>
 
         <HoverProjector balls={p.balls} hover={p.hover} view={p.view} labelRef={p.labelRef} />
         <ReadyNotifier onReady={onReady} />

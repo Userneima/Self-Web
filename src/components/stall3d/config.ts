@@ -247,6 +247,39 @@ export const menuBoard = {
     swayDeg: 2.2, // idle swing either side
     hoverLift: 0.06, // how far the pointed tag comes off the board
     wiggleDeg: 9, // the little shake when the pointer arrives
+    textZh: 132, // canvas px
+    textEn: 114,
+    arrow: true,
+  },
+  titleSize: { zh: 132, en: 124 }, // canvas px
+  titleY: 0.155, // fraction of the board face from the top
+  ruleY: 0.265,
+  // Portrait screens use a low, wide board standing on the ground in front of
+  // the stall, filling the empty band below it; the tags hang side by side so
+  // each can be big enough to read on a phone.
+  narrow: {
+    x: 0.54, // on the camera's line through the stall centre
+    z: 7.25,
+    rotationY: 0.07, // square to the camera
+    width: 1.95,
+    height: 0.7,
+    legHeight: 1.12,
+    titleSize: { zh: 92, en: 88 },
+    titleY: 0.2,
+    ruleY: 0.36,
+    tagNailY: 0.03,
+    tagGap: 0.05,
+    tag: {
+      width: 0.58,
+      height: 0.21,
+      drop: 0.04,
+      swayDeg: 1.6,
+      hoverLift: 0.05,
+      wiggleDeg: 7,
+      textZh: 170,
+      textEn: 120,
+      arrow: false, // no arrow so the label fits big
+    },
   },
 };
 
@@ -299,11 +332,11 @@ export const camera = {
   target: [0.28, 1.56, 0] as [number, number, number],
   parallax: 0.32, // how far the mouse moves the camera
   // The camera backs off until this much width (either side of the target)
-  // fits on screen. Portrait screens back off a little and aim right of the
-  // stall centre so the menu board stays in frame.
+  // fits on screen. Portrait screens frame just the stall and move the menu
+  // board to the ground in front of it.
   fitHalfWidth: 3.25,
-  fitHalfWidthNarrow: 3.0,
-  narrowTargetX: 0.42, // portrait: stall plus the menu board on its right
+  fitHalfWidthNarrow: 2.32,
+  narrowTargetX: 0, // portrait: the menu board stands in front of the stall (menuBoard.narrow)
   narrowTargetY: 1.62,
   narrowAspect: 0.8,
   // Counter View ("拉近到板前"): elevated framing over both griddle rows while keeping the chef visible below the noren.

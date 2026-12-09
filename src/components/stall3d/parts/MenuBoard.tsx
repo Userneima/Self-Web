@@ -20,13 +20,16 @@ export type MenuItem = { label: T; href: string };
 export default function MenuBoard({
   items,
   onSelect,
+  narrow = false,
 }: {
   items: MenuItem[];
   onSelect: (href: string, at: THREE.Vector3) => void;
+  narrow?: boolean;
 }) {
   const { t, font, lang } = useScene();
   const [hover, setHover] = useState<number | null>(null);
-  const aspect = M.width / M.height;
+  const B = narrow ? M.narrow : M;
+  const aspect = B.width / B.height;
   const canvasH = 1024 / aspect;
 
   const legWood = useMemo(() => stallWoodSet([1, 1], "color+bump"), []);
@@ -39,34 +42,37 @@ export default function MenuBoard({
         bg: colors.chalk,
         style: "chalk",
         font,
-        dashedRuleY: canvasH * 0.265,
+        dashedRuleY: canvasH * B.ruleY,
         lines: [
           {
             text: t(M.title),
-            size: lang === "zh" ? 132 : 124,
-            y: canvasH * 0.155,
+            size: lang === "zh" ? B.titleSize.zh : B.titleSize.en,
+            y: canvasH * B.titleY,
             color: colors.chalkText,
             weight: 400,
             spacing: lang === "zh" ? 16 : 4,
           },
         ],
       }),
-    [aspect, canvasH, t, font, lang],
+    [aspect, canvasH, t, font, lang, B],
   );
 
-  const boardCenterY = M.legHeight - M.height / 2 - 0.14;
+  const boardCenterY = B.legHeight - B.height / 2 - 0.14;
 
   return (
-    <group position={[M.x, 0, M.z]} rotation={[0, M.rotationY, 0]}>
+    <group
+      position={narrow ? [M.narrow.x, 0, M.narrow.z] : [M.x, 0, M.z]}
+      rotation={[0, narrow ? M.narrow.rotationY : M.rotationY, 0]}
+    >
       {/* Front & back wooden A-frame legs */}
       {[-1, 1].flatMap((sx) =>
         [-1, 1].map((sz) => (
           <RoundedBox
             key={`${sx}${sz}`}
-            args={[0.054, M.legHeight, 0.054]}
+            args={[0.054, B.legHeight, 0.054]}
             radius={0.008}
             smoothness={2}
-            position={[sx * (M.width / 2 + 0.036), M.legHeight / 2 - 0.02, sz * 0.175]}
+            position={[sx * (B.width / 2 + 0.036), B.legHeight / 2 - 0.02, sz * 0.175]}
             rotation={[sz * -0.17, 0, 0]}
             castShadow
             receiveShadow
@@ -79,11 +85,11 @@ export default function MenuBoard({
       {/* Top brass hinge collars & side fold-limiter bars */}
       {[-1, 1].map((sx) => (
         <group key={`hinge${sx}`}>
-          <mesh position={[sx * (M.width / 2 + 0.036), M.legHeight - 0.06, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <mesh position={[sx * (B.width / 2 + 0.036), B.legHeight - 0.06, 0]} rotation={[0, 0, Math.PI / 2]}>
             <cylinderGeometry args={[0.014, 0.014, 0.07, 10]} />
             <meshStandardMaterial color={colors.brass} metalness={0.8} roughness={0.3} />
           </mesh>
-          <mesh position={[sx * (M.width / 2 + 0.036), 0.44, 0]}>
+          <mesh position={[sx * (B.width / 2 + 0.036), 0.44, 0]}>
             <boxGeometry args={[0.015, 0.015, 0.42]} />
             <meshStandardMaterial color={colors.metal} metalness={0.7} roughness={0.4} />
           </mesh>
@@ -92,18 +98,18 @@ export default function MenuBoard({
 
       {/* Tilted front chalkboard assembly */}
       <group position={[0, boardCenterY, 0.13]} rotation={[-0.17, 0, 0]}>
-        <RoundedBox args={[M.width + 0.09, M.height + 0.09, 0.048]} radius={0.01} smoothness={3} castShadow receiveShadow>
+        <RoundedBox args={[B.width + 0.09, B.height + 0.09, 0.048]} radius={0.01} smoothness={3} castShadow receiveShadow>
           <meshStandardMaterial map={frameWood.map} bumpMap={frameWood.bumpMap} bumpScale={0.008} roughness={0.76} />
         </RoundedBox>
 
         <mesh position={[0, 0, 0.025]}>
-          <planeGeometry args={[M.width, M.height]} />
+          <planeGeometry args={[B.width, B.height]} />
           <meshStandardMaterial map={face} roughness={0.94} />
         </mesh>
 
         {/* Bottom wooden chalk tray with two tiny chalk sticks & a felt eraser */}
-        <group position={[0, -M.height / 2 - 0.03, 0.045]}>
-          <RoundedBox args={[M.width + 0.04, 0.032, 0.065]} radius={0.006} smoothness={2} castShadow>
+        <group position={[0, -B.height / 2 - 0.03, 0.045]}>
+          <RoundedBox args={[B.width + 0.04, 0.032, 0.065]} radius={0.006} smoothness={2} castShadow>
             <meshStandardMaterial map={frameWood.map} roughness={0.78} />
           </RoundedBox>
           {/* White chalk */}
@@ -133,7 +139,9 @@ export default function MenuBoard({
           <HangingTag
             key={it.href}
             label={t(it.label)}
-            nailY={M.tag.firstNailY - i * M.tag.spacing}
+            tag={narrow ? M.narrow.tag : M.tag}
+            nailX={narrow ? (i - (items.length - 1) / 2) * (M.narrow.tag.width + M.narrow.tagGap) : 0}
+            nailY={narrow ? M.narrow.tagNailY : M.tag.firstNailY - i * M.tag.spacing}
             phase={i * 1.9}
             active={hover === i}
             onOver={() => setHover(i)}
@@ -151,6 +159,8 @@ export default function MenuBoard({
 // moves, so the hover doesn't flicker as it swings.
 function HangingTag({
   label,
+  tag: G,
+  nailX,
   nailY,
   phase,
   active,
@@ -159,6 +169,8 @@ function HangingTag({
   onClick,
 }: {
   label: string;
+  tag: typeof M.tag | typeof M.narrow.tag;
+  nailX: number;
   nailY: number;
   phase: number;
   active: boolean;
@@ -168,7 +180,6 @@ function HangingTag({
 }) {
   const cursor = useHoverCursor();
   const { font, lang, reduce } = useScene();
-  const G = M.tag;
   const swing = useRef<THREE.Group>(null);
   const lift = useRef<THREE.Group>(null);
   const edge = useRef<THREE.MeshStandardMaterial>(null);
@@ -186,8 +197,8 @@ function HangingTag({
       border: "rgba(90,55,25,0.55)",
       lines: [
         {
-          text: `${label}  →`,
-          size: lang === "zh" ? 132 : 114,
+          text: G.arrow ? `${label}  →` : label,
+          size: lang === "zh" ? G.textZh : G.textEn,
           y: canvasH * 0.52,
           color: colors.plateText,
           weight: 400,
@@ -195,7 +206,7 @@ function HangingTag({
         },
       ],
     });
-  }, [G.width, G.height, font, label, lang]);
+  }, [G, font, label, lang]);
 
   // Strings run from the nail to two points on the tag's top edge.
   const strings = useMemo(() => {
@@ -239,7 +250,7 @@ function HangingTag({
   const tagY = -G.drop - G.height / 2;
 
   return (
-    <group position={[0, nailY, 0.03]}>
+    <group position={[nailX, nailY, 0.03]}>
       {/* Brass nail */}
       <mesh position={[0, 0, 0.012]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.014, 0.014, 0.026, 12]} />
