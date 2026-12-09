@@ -15,6 +15,8 @@ import {
   BRIDGE_APP_SIZE,
   BRIDGE_SKETCH_SIZE,
   FLIGHT_CUT,
+  FLOATING_MEMORIES,
+  MEMORY_SKIP,
   STORY_ACTS,
   TIMELINE_CAMERA_FRAMES,
   actIndexAt,
@@ -164,10 +166,20 @@ const runCache = new WeakMap<StoryCameraKeyframe[], CameraRun[]>();
  * and at the ends; in between it glides through every keyframe on one Catmull-Rom curve instead of easing to a
  * stop at each ("World pauses between sections" is the classic scroll-world flaw).
  */
+/** A side story's camera rests exactly on its hold, so each one is its own glide. */
+const MEMORY_HOLDS = FLOATING_MEMORIES.map((m) => m.jumpP);
+
 function cameraRuns(frames: StoryCameraKeyframe[]): CameraRun[] {
   const hit = runCache.get(frames);
   if (hit) return hit;
-  const stops = frames.map((f, i) => i === 0 || i === frames.length - 1 || samePose(f, frames[i - 1]) || samePose(f, frames[i + 1]));
+  const stops = frames.map(
+    (f, i) =>
+      i === 0 ||
+      i === frames.length - 1 ||
+      samePose(f, frames[i - 1]) ||
+      samePose(f, frames[i + 1]) ||
+      MEMORY_HOLDS.some((p) => Math.abs(p - f.p) < 1e-6),
+  );
   const runs: CameraRun[] = [];
   let k0 = 0;
   for (let i = 1; i < frames.length; i++) {
@@ -201,9 +213,11 @@ function sampleLocalKeyframes(
   }
   for (const run of cameraRuns(frames)) {
     if (p < run.from || p > run.to) continue;
-    // Ease in and out once over the whole move, then find where that falls among its keyframes.
+    // Ease in and out once over the whole move, then find where that falls among its keyframes. Side stories
+    // are played by a card's own eased tween (useSceneFocus), so they run straight through without a second ease.
     const span = Math.max(0.0001, run.to - run.from);
-    const q = run.from + smoothstep((p - run.from) / span) * span;
+    const sideStory = run.from >= MEMORY_SKIP.from;
+    const q = sideStory ? p : run.from + smoothstep((p - run.from) / span) * span;
     const f = run.frames;
     let i = 0;
     while (i < f.length - 2 && q > f[i + 1].p) i++;

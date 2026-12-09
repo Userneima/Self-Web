@@ -280,6 +280,27 @@ function shot(key: BridgeKey) {
   return bridgeShot(BRIDGES[key], dist, tilt);
 }
 
+/** Act 01 side-story holds: the camera rests here while that object floats in front of it. */
+const MEMORY_SHOTS = {
+  chess: { pos: [-2.4, 2.0, -2.2], look: [-3.2, 1.55, 4.8] },
+  boat: { pos: [-2.8, 2.0, 4.8], look: [-3.8, 1.9, 14.5] },
+  snack: { pos: [1.0, 2.55, 6.8], look: [-3.8, 2.2, 16.0] },
+} satisfies Record<string, { pos: Vec3; look: Vec3 }>;
+
+/**
+ * Where a side story's card opens: a step back and a little up from its hold, so opening the card is a short
+ * push-in instead of the camera rushing over from the previous object.
+ */
+function memoryApproach(key: keyof typeof MEMORY_SHOTS, back = 0.9, lift = 0.12) {
+  const { pos, look } = MEMORY_SHOTS[key];
+  const d = [0, 1, 2].map((i) => pos[i] - look[i]);
+  const len = Math.hypot(d[0], d[1], d[2]);
+  return {
+    pos: [0, 1, 2].map((i) => pos[i] + (d[i] / len) * back + (i === 1 ? lift : 0)) as Vec3,
+    look: [...look] as Vec3,
+  };
+}
+
 /**
  * Where each act's set sits in the one shared world (act-local + origin = world). The Wenzhou room hangs in the
  * night straight beyond the courtyard workshop window; the later rooms
@@ -390,9 +411,16 @@ export const STORY_ACTS: StoryActConfig[] = [
       // The moon in the workshop window, held until the scroll jumps to the seam into Wenzhou.
       { p: 0.1641 - BRIDGE_HOLD, ...shot("moonCourtyard") },
       { p: 0.1641, ...shot("moonCourtyard") },
-      { p: 0.1955, pos: [-2.4, 2.0, -2.2], look: [-3.2, 1.55, 4.8] },
-      { p: 0.2586, pos: [-2.8, 2.0, 4.8], look: [-3.8, 1.9, 14.5] },
-      { p: 0.3217, pos: [1.0, 2.55, 6.8], look: [-3.8, 2.2, 16.0] },
+      // Side stories (only reached from their cards): each card opens on its approach and pushes in to the hold.
+      { p: 0.1703, ...memoryApproach("chess") },
+      { p: 0.1955, ...MEMORY_SHOTS.chess },
+      // Chess → foam boat rises over the 2.35 m yard fence beside the small gate instead of grazing its pier.
+      { p: 0.209, pos: [-2.6, 3.0, 1.8], look: [-3.4, 1.8, 9.0] },
+      { p: 0.2225, pos: [-2.68, 2.85, 3.0], look: [-3.6, 1.85, 11.5] },
+      { p: 0.2334, ...memoryApproach("boat") },
+      { p: 0.2586, ...MEMORY_SHOTS.boat },
+      { p: 0.2965, ...memoryApproach("snack") },
+      { p: 0.3217, ...MEMORY_SHOTS.snack },
       { p: 0.3848, pos: [9.6, 2.85, 11.8], look: [16.2, 2.5, 10.5] },
       { p: 0.4163, pos: [10.8, 2.95, 11.4], look: [16.4, 2.6, 10.5] },
     ],

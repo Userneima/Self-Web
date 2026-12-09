@@ -95,7 +95,7 @@ export function useSceneFocus({
         await new Promise((resolve) => window.setTimeout(resolve, 3200));
         if (sessionRef.current !== session) return;
         setFocus((f) => (f ? { ...f, idx: i } : f));
-        await tweenP(memoryById(memoryIds[i - 1]).jumpP, memoryById(memoryIds[i]).jumpP, 2400);
+        await tweenP(memoryById(memoryIds[i - 1]).jumpP, memoryById(memoryIds[i]).jumpP, 3400);
       }
     },
     [fadeCurtain, focusActiveRef, progressRef, tweenP],
