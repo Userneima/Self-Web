@@ -23,7 +23,6 @@ import {
   flightAt,
   type BridgeKey,
   type StoryCameraKeyframe,
-  type StoryFlight,
 } from "./config";
 import { flightPose, makeFlightPose } from "./flights";
 import { ROOM_GRAD, ROOM_HIGHSCHOOL, ROOM_UNDERGRAD, drawSketchTablet, drawVocabApp } from "./rooms";
@@ -153,6 +152,36 @@ function sampleKeyframes(
   outLook.z += origin[2];
 }
 
+type CameraRun = { from: number; to: number; frames: StoryCameraKeyframe[]; pos: THREE.CatmullRomCurve3; look: THREE.CatmullRomCurve3 };
+
+function samePose(a: StoryCameraKeyframe, b: StoryCameraKeyframe) {
+  return a.pos.every((v, i) => Math.abs(v - b.pos[i]) < 1e-6) && a.look.every((v, i) => Math.abs(v - b.look[i]) < 1e-6);
+}
+
+const runCache = new WeakMap<StoryCameraKeyframe[], CameraRun[]>();
+/**
+ * Splits keyframes into continuous moves. The camera comes to rest only where a pose is held (two equal frames)
+ * and at the ends; in between it glides through every keyframe on one Catmull-Rom curve instead of easing to a
+ * stop at each ("World pauses between sections" is the classic scroll-world flaw).
+ */
+function cameraRuns(frames: StoryCameraKeyframe[]): CameraRun[] {
+  const hit = runCache.get(frames);
+  if (hit) return hit;
+  const stops = frames.map((f, i) => i === 0 || i === frames.length - 1 || samePose(f, frames[i - 1]) || samePose(f, frames[i + 1]));
+  const runs: CameraRun[] = [];
+  let k0 = 0;
+  for (let i = 1; i < frames.length; i++) {
+    if (!stops[i]) continue;
+    const seg = frames.slice(k0, i + 1);
+    const curve = (key: "pos" | "look") =>
+      new THREE.CatmullRomCurve3(seg.map((f) => new THREE.Vector3(...f[key])), false, "centripetal", 0.5);
+    runs.push({ from: frames[k0].p, to: frames[i].p, frames: seg, pos: curve("pos"), look: curve("look") });
+    k0 = i;
+  }
+  runCache.set(frames, runs);
+  return runs;
+}
+
 function sampleLocalKeyframes(
   frames: StoryCameraKeyframe[],
   p: number,
@@ -170,24 +199,19 @@ function sampleLocalKeyframes(
     outLook.set(...last.look);
     return;
   }
-  for (let i = 0; i < frames.length - 1; i++) {
-    const a = frames[i];
-    const b = frames[i + 1];
-    if (p >= a.p && p <= b.p) {
-      const span = Math.max(0.0001, b.p - a.p);
-      const t = smoothstep((p - a.p) / span);
-      outPos.set(
-        THREE.MathUtils.lerp(a.pos[0], b.pos[0], t),
-        THREE.MathUtils.lerp(a.pos[1], b.pos[1], t),
-        THREE.MathUtils.lerp(a.pos[2], b.pos[2], t),
-      );
-      outLook.set(
-        THREE.MathUtils.lerp(a.look[0], b.look[0], t),
-        THREE.MathUtils.lerp(a.look[1], b.look[1], t),
-        THREE.MathUtils.lerp(a.look[2], b.look[2], t),
-      );
-      return;
-    }
+  for (const run of cameraRuns(frames)) {
+    if (p < run.from || p > run.to) continue;
+    // Ease in and out once over the whole move, then find where that falls among its keyframes.
+    const span = Math.max(0.0001, run.to - run.from);
+    const q = run.from + smoothstep((p - run.from) / span) * span;
+    const f = run.frames;
+    let i = 0;
+    while (i < f.length - 2 && q > f[i + 1].p) i++;
+    const local = clamp((q - f[i].p) / Math.max(0.0001, f[i + 1].p - f[i].p), 0, 1);
+    const u = (i + local) / (f.length - 1);
+    run.pos.getPoint(u, outPos);
+    run.look.getPoint(u, outLook);
+    return;
   }
 }
 
@@ -488,12 +512,10 @@ function CardsAlley({ active, reduce }: { active: boolean; reduce: boolean }) {
 }
 
 const SUN_OFFSET = new THREE.Vector3(-6, 12, 4);
-/** A camera target this far from the camera when the act changes is a jump (nav dots, charm cards): snap to it. */
-const SNAP_DISTANCE = 2.5;
-
-function otherEnd(f: StoryFlight, key: BridgeKey): BridgeKey {
-  return key === f.a ? f.b : f.a;
-}
+/** Smoothing of the scroll progress the scene follows (world-bible camera damping range 4.5–7.0; Kage uses 5.2). */
+const PROGRESS_DAMPING = 5.2;
+/** A progress change this big in one frame is a jump, not a scroll: land on it at once. */
+const PROGRESS_JUMP = 0.05;
 
 function CinemaWorld({
   progressRef,
@@ -517,10 +539,11 @@ function CinemaWorld({
   const pointerRef = useRef({ x: 0, y: 0 });
   const targetPos = useRef(new THREE.Vector3(...STORY_ACTS[0].cameraFrames[0].pos));
   const targetLook = useRef(new THREE.Vector3(...STORY_ACTS[0].cameraFrames[0].look));
-  const currentLook = useRef(new THREE.Vector3(...STORY_ACTS[0].cameraFrames[0].look));
+  // Smoothed scroll progress (see PROGRESS_DAMPING); the rooms read it too, so their bridge twins swap in step.
+  const visualProgressRef = useRef(clamp(progressRef.current, 0, 1));
   const pose = useMemo(() => makeFlightPose(), []);
-  // Which end of a seam was on screen last frame, so crossing its cut can snap the camera.
-  const sideRef = useRef<BridgeKey | null>(null);
+  const swayRef = useRef(new THREE.Vector3());
+  const swayTarget = useMemo(() => new THREE.Vector3(), []);
   const carrierRefs = useRef<Partial<Record<CarrierKind, THREE.Group | null>>>({});
   const sunRef = useRef<THREE.DirectionalLight>(null);
   const colorA = useMemo(() => new THREE.Color(), []);
@@ -542,7 +565,15 @@ function CinemaWorld({
   }, [reduce]);
 
   useFrame(({ clock }, delta) => {
-    const p = clamp(progressRef.current, 0, 1);
+    const dt = Math.min(1 / 30, delta);
+    // Everything drawn follows a smoothed copy of the scroll progress, so the camera keeps to its authored path
+    // (smoothing the camera position instead cuts corners between keyframes). Captions stay on the exact value.
+    // A jump (nav dot, charm card, the skipped childhood span) lands at once rather than sweeping every room.
+    const raw = clamp(progressRef.current, 0, 1);
+    const prev = visualProgressRef.current;
+    const p =
+      reduce || Math.abs(raw - prev) > PROGRESS_JUMP ? raw : prev + (raw - prev) * (1 - Math.exp(-PROGRESS_DAMPING * dt));
+    visualProgressRef.current = p;
     const tlP = clamp(timelineProgressRef.current, 0, 1);
     const nextAct = actIndexAt(p);
     const actCfg = STORY_ACTS[nextAct];
@@ -560,16 +591,12 @@ function CinemaWorld({
       const g = carrierRefs.current[k];
       if (g) g.visible = false;
     }
-    let cutNow = false;
     if (hit) {
       const cam = camera as THREE.PerspectiveCamera;
       flightPose(hit.flight, hit.t, cam.aspect, Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), pose);
       targetPos.current.copy(pose.camPos);
       targetLook.current.copy(pose.camLook);
       camera.up.copy(pose.camUp);
-      // The full-screen swap is a cut: the camera jumps with it instead of easing across the world.
-      cutNow = sideRef.current !== null && sideRef.current !== pose.key && sideRef.current === otherEnd(hit.flight, pose.key);
-      sideRef.current = pose.key;
       const g = carrierRefs.current[CARRIER_OF[pose.key]];
       if (g) {
         g.visible = true;
@@ -578,25 +605,16 @@ function CinemaWorld({
         g.scale.setScalar(pose.carrierScale);
       }
     } else if (nextAct === CARDS_ACT && tlP > 0.001) {
-      sideRef.current = null;
       camera.up.set(0, 1, 0);
       sampleKeyframes(TIMELINE_CAMERA_FRAMES, tlP, targetPos.current, targetLook.current);
     } else {
-      sideRef.current = null;
       camera.up.set(0, 1, 0);
       sampleKeyframes(actCfg.cameraFrames, p, targetPos.current, targetLook.current, ACT_ORIGINS[nextAct]);
     }
 
-    const actChanged = nextAct !== prevActRef.current;
-    if (actChanged) {
+    if (nextAct !== prevActRef.current) {
       prevActRef.current = nextAct;
       setReachedAct((r) => Math.max(r, nextAct, hit ? hit.flight.toAct : 0));
-    }
-    // A seam cut, or a jump from the nav or a charm card, lands at once instead of easing there.
-    if (cutNow || (actChanged && camera.position.distanceTo(targetPos.current) > SNAP_DISTANCE)) {
-      camera.position.copy(targetPos.current);
-      currentLook.current.copy(targetLook.current);
-      camera.lookAt(currentLook.current);
     }
 
     // Sky, fog and the shared sun: the outgoing act's until the seam cut, the incoming act's after it.
@@ -628,23 +646,22 @@ function CinemaWorld({
       sun.target.updateMatrixWorld();
     }
 
-    if (!reduce) {
+    // Idle drift and pointer parallax on top of the path, faded out during a seam so both full-screen frames
+    // of the cut match. The offset itself is eased so pointer moves never jerk the shot.
+    swayTarget.set(0, 0, 0);
+    if (!reduce && !hit) {
       const elapsed = clock.elapsedTime;
-      // Sway less the closer the camera is to what it looks at, so close-ups on carried objects stay still.
+      // Sway less the closer the camera is to what it looks at, so close-ups on bridge objects stay still.
       const sway = clamp(targetPos.current.distanceTo(targetLook.current) / 2.5, 0.08, 1);
-      const driftX = Math.sin(elapsed * 0.42) * 0.015;
-      const driftY = Math.cos(elapsed * 0.34) * 0.012;
-      const parX = pointerRef.current.x * 0.05;
-      const parY = -pointerRef.current.y * 0.025;
-      targetPos.current.x += (driftX + parX) * sway;
-      targetPos.current.y += (driftY + parY) * sway;
+      swayTarget.set(
+        (Math.sin(elapsed * 0.42) * 0.015 + pointerRef.current.x * 0.05) * sway,
+        (Math.cos(elapsed * 0.34) * 0.012 - pointerRef.current.y * 0.025) * sway,
+        0,
+      );
     }
-
-    const dt = Math.min(0.05, delta);
-    const damp = reduce ? 1 : 1 - Math.exp(-7.5 * dt);
-    camera.position.lerp(targetPos.current, damp);
-    currentLook.current.lerp(targetLook.current, damp);
-    camera.lookAt(currentLook.current);
+    swayRef.current.lerp(swayTarget, reduce ? 1 : 1 - Math.exp(-4 * dt));
+    camera.position.copy(targetPos.current).add(swayRef.current);
+    camera.lookAt(targetLook.current);
   });
 
   return (
@@ -706,8 +723,8 @@ function CinemaWorld({
         shadow-mapSize-height={1024}
       />
 
-      <Act01Courtyard progressRef={progressRef} active={shown[0]} reduce={reduce} />
-      <Act02WenzhouRoom active={shown[1]} progressRef={progressRef} reduce={reduce} />
+      <Act01Courtyard progressRef={visualProgressRef} active={shown[0]} reduce={reduce} />
+      <Act02WenzhouRoom active={shown[1]} progressRef={visualProgressRef} reduce={reduce} />
       {LATER_ROOMS.map((spec, i) => {
         const actIdx = FIRST_ROOM_ACT + i;
         if (reachedAct < actIdx - 1) return null;
@@ -717,10 +734,10 @@ function CinemaWorld({
               spec={spec}
               active={shown[actIdx]}
               origin={ACT_ORIGINS[actIdx]}
-              progressRef={progressRef}
+              progressRef={visualProgressRef}
               reduce={reduce}
             >
-              {spec === ROOM_HIGHSCHOOL && <HighschoolBridges progressRef={progressRef} />}
+              {spec === ROOM_HIGHSCHOOL && <HighschoolBridges progressRef={visualProgressRef} />}
             </ActRoom>
           </Suspense>
         );
