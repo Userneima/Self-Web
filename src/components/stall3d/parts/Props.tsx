@@ -3,43 +3,43 @@
 // Smaller pieces around the stall: the front wooden plaque, the interactive
 // wooden cart wheel with iron tire, and the interactive splayed-leg yatai stools.
 
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { colors, front, plate as P, stoolAnim, stools, wheel as Wh } from "../config";
 import { useScene } from "../context";
 import { RoundedBox } from "../RoundedBox";
-import { textTexture, type WoodMaps } from "../textures";
+import { type WoodMaps } from "../textures";
 import { darkWoodSet, lightWoodSet, stallWoodSet } from "../woodPalette";
 import { useHoverCursor } from "../cursor";
+import { assetPath } from "@/lib/asset";
+
+// Takoyaki poster on the front plaque, title included (source: private/works-poster-2026-12-10).
+const WORKS_POSTER_URL = {
+  zh: assetPath("/images/works-poster-zh.webp"),
+  en: assetPath("/images/works-poster-en.webp"),
+};
 
 export function FrontPlate({ onClick }: { onClick?: () => void }) {
-  const { t, font, lang } = useScene();
+  const { lang } = useScene();
   const cursor = useHoverCursor();
   const frameWood = useMemo(() => darkWoodSet("color+bump"), []);
-  const aspect = P.width / P.height;
-  const canvasH = Math.round(1024 / aspect);
-  const face = useMemo(
-    () =>
-      textTexture({
-        aspect,
-        bg: colors.plate,
-        style: "plate",
-        border: colors.plateBorder,
-        font,
-        lines: [
-          {
-            text: t(P.title),
-            size: lang === "zh" ? 196 : 158,
-            y: Math.round(canvasH * 0.52),
-            color: colors.plateText,
-            weight: 400,
-            spacing: lang === "zh" ? 32 : 4,
-          },
-        ],
-      }),
-    [aspect, canvasH, t, font, lang],
-  );
+  const [face, setFace] = useState<THREE.Texture | null>(null);
+  useEffect(() => {
+    let live = true;
+    let loaded: THREE.Texture | null = null;
+    new THREE.TextureLoader().load(WORKS_POSTER_URL[lang], (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      loaded = tex;
+      if (live) setFace(tex);
+      else tex.dispose();
+    });
+    return () => {
+      live = false;
+      loaded?.dispose();
+    };
+  }, [lang]);
 
   return (
     <group
@@ -67,7 +67,8 @@ export function FrontPlate({ onClick }: { onClick?: () => void }) {
       </RoundedBox>
       <mesh position={[0, 0, 0.019]}>
         <planeGeometry args={[P.width, P.height]} />
-        <meshStandardMaterial map={face} roughness={0.78} />
+        {/* Keyed so the shader recompiles once the poster texture arrives. */}
+        <meshStandardMaterial key={face?.uuid ?? "blank"} map={face} color={face ? "#ffffff" : colors.plate} roughness={0.78} />
       </mesh>
       {/* Brushed brass rivets in the four corners */}
       {[-1, 1].flatMap((sx) =>

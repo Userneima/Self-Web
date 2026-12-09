@@ -204,7 +204,6 @@ export const plate = {
   width: 1.18,
   height: 0.51,
   y: 0.56, // centre height above the ground
-  title: { zh: "作品", en: "Works" } as T,
 };
 
 export const wheel = {
