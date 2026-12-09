@@ -62,7 +62,9 @@ export default function Stall3D() {
   const [webgl, setWebgl] = useState(true);
   const [sceneReady, setSceneReady] = useState(false);
   const [showPoster, setShowPoster] = useState(true);
-  const [displayFontsReady, setDisplayFontsReady] = useState(false);
+  // Which language's sign font has loaded. Tracked per language: switching 中→EN must
+  // redraw the signs once the other font arrives, not draw them in the fallback for good.
+  const [displayFontsReadyFor, setDisplayFontsReadyFor] = useState<typeof lang | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [view, setView] = useState<StallView>("overview");
   // Height of the footer bar over the bottom of the 3D stage; phones keep the menu board above it.
@@ -135,7 +137,7 @@ export default function Stall3D() {
   // wait for the active language's calligraphy/hand-script font before drawing crisply.
   useEffect(() => {
     if (!webgl || !document.fonts?.load) {
-      setDisplayFontsReady(true);
+      setDisplayFontsReadyFor(lang);
       return;
     }
     const req =
@@ -145,7 +147,7 @@ export default function Stall3D() {
     req
       .catch(() => undefined)
       .then(() => {
-        setDisplayFontsReady(true);
+        setDisplayFontsReadyFor(lang);
       });
   }, [webgl, lang]);
 
@@ -189,9 +191,9 @@ export default function Stall3D() {
     [],
   );
   const stallFont = useMemo(() => {
-    if (!displayFontsReady) return SIGN_FALLBACK_FONT;
+    if (displayFontsReadyFor !== lang) return SIGN_FALLBACK_FONT;
     return lang === "zh" ? `"Ma Shan Zheng", ${SIGN_FALLBACK_FONT}` : `"Kaushan Script", ${SIGN_FALLBACK_FONT}`;
-  }, [displayFontsReady, lang]);
+  }, [displayFontsReadyFor, lang]);
   const info = useMemo(
     () => ({ lang, t, font: stallFont, reduce, mode, isDay, celestialProgress }),
     [lang, t, stallFont, reduce, mode, isDay, celestialProgress],
