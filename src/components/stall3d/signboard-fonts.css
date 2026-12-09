@@ -12,6 +12,9 @@
  * "Takoyaki", "Works", "Menu", "Resume", "My story", "Contact".
  */
 
+/* The English page text (footer buttons) is set in Literata; see globals.css. */
+@import "@fontsource-variable/literata/wght.css";
+
 @font-face {
   font-family: "Ma Shan Zheng";
   font-style: normal;

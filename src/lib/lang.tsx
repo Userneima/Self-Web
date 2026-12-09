@@ -30,6 +30,8 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+    // globals.css picks the English faces from this; the pre-paint script in app/layout.tsx sets it first.
+    document.documentElement.dataset.lang = lang;
   }, [lang]);
 
   const setLang = useCallback((l: Lang) => {

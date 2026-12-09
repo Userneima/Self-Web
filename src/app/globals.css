@@ -20,6 +20,13 @@
   --stall-ink: #f2ede4;
 }
 
+/* English pages read as a book: Literata, made for long reading on screens, sets
+   headings, prose and controls alike. Chinese keeps the faces above. */
+html[data-lang="en"] {
+  --font-serif-en: "Literata Variable";
+  --font-sans: "Literata Variable";
+}
+
 html[data-time="day"] {
   --stall-bg: #7ac0ef;
   --stall-ink: #2c2219;
