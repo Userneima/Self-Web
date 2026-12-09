@@ -84,10 +84,13 @@ export default function ActRoom({
   spec,
   active,
   reduce,
+  children,
 }: {
   spec: RoomSpec;
   active: boolean;
   reduce: boolean;
+  /** Extra objects placed in the room, e.g. match-cut twins of the previous act's objects. */
+  children?: React.ReactNode;
 }) {
   const { scene } = useGLTF(assetPath(spec.url));
 
@@ -129,6 +132,7 @@ export default function ActRoom({
   return (
     <group visible={active}>
       <primitive object={room} />
+      {children}
       {spec.lights.map((l, i) => (
         <pointLight
           key={i}

@@ -5,7 +5,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { assetPath } from "@/lib/asset";
-import { COURTYARD_MOON, FLOATING_MEMORIES } from "./config";
+import { BridgeMoon } from "./bridgeProps";
+import { BRIDGES, FLOATING_MEMORIES } from "./config";
 
 const COURTYARD_URL = assetPath("/models/story-courtyard-s01.glb");
 const ARTIFACTS_URL = assetPath("/models/story-s01-artifacts.glb");
@@ -269,16 +270,13 @@ export default function Act01Courtyard({
         />
       </mesh>
 
-      {/* Moon in the workshop window: the match cut to the moon over Wenzhou starts here.
-          A night-sky panel sits just inside the left window's glass so the moon reads as outside. */}
-      <mesh position={[COURTYARD_MOON.pos[0], COURTYARD_MOON.pos[1] - 0.05, COURTYARD_MOON.pos[2] - 0.02]}>
+      {/* Moon in the workshop window: the twin of the moon outside the Wenzhou window (match cut).
+          A night-sky panel just inside the left window's glass makes the moon read as outside. */}
+      <mesh position={[BRIDGES.moonCourtyard.center[0], 4.3, BRIDGES.moonCourtyard.center[2] - 0.02]}>
         <planeGeometry args={[3.08, 0.94]} />
-        <meshBasicMaterial color="#1d2840" fog={false} />
+        <meshBasicMaterial color="#070d18" fog={false} />
       </mesh>
-      <mesh position={COURTYARD_MOON.pos}>
-        <circleGeometry args={[COURTYARD_MOON.radius, 32]} />
-        <meshBasicMaterial color="#f4efe0" fog={false} toneMapped={false} />
-      </mesh>
+      <BridgeMoon center={BRIDGES.moonCourtyard.center} haloSize={0.94} />
 
       {/* Courtyard dusk lighting rig (all active-gated so Acts 02/03 stay clean) */}
       <directionalLight

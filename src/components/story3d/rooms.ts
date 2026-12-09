@@ -59,7 +59,7 @@ function drawTerminal(seed: number, accent: string) {
   };
 }
 
-function drawSketchTablet(ctx: CanvasRenderingContext2D, w: number, h: number) {
+export function drawSketchTablet(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillStyle = "#f3ebdc";
   ctx.fillRect(0, 0, w, h);
   const rnd = seeded(41);
@@ -173,6 +173,7 @@ export const ROOM_GRAD: RoomSpec = {
   screens: [
     { mesh: "Screen_GR_MonA", u: "x", v: "y", px: [768, 460], draw: drawTerminal(7, "#79c0ff") },
     { mesh: "Screen_GR_MonB", u: "x", v: "y", px: [768, 460], draw: drawTerminal(19, "#7ee787") },
-    { mesh: "Screen_GR_Laptop", u: "x", v: "y", px: [512, 320], draw: drawTerminal(23, "#d2a8ff") },
+    // Same vocabulary app as the dorm laptop: Act 05 opens on it (match cut).
+    { mesh: "Screen_GR_Laptop", u: "x", v: "y", px: [600, 380], draw: drawVocabApp },
   ],
 };

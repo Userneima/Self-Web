@@ -8,14 +8,36 @@ import { colors as stallColors } from "@/components/stall3d/config";
 import Act01Courtyard from "./Act01Courtyard";
 import Act02WenzhouRoom from "./Act02WenzhouRoom";
 import ActRoom from "./ActRoom";
+import { BridgeSheet, OpenNotebook } from "./bridgeProps";
 import {
+  BRIDGES,
+  BRIDGE_SKETCH_SIZE,
   MATCH_CUT_DISSOLVE_MS,
   STORY_ACTS,
   TIMELINE_CAMERA_FRAMES,
   actIndexAt,
   type StoryCameraKeyframe,
 } from "./config";
-import { ROOM_GRAD, ROOM_HIGHSCHOOL, ROOM_UNDERGRAD } from "./rooms";
+import { ROOM_GRAD, ROOM_HIGHSCHOOL, ROOM_UNDERGRAD, drawSketchTablet } from "./rooms";
+
+/** Act 03's twins: the notebook Act 02 ends on, and the sketch Act 04 opens on (as the easel's drawing). */
+function HighschoolBridges() {
+  const nb = BRIDGES.notebookHighschool.center;
+  return (
+    <>
+      <group position={[nb[0], 0.764, nb[2]]} rotation={[0, -0.06, 0]}>
+        <OpenNotebook />
+      </group>
+      <BridgeSheet
+        surface={BRIDGES.sketchEasel}
+        size={[BRIDGE_SKETCH_SIZE[0] * 2, BRIDGE_SKETCH_SIZE[1] * 2]}
+        px={SKETCH_PX}
+        draw={drawSketchTablet}
+      />
+    </>
+  );
+}
+const SKETCH_PX: [number, number] = [400, 600];
 
 const LATER_ROOMS = [ROOM_HIGHSCHOOL, ROOM_UNDERGRAD, ROOM_GRAD];
 const FIRST_ROOM_ACT = 2;
@@ -507,12 +529,14 @@ function CinemaWorld({
 
     if (!reduce) {
       const elapsed = clock.elapsedTime;
+      // Sway less the closer the camera is to what it looks at, so match-cut close-ups stay still.
+      const sway = clamp(targetPos.current.distanceTo(targetLook.current) / 2.5, 0.08, 1);
       const driftX = Math.sin(elapsed * 0.42) * 0.015;
       const driftY = Math.cos(elapsed * 0.34) * 0.012;
       const parX = pointerRef.current.x * 0.05;
       const parY = -pointerRef.current.y * 0.025;
-      targetPos.current.x += driftX + parX;
-      targetPos.current.y += driftY + parY;
+      targetPos.current.x += (driftX + parX) * sway;
+      targetPos.current.y += (driftY + parY) * sway;
     }
 
     const dt = Math.min(0.05, delta);
@@ -587,7 +611,9 @@ function CinemaWorld({
         if (reachedAct < actIdx - 1) return null;
         return (
           <Suspense key={spec.url} fallback={null}>
-            <ActRoom spec={spec} active={activeAct === actIdx} reduce={reduce} />
+            <ActRoom spec={spec} active={activeAct === actIdx} reduce={reduce}>
+              {spec === ROOM_HIGHSCHOOL && <HighschoolBridges />}
+            </ActRoom>
           </Suspense>
         );
       })}

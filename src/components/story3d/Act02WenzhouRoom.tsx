@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { BridgeMoon, OpenNotebook } from "./bridgeProps";
+import { BRIDGES } from "./config";
 
 type RainDrop = {
   x: number;
@@ -103,51 +105,6 @@ function makeFloorboardTexture(): THREE.CanvasTexture | null {
   return tex;
 }
 
-/** Generate soft ruled notebook page texture. */
-function makeNotebookTexture(): THREE.CanvasTexture | null {
-  if (typeof document === "undefined") return null;
-  const size = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-
-  ctx.fillStyle = "#ebe3d2";
-  ctx.fillRect(0, 0, size, size);
-
-  ctx.strokeStyle = "rgba(74, 114, 162, 0.36)";
-  ctx.lineWidth = 1.5;
-  for (let y = 24; y < size - 16; y += 16) {
-    ctx.beginPath();
-    ctx.moveTo(16, y);
-    ctx.lineTo(size - 16, y);
-    ctx.stroke();
-  }
-
-  // Vertical red margin line
-  ctx.strokeStyle = "rgba(182, 74, 62, 0.38)";
-  ctx.beginPath();
-  ctx.moveTo(36, 12);
-  ctx.lineTo(36, size - 12);
-  ctx.stroke();
-
-  // Faint unfinished pencil scribble lines
-  ctx.strokeStyle = "rgba(56, 62, 74, 0.42)";
-  ctx.lineWidth = 1.2;
-  for (let i = 0; i < 5; i++) {
-    const y = 38 + i * 16;
-    ctx.beginPath();
-    ctx.moveTo(44, y);
-    ctx.lineTo(138 + ((i * 29) % 72), y - 1);
-    ctx.stroke();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
 
 /** Generate rain-streaked glass & soft volumetric gradient alpha texture. */
 function makeRainGlassTexture(): THREE.CanvasTexture | null {
@@ -217,29 +174,6 @@ function makeShaftFadeTexture(): THREE.CanvasTexture | null {
   return tex;
 }
 
-/** Soft radial cloudy moonlight halo texture for outside the rainy window. */
-function makeMoonHaloTexture(): THREE.CanvasTexture | null {
-  if (typeof document === "undefined") return null;
-  const size = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-
-  const half = size / 2;
-  const g = ctx.createRadialGradient(half, half, 4, half, half, half);
-  g.addColorStop(0, "rgba(92, 138, 198, 0.42)");
-  g.addColorStop(0.45, "rgba(44, 78, 128, 0.22)");
-  g.addColorStop(1, "rgba(10, 18, 32, 0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
 
 /**
  * Act 02: Enclosed dark rainy Wenzhou room (2009–2018).
@@ -258,21 +192,17 @@ export default function Act02WenzhouRoom({
 
   const wallTex = useMemo(() => makeDampPlasterTexture(), []);
   const floorTex = useMemo(() => makeFloorboardTexture(), []);
-  const notebookTex = useMemo(() => makeNotebookTexture(), []);
   const rainGlassTex = useMemo(() => makeRainGlassTexture(), []);
   const shaftAlphaTex = useMemo(() => makeShaftFadeTexture(), []);
-  const moonHaloTex = useMemo(() => makeMoonHaloTexture(), []);
 
   useEffect(() => {
     return () => {
       wallTex?.dispose();
       floorTex?.dispose();
-      notebookTex?.dispose();
       rainGlassTex?.dispose();
       shaftAlphaTex?.dispose();
-      moonHaloTex?.dispose();
     };
-  }, [wallTex, floorTex, notebookTex, rainGlassTex, shaftAlphaTex, moonHaloTex]);
+  }, [wallTex, floorTex, rainGlassTex, shaftAlphaTex]);
 
   const { rainDrops, rainPositions, dustGeo } = useMemo(() => {
     const count = 120;
@@ -491,21 +421,8 @@ export default function Act02WenzhouRoom({
           <planeGeometry args={[4.4, 3.2]} />
           <meshBasicMaterial color="#070d18" />
         </mesh>
-        {/* Soft diffused cloudy moonlight halo behind rain */}
-        <mesh position={[-0.95, 2.05, -4.35]}>
-          <planeGeometry args={[2.2, 2.2]} />
-          <meshBasicMaterial
-            map={moonHaloTex ?? undefined}
-            transparent
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-          />
-        </mesh>
-        {/* Moon disc the act opens on, matching the moon in the Act 01 workshop window */}
-        <mesh position={[-0.95, 2.05, -4.34]}>
-          <circleGeometry args={[0.14, 32]} />
-          <meshBasicMaterial color="#e8eefa" toneMapped={false} />
-        </mesh>
+        {/* Moon behind the rain: the twin of the moon in the Act 01 workshop window (match cut) */}
+        <BridgeMoon center={BRIDGES.moonWenzhou.center} haloSize={1.0} />
         {/* Neighboring dark tiled eave silhouette */}
         <mesh position={[-0.9, 1.16, -3.55]} rotation={[0.35, 0, 0]}>
           <boxGeometry args={[2.8, 0.08, 0.9]} />
@@ -655,21 +572,9 @@ export default function Act02WenzhouRoom({
           </mesh>
         ))}
 
-        {/* Open ruled notebook */}
+        {/* Open ruled notebook: Act 03 opens on the same notebook (match cut) */}
         <group position={[-0.08, 0.764, 0.06]} rotation={[0, -0.14, 0]}>
-          <mesh position={[-0.095, 0.004, 0]} rotation={[0, 0, 0.05]} castShadow>
-            <boxGeometry args={[0.18, 0.01, 0.24]} />
-            <meshStandardMaterial map={notebookTex ?? undefined} color="#ffffff" roughness={0.88} />
-          </mesh>
-          <mesh position={[0.095, 0.004, 0]} rotation={[0, 0, -0.05]} castShadow>
-            <boxGeometry args={[0.18, 0.01, 0.24]} />
-            <meshStandardMaterial map={notebookTex ?? undefined} color="#ffffff" roughness={0.88} />
-          </mesh>
-          {/* Yellow wooden pencil resting on page */}
-          <mesh position={[0.05, 0.014, 0.02]} rotation={[Math.PI / 2, 0, 0.45]}>
-            <cylinderGeometry args={[0.006, 0.006, 0.16, 8]} />
-            <meshStandardMaterial color="#c99542" roughness={0.68} />
-          </mesh>
+          <OpenNotebook />
         </group>
 
         {/* Small stack of 3 weathered textbooks on desk corner */}
