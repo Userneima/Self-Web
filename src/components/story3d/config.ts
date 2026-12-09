@@ -33,14 +33,15 @@ export type StoryActConfig = {
 };
 
 export type StoryMemoryConfig = {
-  id: "fabrics" | "chess" | "boat" | "snack" | "kindergarten" | "water";
+  id: "fabrics" | "chess" | "boat" | "snack" | "kindergarten" | "dogs" | "water";
   nodeName:
     | "Artifact_01_Fabrics"
     | "Artifact_02_Chess"
     | "Artifact_03_FoamBoat"
     | "Artifact_04_SnackCaps"
     | "Artifact_05_Kindergarten"
-    | "Artifact_06_WaterJugs";
+    | "Artifact_06_WaterJugs"
+    | "Artifact_07_DogCages";
   stamp: T;
   title: T;
   body: { zh: StoryRun[]; en: StoryRun[] };
@@ -156,11 +157,24 @@ export const FLOATING_MEMORIES: StoryMemoryConfig[] = [
     heroScale: 1.04,
     hasSteam: true,
     start: 0.3532,
-    fadeIn: [0.3595, 0.3652],
-    dwell: [0.3652, 0.3762],
-    fadeOut: [0.3762, 0.3800],
+    fadeIn: [0.3560, 0.3585],
+    dwell: [0.3585, 0.3640],
+    fadeOut: [0.3640, 0.3660],
+    end: 0.3681,
+    jumpP: 0.3612,
+  },
+  {
+    id: "dogs",
+    nodeName: "Artifact_07_DogCages",
+    ...floatingMemoryCopy.dogs,
+    homePos: [10.7, 0.85, 10.2],
+    heroScale: 1.0,
+    start: 0.3681,
+    fadeIn: [0.3705, 0.3730],
+    dwell: [0.3730, 0.3790],
+    fadeOut: [0.3790, 0.3810],
     end: 0.3830,
-    jumpP: 0.3706,
+    jumpP: 0.3760,
   },
   {
     id: "water",
@@ -182,7 +196,7 @@ export const ACCESSORY_SCENES: Record<string, StoryMemoryConfig["id"][]> = {
   "scrap-friends": ["chess", "boat"],
   "meat-bone": ["snack"],
   "kindergarten-buddy": ["kindergarten"],
-  "kindergarten-rival": ["kindergarten"],
+  "kindergarten-rival": ["dogs"],
   "water-punishment": ["water"],
 };
 

@@ -244,9 +244,9 @@ export default function Act01Courtyard({
           if (!orb) continue;
           const phase = ((reduce ? 0.35 : t * 0.48) + si / 6) % 1;
           orb.position.set(
-            -0.17 + Math.sin(phase * Math.PI * 2 + si) * 0.028,
-            0.19 + phase * 0.22,
-            0.01 + Math.cos(phase * Math.PI + si) * 0.018,
+            0.053 + Math.sin(phase * Math.PI * 2 + si) * 0.028,
+            0.17 + phase * 0.22,
+            0.095 + Math.cos(phase * Math.PI + si) * 0.018,
           );
           const puffScale = (0.55 + Math.sin(phase * Math.PI) * 0.85) * kindergartenFocus;
           orb.scale.setScalar(puffScale);

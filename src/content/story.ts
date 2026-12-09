@@ -515,24 +515,40 @@ export const floatingMemoryCopy: Record<string, { stamp: T; title: T; body: { zh
   },
   kindergarten: {
     stamp: {
-      zh: "05 · 幼儿园的兄弟与「仇人」",
-      en: "05 · Buddy & Childhood Rival",
+      zh: "05 · 幼儿园的兄弟",
+      en: "05 · My Kindergarten Buddy",
     },
     title: {
-      zh: "冒热气的兄弟与「仇人」家的狼狗笼",
-      en: "A Steaming Buddy & My Rival's Guard Dogs",
+      zh: "冒热气的兄弟",
+      en: "A Steaming Buddy",
     },
     body: {
-      zh: ["我的兄弟大冬天穿得很少，运动完脑袋都会冒热气，单膝跪地抱拳叫我大哥；「仇人」说要放她家一墙高笼子的狼狗咬我，当年发誓长大回来报仇的话居然记到了现在。"],
+      zh: ["我的兄弟大冬天穿得很少，运动完脑袋都会冒热气，单膝跪地抱拳叫我大哥。"],
       en: [
-        "My buddy barely dressed for deep winter so steam rose off his head before dropping to one knee and calling me big brother, while my rival threatened to loose her dad's wall-high cages of guard dogs on me.",
+        "My buddy barely dressed for deep winter, so steam rose off his head after running around, and he would drop to one knee, fists together, and call me big brother.",
+      ],
+    },
+  },
+  dogs: {
+    stamp: {
+      zh: "06 · 幼儿园的「仇人」",
+      en: "06 · My Childhood Rival",
+    },
+    title: {
+      zh: "「仇人」家的狼狗笼",
+      en: "My Rival's Guard Dogs",
+    },
+    body: {
+      zh: ["「仇人」说要放她家一墙高笼子的狼狗咬我，当年发誓长大回来报仇的话居然记到了现在。"],
+      en: [
+        "My rival threatened to loose her dad's wall-high cages of guard dogs on me, and the revenge I swore back then has stuck with me to this day.",
       ],
     },
   },
   water: {
     stamp: {
-      zh: "06 · 幼儿园的罚喝水",
-      en: "06 · The Water Penalty",
+      zh: "07 · 幼儿园的罚喝水",
+      en: "07 · The Water Penalty",
     },
     title: {
       zh: "奇葩的幼儿园惩罚",
