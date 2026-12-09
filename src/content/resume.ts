@@ -346,8 +346,8 @@ export const projects: Entry[] = [
     role: { zh: "个人 Agent 工作环境 · 自己用 · 也在改", en: "My own agent setup · in daily use · still changing" },
     time: NOW("2026.07"),
     preview: {
-      zh: "我每天同时开好几个 agent 干活，换个对话它就忘了项目做到哪，规则写长了不看，几个对话还会互相弄没对方的改动。这是我为此给自己搭的工作环境，让它们记得住、守规矩、互相把关。",
-      en: "I run several agents at once every day. A new chat forgets where a project stands, long rules get ignored, and parallel chats wipe out each other's changes. This is the setup I built so they remember, follow the rules, and check each other's work.",
+      zh: "我根据自己大量和 agent 对话的经验和技术认知，搭的一套个人 AI 系统，让几个 agent 记得住、守规矩、互相把关。",
+      en: "A personal AI system I built from lots of hands-on agent conversations and what I know about the tech, so my agents remember, follow the rules, and check each other's work.",
     },
     links: [
       { label: { zh: "规则评测指南", en: "Rule Evals Guide" }, href: "https://github.com/Userneima/agent-rule-evals" },
