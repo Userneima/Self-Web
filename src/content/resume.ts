@@ -465,8 +465,35 @@ export const projects: Entry[] = [
       zh: "在腾讯 AI 向善实战赛里，给公益机构「成都约未来」做的熊猫百科核查工具：AI 从新闻里找熊猫的新消息、逐字段比对，一致的自动更新，冲突的摆出原文交给志愿者拍板。",
       en: "A panda encyclopedia checker I built for the nonprofit Chengdu Yueweilai in Tencent's AI for Good challenge: AI finds panda news, compares it field by field, updates what agrees, and puts conflicting sources in front of volunteers to decide.",
     },
-    links: [],
-    detail: [],
+    links: [{ label: { zh: "熊猫百科", en: "Panda wiki" }, href: "https://panda.crystalsay.top/wiki" }],
+    detail: [
+      {
+        heading: { zh: "熊猫百科", en: "The panda wiki" },
+        body: [
+          {
+            zh: "这一页是新小程序定稿后要展示的样子，也是对外公开的部分，上面的链接只能看百科，进不了审核台。库里九百多只大熊猫各有一份详档，谱系号、亲属、现居地、小传和影像都在，还能顺着登记祖籍跳到熊猫县、村和巡护员的页面，这是机构访谈里要的，让熊猫粉丝顺带看到背后的村子。百科只显示人审定过的值，或者两家媒体原文都支持、自动写入的值，还在等人审的新说法不会出现在这里。",
+            en: "This is what the new mini program will show once entries are signed off, and it's the public part: the link above opens the wiki only, not the review desk. Each of the 900+ giant pandas has a profile with its studbook number, relatives, home, life story and photos, and you can follow its registered origin to its panda county, village and rangers. The organisation asked for that in the interview, so fans following a panda also find the village behind it. The wiki shows only values a person has approved, or values backed by quotes from two different outlets and written automatically; new claims still waiting for review stay off it.",
+          },
+        ],
+        image: {
+          src: img("panda-wiki-encyclopedia.webp"),
+          caption: { zh: "熊猫百科的一只熊猫详档", en: "A panda's profile in the wiki" },
+        },
+      },
+      {
+        heading: { zh: "看板", en: "The dashboard" },
+        body: [
+          {
+            zh: "这一页给机构管事的人看。积分是捐来的，用一点少一点，百科又是对外的，所以花了多少、每处改动凭什么改，都得看得清。算力一栏统计用量，按默认的便宜模型估一个月要多少积分，对照机构每月 1000 到 2000 积分的拨款，网页上每天还有上限；另外两栏，一栏按权威程度给报道来源分级、留下网页快照，一栏记下每次改了哪只熊猫的哪个字段、是人改的还是自动写入、依据哪篇报道。",
+            en: "This page is for the people running the organisation. The credits are donated and run out, and the wiki is public, so they need to see what's been spent and why each change was made. The compute tab tracks usage, estimates a month's credits on the default cheap model against their monthly grant of 1,000 to 2,000 credits, and the site has a daily cap. Of the other two tabs, one grades news sources by authority and keeps snapshots of the pages, and the other logs every change: which panda, which field, whether a person or the automatic rule made it, and which article it rests on.",
+          },
+        ],
+        image: {
+          src: img("panda-wiki-dashboard.webp"),
+          caption: { zh: "看板：积分预算、来源分级和修改历史", en: "The dashboard: credit budget, source grading and change history" },
+        },
+      },
+    ],
     timeline: {
       heading: { zh: "交付时发现的事", en: "What I found while delivering it" },
       stages: [
