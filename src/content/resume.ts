@@ -459,7 +459,7 @@ export const projects: Entry[] = [
         en: "The review desk: competing claims side by side, with the quoted sentence highlighted in the article on the right",
       },
     },
-    role: { zh: "FDE 实践 · 产品和主力开发 · 四人队伍", en: "FDE practice · product and most of the build · team of four" },
+    role: { zh: "FDE 实践 · 产品和主力开发 · 三人队伍", en: "FDE practice · product and most of the build · team of three" },
     time: same("2026.11 — 2026.12"),
     preview: {
       zh: "在腾讯 AI 向善实战赛里，给公益机构「成都约未来」做的熊猫百科核查工具：AI 从新闻里找熊猫的新消息、逐字段比对，一致的自动更新，冲突的摆出原文交给志愿者拍板。",
@@ -478,8 +478,8 @@ export const projects: Entry[] = [
           },
           body: [
             {
-              zh: "2026 年 11 月底参加腾讯 AI 向善实战赛，我们四人队伍对接的是公益机构「成都约未来」，我负责产品和大部分开发。他们的「熊猫村」小程序收录了 900 多只大熊猫和熊猫县、村的资料，平时只有两位志愿者维护：每只熊猫都要人工全网搜、整理成文字，机构审一遍，再一条条填进小程序，后台再审一遍，积压多了根本来不及更新，以前还出过谱系号（大熊猫的身份证号）标错名字的事。",
-              en: "In late November 2026 I joined Tencent's AI for Good challenge. Our team of four worked with Chengdu Yueweilai, a nonprofit, and I handled the product and most of the build. Their Panda Village mini program covers 900+ giant pandas plus the counties and villages they come from, kept up by two volunteers: each panda is searched by hand, written up, reviewed by the organisation, typed into the mini program, then reviewed again. With a backlog, updates fall behind, and a studbook number (a panda's ID) has been attached to the wrong name before.",
+              zh: "2026 年 11 月底参加腾讯 AI 向善实战赛，我们三人队伍对接的是公益机构「成都约未来」，我负责产品和大部分开发。他们在做「熊猫村」小程序，里面的百科要覆盖 900 多只大熊猫和熊猫县、村，平时只有两位志愿者维护：每只熊猫都要人工全网搜、整理成文字、再审一遍，积压多了根本来不及更新，以前还出过谱系号（大熊猫的身份证号）标错名字的事。",
+              en: "In late November 2026 I joined Tencent's AI for Good challenge. Our team of three worked with Chengdu Yueweilai, a nonprofit, and I handled the product and most of the build. They are building a Panda Village mini program whose encyclopedia covers 900+ giant pandas plus the counties and villages they come from, kept up by two volunteers: each panda is searched by hand, written up, then reviewed. With a backlog, updates fall behind, and a studbook number (a panda's ID) has been attached to the wrong name before.",
             },
             {
               zh: "我用真实报道搭第一版原型时就撞上一个坑：搜索工具返回的摘要把和叶的鉴定日期写成了 2026 年，点开原文其实是 2024 年。所以我定了规则，每个字段值都必须附一段报道原文，由程序核对这段原文确实在抓下来的网页里，对不上就不进结果。顺着这套逻辑跑查证测试时，还查出了机构库里一处老错误：福宝和和叶的谱系号都写成了 1238，而 1238 其实是和叶的。",
@@ -529,20 +529,20 @@ export const projects: Entry[] = [
           },
           body: [
             {
-              zh: "审核台第一版我自己看着都觉得 AI 感很重，米色底配彩色胶囊标签，像套出来的后台模板。改成黑白衬线的校对台样子，又太素，像一张只有文字的报纸。后来想明白，两版都是在换皮，都是照着赛题和自己的想象画的，我根本没看过两位志愿者平时怎么查资料、怎么拍板、审完又怎么填进后台。",
-              en: "Even I thought the first review screen looked AI-made: beige background, colourful pill tags, like a template admin panel. A black-and-white serif proofreading look swung too far and read like a text-only newspaper. Then it clicked that both were reskins drawn from the brief and my imagination. I had never seen how the two volunteers look things up, make calls, or enter results into their back office.",
+              zh: "审核台第一版我自己看着都觉得 AI 感很重，米色底配彩色胶囊标签，像套出来的后台模板。改成黑白衬线的校对台样子，又太素，像一张只有文字的报纸。后来想明白，两版都是在换皮，都是照着赛题和自己的想象画的，我根本没看过两位志愿者平时怎么查资料、怎么拍板、审完又怎么定稿。",
+              en: "Even I thought the first review screen looked AI-made: beige background, colourful pill tags, like a template admin panel. A black-and-white serif proofreading look swung too far and read like a text-only newspaper. Then it clicked that both were reskins drawn from the brief and my imagination. I had never seen how the two volunteers look things up, make calls, or sign off on an entry.",
             },
             {
-              zh: "于是我读了机构小程序的源码和数据库导出，把审核台的核对项对齐到他们真实的表字段上；配色不再自己调，直接沿用访谈时机构展示的小程序 3.0 设计稿，暖米白底配深森林绿。首页也从「这一轮的报告」改成「待办」，审核人一打开就知道有几件事要处理、从哪一条开始。",
-              en: "So I read their mini program's source code and database export and matched the review items to their real table fields. Instead of picking colours myself, I reused the 3.0 design they showed at the interview: warm off-white with deep forest green. The home page changed from a report on this round to a to-do list, so a reviewer sees right away how many items are waiting and where to start.",
+              zh: "于是我读了机构旧版小程序的源码和数据库导出，把审核台的核对项对齐到他们真实的表字段上；配色不再自己调，直接沿用访谈时机构展示的小程序 3.0 设计稿，暖米白底配深森林绿。首页也从「这一轮的报告」改成「待办」，审核人一打开就知道有几件事要处理、从哪一条开始。",
+              en: "So I read their old mini program's source code and database export and matched the review items to their real table fields. Instead of picking colours myself, I reused the 3.0 design they showed at the interview: warm off-white with deep forest green. The home page changed from a report on this round to a to-do list, so a reviewer sees right away how many items are waiting and where to start.",
             },
           ],
         },
         {
           heading: { zh: "照着机构的限制去交付", en: "Delivering within their limits" },
           lead: {
-            zh: "本来以为做完核查功能就算交付，其实得顺着机构的预算、网络和后台条件把工具接进去。",
-            en: "I thought delivery meant finishing the checking features. It meant fitting the tool to their budget, network and back office.",
+            zh: "本来以为做完核查功能就算交付，其实得顺着机构的预算和网络条件把工具接进去。",
+            en: "I thought delivery meant finishing the checking features. It meant fitting the tool to their budget and network.",
           },
           body: [
             {
@@ -550,8 +550,8 @@ export const projects: Entry[] = [
               en: "The organisation can only use WorkBuddy (Tencent's AI agent tool) credits donated by Tencent's charity arm, not a separately paid model API. So every model call goes through WorkBuddy: they link their account by scanning a QR code on the page, a cheap model is the default, there's a daily credit cap, and a dashboard tracks spending against a monthly budget. They also didn't want to depend on any one person's computer or account, and wanted to pick up reviews from any device, so it became a website with review records stored on the server. Volunteers and judges in China don't use a VPN, so it moved to a domain that loads directly there, served from Hong Kong.",
             },
             {
-              zh: "最后是数据怎么回到小程序。机构后台没有给外部程序写入的接口，我们也不绕开他们的审核流程直接改库，而是把审核结果导出成一份按他们表字段排好的后台修改清单，运营照着在后台改就行。",
-              en: "The last piece was getting data back into the mini program. Their back office has no write interface for outside programs, and we didn't go around their own review process to edit the database directly. Review results export as a change list laid out by their table fields, and their staff apply it in the back office.",
+              zh: "我们做的审核台和百科预览，其实就是机构的后台：AI 查来的说法在这里由人定稿。新版小程序还要另做，所以审核结果先导出成一份按字段排好的修改清单，小程序做好后照着接进去。",
+              en: "The review desk and encyclopedia preview we built are, in effect, the organisation's back office: claims the AI finds get signed off there by people. The new mini program is still to be built, so review results export as a change list laid out by field, ready to load once the mini program exists.",
             },
           ],
         },
