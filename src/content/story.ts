@@ -61,45 +61,6 @@ export const storySections: StorySection[] = [
       },
       {
         zh: [
-          "印象最深刻的就是院子中间的废品回收站，我经常和院里的其他朋友一起在里面淘千奇百怪的东西，说是朋友，但他们大部分都比我大很多，从小学到大学，",
-          { text: "唯独没有幼儿园的", note: "开智太早" },
-          "。他们教我下象棋、搓泡沫小船……",
-        ],
-        en: [
-          "What stuck with me most was the scrap yard right in the middle of the courtyard. I used to rummage through it with the other kids for all sorts of strange finds. I say kids, though almost all of them were much older than me, from elementary school all the way up to college, with ",
-          {
-            text: "no kindergarteners at all",
-            note: "I wised up too early",
-          },
-          ". They taught me Chinese chess and how to build little foam boats.",
-        ],
-      },
-      {
-        zh: [
-          "有次他们去买零食，分了我一包五毛钱叫「肉骨头」的膨化零食，我当时对它的美味惊为天人，但一个幼儿园小孩哪来的钱买，于是我就想到了可以捡瓶子和瓶盖去买，当时我攒了好几天，赚到几块钱吃了个爽。",
-        ],
-        en: [
-          "One day they bought snacks and shared a fifty-cent bag of puffed snacks called \"Meat Bone\" with me. I was blown away by how good it tasted, though a kindergartener obviously had no pocket money. So I figured out I could collect bottles and bottle caps to sell. I saved up for a few days, made a couple of yuan, and feasted.",
-        ],
-      },
-      {
-        zh: [
-          "在幼儿园也发生过很多趣事，那时我有一个兄弟，他能侧翻从教室这头翻到另一头，还常年像蜡笔小新里面的阿呆一样挂着鼻涕，大冬天还穿得很少，运动完脑袋都会冒热气，印象最深刻的画面就是他单膝跪地抱拳叫我大哥。",
-        ],
-        en: [
-          "Kindergarten had plenty of wild moments too. I had a buddy who could cartwheel from one end of the classroom to the other, wore a permanent runny nose just like Bo-chan from Crayon Shin-chan, and barely dressed for deep winter; steam would literally rise off his head after running around. One image still stands out: him dropping to one knee, cupping his fists, and calling me big brother.",
-        ],
-      },
-      {
-        zh: [
-          "同时很戏剧性的是，我还有一个「仇人」，是班上一个女同学，当时不知道起了什么争执，她说她要放她家的狼狗过来咬我，我之前去过她家，所以知道她爸养了很多狼狗，一墙高的笼子全是狼狗，当时就在心里默想，长大之后一定要回来报仇，会永远记得这件事，没想到当时小孩的戏言居然真的记到了现在。",
-        ],
-        en: [
-          "On the flip side, I also had a \"rival\", a girl in my class. I don't even remember what started the argument, only that she threatened to sick her family's guard dogs on me. I had been to her house before and seen the wall-high cages stacked with German shepherds her dad kept. Right then I swore to myself I'd grow up and come back for payback, and that I'd remember it forever. Funny enough, a kid's passing vow really did stick all the way to today.",
-        ],
-      },
-      {
-        zh: [
           "那段时光算是我人生的一个锚点，时隔多年，种种画面还是非常清晰鲜明。",
         ],
         en: [

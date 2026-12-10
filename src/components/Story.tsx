@@ -22,6 +22,7 @@ import {
   scenePFromScroll,
   scrollFromSceneP,
   TRACK_CAPTIONS,
+  TRACK_END_P,
   TRACK_SVH,
 } from "@/components/story3d/config";
 import { useSceneFocus } from "@/components/story3d/useSceneFocus";
@@ -798,69 +799,178 @@ export default function Story() {
     };
   }, [is3D, reduce, applyCinemaOverlays, updateReadingHighlight]);
 
-  // Snap to a caption: when scrolling stops while a caption is more than half faded in or out,
-  // glide the short way to where it is fully shown.
+  // Stop-by-stop track (his call 2026-12-11): free scrolling left readers either between two
+  // captions or flicked past a scene change in one frame. Inside the track, one wheel gesture,
+  // swipe or arrow key moves exactly one stop (the prologue, every caption's fully shown span,
+  // the track end), and the camera travels there in a fixed time whatever the input speed.
+  // A scrollbar drag that stops between stops glides to the nearest one.
+  const goToStopRef = useRef<((p: number) => void) | null>(null);
+  const overlayOpenRef = useRef(false);
+  useEffect(() => {
+    overlayOpenRef.current = readerTarget !== null || editMode;
+  }, [readerTarget, editMode]);
   useEffect(() => {
     if (!is3D) return;
-    const SETTLE_MS = 180;
-    let timer = 0;
-    let touching = false;
+    const STEP_MS = 1400;
+    const GESTURE_GAP_MS = 220;
+    const SETTLE_MS = 200;
+    const SWIPE_PX = 36;
+    const stopsP = [
+      0,
+      ...TRACK_CAPTIONS.map((c) => (c.dwell[0] + c.dwell[1]) / 2),
+      TRACK_END_P,
+    ].sort((a, b) => a - b);
 
-    const snap = () => {
+    let anim = 0;
+    let animating = false;
+    let wheelLock = false;
+    let lastWheel = 0;
+    let settleTimer = 0;
+    let touchY: number | null = null;
+
+    const geometry = () => {
       const track = trackRef.current;
-      if (!track || touching || focusActiveRef.current) return;
+      if (!track) return null;
       const maxScroll = Math.max(1, track.offsetHeight - window.innerHeight);
-      const scrolled = -track.getBoundingClientRect().top;
-      if (scrolled <= 0 || scrolled >= maxScroll) return;
-      const p = scenePFromScroll(scrolled / maxScroll);
-      for (const c of TRACK_CAPTIONS) {
-        if (p < c.fadeIn[0] || p > c.fadeOut[1]) continue;
-        if (p >= c.dwell[0] && p <= c.dwell[1]) return;
-        // Only finish a caption that is already at least half shown, and only by a short
-        // glide to the nearest edge of its full span: stops inside a scene change stay put,
-        // so the change itself is never skipped.
-        const shown =
-          p < c.dwell[0]
-            ? (p - c.fadeIn[0]) / Math.max(1e-4, c.fadeIn[1] - c.fadeIn[0])
-            : 1 - (p - c.fadeOut[0]) / Math.max(1e-4, c.fadeOut[1] - c.fadeOut[0]);
-        if (shown < 0.5) return;
-        const span = c.dwell[1] - c.dwell[0];
-        const pTarget = p < c.dwell[0] ? c.dwell[0] + span * 0.05 : c.dwell[1] - span * 0.05;
-        const trackTopDoc = track.getBoundingClientRect().top + window.scrollY;
-        const top = trackTopDoc + scrollFromSceneP(pTarget) * maxScroll;
-        if (Math.abs(top - window.scrollY) > window.innerHeight * 0.3) return;
-        window.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
+      const top = track.getBoundingClientRect().top + window.scrollY;
+      return { maxScroll, top, scrolled: window.scrollY - top };
+    };
+    const stopTops = (g: { maxScroll: number; top: number }) =>
+      stopsP.map((p) => g.top + scrollFromSceneP(p) * g.maxScroll);
+    const nearestIdx = (tops: number[], y: number) => {
+      let best = 0;
+      tops.forEach((t, i) => {
+        if (Math.abs(t - y) < Math.abs(tops[best] - y)) best = i;
+      });
+      return best;
+    };
+    // In the track and not at an edge the reader is leaving through (top going up, end going down).
+    const owns = (dir: number) => {
+      const g = geometry();
+      if (!g || overlayOpenRef.current || focusActiveRef.current) return false;
+      if (g.scrolled < -1 || g.scrolled > g.maxScroll + 1) return false;
+      if (dir < 0 && g.scrolled <= 1) return false;
+      if (dir > 0 && g.scrolled >= g.maxScroll - 1) return false;
+      return true;
+    };
+
+    const glideTo = (y: number) => {
+      window.cancelAnimationFrame(anim);
+      const from = window.scrollY;
+      if (reduce || Math.abs(y - from) < 1) {
+        window.scrollTo(0, y);
+        animating = false;
         return;
       }
+      animating = true;
+      const t0 = performance.now();
+      const frame = (now: number) => {
+        const t = Math.min(1, (now - t0) / STEP_MS);
+        const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        window.scrollTo(0, from + (y - from) * e);
+        if (t < 1) anim = window.requestAnimationFrame(frame);
+        else animating = false;
+      };
+      anim = window.requestAnimationFrame(frame);
     };
 
-    const schedule = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(snap, SETTLE_MS);
-    };
-    const onTouchStart = () => {
-      touching = true;
-      window.clearTimeout(timer);
-    };
-    const onTouchEnd = () => {
-      touching = false;
-      schedule();
+    const step = (dir: number) => {
+      const g = geometry();
+      if (!g) return;
+      const tops = stopTops(g);
+      const y = window.scrollY;
+      // From between two stops, the next stop in that direction; from a stop, its neighbour.
+      let idx = nearestIdx(tops, y);
+      if (Math.abs(tops[idx] - y) > 2 && Math.sign(tops[idx] - y) === dir) idx -= dir;
+      const target = Math.max(0, Math.min(tops.length - 1, idx + dir));
+      glideTo(tops[target]);
     };
 
-    window.addEventListener("scroll", schedule, { passive: true });
+    goToStopRef.current = (p: number) => {
+      const g = geometry();
+      if (g) glideTo(g.top + scrollFromSceneP(p) * g.maxScroll);
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+      const dir = Math.sign(e.deltaY);
+      if (!dir) return;
+      const now = performance.now();
+      const newGesture = now - lastWheel > GESTURE_GAP_MS;
+      lastWheel = now;
+      if (newGesture) wheelLock = false;
+      // The tail of the gesture that just moved a stop must not carry on past the track's edge.
+      if (!owns(dir) && !(wheelLock && !newGesture)) return;
+      e.preventDefault();
+      // One gesture (a trackpad flick with its momentum tail, or a burst of wheel clicks) = one stop.
+      if (animating || wheelLock) return;
+      wheelLock = true;
+      step(dir);
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      touchY = e.touches.length === 1 ? e.touches[0].clientY : null;
+      window.clearTimeout(settleTimer);
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (touchY === null) return;
+      const dir = Math.sign(touchY - e.touches[0].clientY);
+      if (dir && owns(dir)) e.preventDefault();
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (touchY === null) return;
+      const dy = touchY - (e.changedTouches[0]?.clientY ?? touchY);
+      touchY = null;
+      const dir = Math.sign(dy);
+      if (Math.abs(dy) < SWIPE_PX || !owns(dir) || animating) return;
+      step(dir);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.metaKey || e.ctrlKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(el.tagName))) return;
+      const down = e.key === "ArrowDown" || e.key === "PageDown" || (e.key === " " && !e.shiftKey);
+      const up = e.key === "ArrowUp" || e.key === "PageUp" || (e.key === " " && e.shiftKey);
+      const dir = down ? 1 : up ? -1 : 0;
+      if (!dir || !owns(dir)) return;
+      e.preventDefault();
+      if (!animating) step(dir);
+    };
+    // Scrollbar drags and anything else that leaves the page between two stops.
+    const onScroll = () => {
+      window.clearTimeout(settleTimer);
+      if (animating || touchY !== null) return;
+      settleTimer = window.setTimeout(() => {
+        const g = geometry();
+        if (!g || animating || overlayOpenRef.current || focusActiveRef.current) return;
+        if (g.scrolled <= 1 || g.scrolled >= g.maxScroll - 1) return;
+        const tops = stopTops(g);
+        glideTo(tops[nearestIdx(tops, window.scrollY)]);
+      }, SETTLE_MS);
+    };
+
+    window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: false });
     window.addEventListener("touchend", onTouchEnd, { passive: true });
     window.addEventListener("touchcancel", onTouchEnd, { passive: true });
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("scroll", schedule);
+      window.cancelAnimationFrame(anim);
+      window.clearTimeout(settleTimer);
+      goToStopRef.current = null;
+      window.removeEventListener("wheel", onWheel);
       window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
       window.removeEventListener("touchend", onTouchEnd);
       window.removeEventListener("touchcancel", onTouchEnd);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll);
     };
   }, [is3D, reduce]);
 
   const scrollToTrackProgress = useCallback((pTarget: number) => {
+    if (goToStopRef.current) return goToStopRef.current(pTarget);
     const track = trackRef.current;
     if (!track) return;
     const maxScroll = Math.max(1, track.offsetHeight - window.innerHeight);
