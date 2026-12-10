@@ -6,7 +6,7 @@
   - `/`：3D 章鱼烧摊首屏（`Stall3D` + Blender `octopus-chef.glb` / `takoyaki-balls.glb`，Web Audio 昼夜 BGM，无 WebGL 回退 `StallFallback`）。
   - `/resume`：王愉超的简历。
   - `/p/<slug>`：实习与作品详情页（`skardi`、`fluentflow`、`glimmer`、`agent-workspace`、`panda-wiki`；`charity: true` 的条目在首屏标「公益项目」）。
-  - `/play/gacha.html`：首页彩蛋，抖音扭蛋 EDC 卡片的静态拷贝（`scripts/sync-gacha.sh` 从原型目录同步，three 0.160.1 放在 `public/play/vendor/three`，不走 Next 路由）。
+  - `/play/gacha.html`：首页彩蛋，抖音扭蛋 EDC 卡片的静态拷贝（`scripts/sync-gacha.sh` 从原型目录同步，three 0.160.1 放在 `public/play/vendor/three`，不走 Next 路由）。原型只有中文，英文由本仓库的 `public/play/gacha-i18n.js` 在 `localStorage.lang` 为 `en` 时逐条替换；原型加了新的界面文字，就在那份词表里补英文。
   - `/story`：王愉超的成长与做产品的故事（3D 深夜长街漫游 + 时间线暖纸阅读页，含悬浮/轻点附注及作品直链）。
 
 ## Where things are decided

@@ -1,6 +1,8 @@
 #!/bin/sh
 # Copy the takoyaki stall's easter-egg game (the Douyin gacha EDC prototype) into
 # public/play/. The prototype stays the source; re-run this after it changes.
+# The prototype is Chinese only; gacha-i18n.js (kept in this repo) switches the page
+# to English when the site is in English.
 # Usage: scripts/sync-gacha.sh [path/to/原型]
 set -eu
 SRC="${1:-$HOME/3.研二上/7.活动/3.抖音AI创变者挑战赛/卡片/05-扭蛋EDC/原型}"
@@ -18,7 +20,7 @@ grep -oE "(sounds|models-ai|models-gacha)/[A-Za-z0-9_.-]+\.(mp3|glb)" "$HTML" | 
   cp "$SRC/$f" "$DST/$f"
 done
 
-BACK='<a id="back-to-stall" href="../" style="position:fixed;left:12px;top:max(12px,env(safe-area-inset-top));z-index:9999;padding:6px 12px;border-radius:999px;background:rgba(20,16,24,.72);color:#fff4e0;font:14px/1.4 -apple-system,PingFang SC,sans-serif;text-decoration:none;backdrop-filter:blur(6px)">← <span>回到小摊</span></a><script>try{if(localStorage.getItem("lang")==="en")document.querySelector("#back-to-stall span").textContent="Back to the stall"}catch(e){}</script>'
+BACK='<a id="back-to-stall" href="../" style="position:fixed;left:12px;top:max(12px,env(safe-area-inset-top));z-index:9999;padding:6px 12px;border-radius:999px;background:rgba(20,16,24,.72);color:#fff4e0;font:14px/1.4 -apple-system,PingFang SC,sans-serif;text-decoration:none;backdrop-filter:blur(6px)">← <span>回到小摊</span></a><script src="./gacha-i18n.js"></script>'
 
 sed -e 's#https://unpkg.com/three@0.160.1/build/three.module.js#./vendor/three/build/three.module.min.js#' \
     -e 's#https://unpkg.com/three@0.160.1/examples/jsm/#./vendor/three/examples/jsm/#' \

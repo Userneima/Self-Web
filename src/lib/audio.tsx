@@ -189,8 +189,10 @@ if (typeof window !== "undefined") {
   const mark = () => {
     gestured = true;
   };
-  window.addEventListener("pointerdown", mark, { capture: true, once: true });
-  window.addEventListener("keydown", mark, { capture: true, once: true });
+  // The same events the music player starts on, so the flag is never behind it.
+  for (const type of ["pointerdown", "touchend", "click", "keydown"]) {
+    window.addEventListener(type, mark, { capture: true, once: true });
+  }
 }
 function hasUserActivated(): boolean {
   if (typeof navigator === "undefined") return false;
