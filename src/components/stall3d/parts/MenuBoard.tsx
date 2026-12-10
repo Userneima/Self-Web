@@ -10,7 +10,6 @@ import { textTexture } from "../textures";
 import { darkWoodSet, stallWoodSet } from "../woodPalette";
 import type { T } from "@/lib/lang";
 import { useHoverCursor } from "../cursor";
-import { HoloBall } from "./Easter";
 
 export type MenuItem = { label: T; href: string };
 
@@ -22,12 +21,10 @@ export default function MenuBoard({
   items,
   onSelect,
   narrow = false,
-  onHoloHint,
 }: {
   items: MenuItem[];
   onSelect: (href: string, at: THREE.Vector3) => void;
   narrow?: boolean;
-  onHoloHint?: (at: THREE.Vector3) => void;
 }) {
   const { t, font, lang } = useScene();
   const [hover, setHover] = useState<number | null>(null);
@@ -67,7 +64,6 @@ export default function MenuBoard({
       position={narrow ? [M.narrow.x, 0, M.narrow.z] : [M.x, 0, M.z]}
       rotation={[0, narrow ? M.narrow.rotationY : M.rotationY, 0]}
     >
-      {onHoloHint && <HoloBall narrow={narrow} onHint={onHoloHint} />}
 
       {/* Front & back wooden A-frame legs */}
       {[-1, 1].flatMap((sx) =>

@@ -167,13 +167,13 @@ export default function Scene(p: SceneProps) {
         {lanterns.positions.map((pos, i) => (
           <Lantern key={i} position={pos} phase={i * 1.7} />
         ))}
-        <Griddle balls={p.balls} view={p.view} hover={p.hover} onHover={p.onHover} onSelect={p.onBall} />
+        <Griddle balls={p.balls} view={p.view} hover={p.hover} onHover={p.onHover} onSelect={p.onBall} onHoloHint={p.onEggHint} />
         <OctopusChef view={p.view} hoverPos={hoverPos} />
         <Steam />
         <FrontPlate onClick={p.view === "overview" ? p.onEnterCounter : undefined} />
         <Wheel />
         <Stools />
-        <NarrowAware>{(narrow) => <MenuBoard narrow={narrow} items={p.menu} onSelect={p.onMenu} onHoloHint={p.onEggHint} />}</NarrowAware>
+        <NarrowAware>{(narrow) => <MenuBoard narrow={narrow} items={p.menu} onSelect={p.onMenu} />}</NarrowAware>
 
         <HoverProjector balls={p.balls} hover={p.hover} view={p.view} labelRef={p.labelRef} />
         <ReadyNotifier onReady={onReady} />

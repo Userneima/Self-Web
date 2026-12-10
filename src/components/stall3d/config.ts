@@ -131,11 +131,11 @@ export const egg = {
   holo: {
     color: "#62f3ff",
     edge: "#ff7ad9",
-    radius: 0.1,
-    // In the menu board's own frame: just in front of its lower right corner.
-    wide: { x: 0.02, y: 0.36, z: 0.66 },
-    // Phones: floating over the board's top right corner.
-    narrow: { x: 0.86, y: 0.98, z: 0.16 },
+    // Takes one well of the back row (the row by the chef), like each work owns a ball.
+    // Column 3 is the one the chef flips, so keep clear of it.
+    col: 2,
+    radius: 0.11, // about a real ball's size
+    lift: 0.05, // centre height above the well, sitting in it like its neighbours
   },
 };
 

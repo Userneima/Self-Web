@@ -198,11 +198,26 @@ void main() {
 }
 `;
 
-export function HoloBall({ narrow, onHint }: { narrow: boolean; onHint: (at: THREE.Vector3) => void }) {
+let halo: THREE.Texture | null = null;
+function haloTexture() {
+  if (halo) return halo;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, "rgba(255,255,255,0.9)");
+  grad.addColorStop(0.35, "rgba(255,255,255,0.35)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  halo = new THREE.CanvasTexture(c);
+  return halo;
+}
+
+export function HoloBall({ position, onHint }: { position: [number, number, number]; onHint: (at: THREE.Vector3) => void }) {
   const { reduce } = useScene();
   const cursor = useHoverCursor();
   const ball = useRef<THREE.Group>(null);
-  const spot = narrow ? egg.holo.narrow : egg.holo.wide;
   const uniforms = useMemo(
     () => ({
       base: { value: new THREE.Color(egg.holo.color) },
@@ -220,16 +235,16 @@ export function HoloBall({ narrow, onHint }: { narrow: boolean; onHint: (at: THR
     const glitch = !reduce && (t % 4.3) > 4.05 ? 0.35 + 0.4 * Math.abs(Math.sin(t * 90)) : 1;
     uniforms.flicker.value = glitch;
     if (ball.current) {
-      ball.current.position.y = spot.y + (reduce ? 0 : Math.sin(t * 1.6) * 0.025);
+      ball.current.position.y = egg.holo.lift + (reduce ? 0 : Math.sin(t * 1.6) * 0.012);
       ball.current.rotation.y = reduce ? 0 : t * 0.8;
-      ball.current.position.x = spot.x + (glitch < 1 ? Math.sin(t * 140) * 0.006 : 0);
+      ball.current.position.x = glitch < 1 ? Math.sin(t * 140) * 0.004 : 0;
     }
   });
 
   const r = egg.holo.radius;
   return (
-    <group position={[0, 0, spot.z]}>
-      <group ref={ball} position={[spot.x, spot.y, 0]}>
+    <group position={position}>
+      <group ref={ball} position={[0, egg.holo.lift, 0]}>
         <mesh
           onPointerOver={(e) => {
             e.stopPropagation();
@@ -251,33 +266,16 @@ export function HoloBall({ narrow, onHint }: { narrow: boolean; onHint: (at: THR
             toneMapped={false}
           />
         </mesh>
+        {/* Soft halo so it reads as light, not a glass bead */}
+        <sprite scale={[r * 3.6, r * 3.6, 1]}>
+          <spriteMaterial map={haloTexture()} color={egg.holo.color} transparent opacity={0.45} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+        </sprite>
         {/* Coarse wire shell: reads as something digital, not glass */}
         <mesh scale={1.12}>
           <icosahedronGeometry args={[r, 1]} />
           <meshBasicMaterial color={egg.holo.color} wireframe transparent opacity={0.55} depthWrite={false} toneMapped={false} />
         </mesh>
       </group>
-      {!narrow && (
-        <>
-          {/* Projector puck on the ground and its faint beam */}
-          <mesh position={[spot.x, 0.012, 0]}>
-            <cylinderGeometry args={[0.05, 0.06, 0.024, 20]} />
-            <meshStandardMaterial color="#1b1a22" metalness={0.6} roughness={0.35} emissive={egg.holo.color} emissiveIntensity={0.25} />
-          </mesh>
-          <mesh position={[spot.x, (spot.y - r) / 2 + 0.012, 0]}>
-            <cylinderGeometry args={[r * 0.9, 0.045, spot.y - r - 0.012, 20, 1, true]} />
-            <meshBasicMaterial
-              color={egg.holo.color}
-              transparent
-              opacity={0.09}
-              depthWrite={false}
-              blending={THREE.AdditiveBlending}
-              side={THREE.DoubleSide}
-              toneMapped={false}
-            />
-          </mesh>
-        </>
-      )}
     </group>
   );
 }

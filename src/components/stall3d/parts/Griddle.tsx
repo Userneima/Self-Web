@@ -4,7 +4,8 @@ import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { assetPath } from "@/lib/asset";
-import { colors, counterTop, flavorBySlug, getChefFlipState, griddle as G, slotPosition, takoyaki as K } from "../config";
+import { colors, counterTop, egg, flavorBySlug, getChefFlipState, griddle as G, slotPosition, takoyaki as K } from "../config";
+import { HoloBall } from "./Easter";
 import { useScene } from "../context";
 import { preloadGLTF, useGLTFModel } from "../gltf";
 import { RoundedBox } from "../RoundedBox";
@@ -47,12 +48,14 @@ export default function Griddle({
   hover,
   onHover,
   onSelect,
+  onHoloHint,
 }: {
   balls: BallInfo[];
   view: StallView;
   hover: number | null;
   onHover: (i: number | null) => void;
   onSelect: (i: number, at: THREE.Vector3) => void;
+  onHoloHint?: (at: THREE.Vector3) => void;
 }) {
   const surface = counterTop + G.height;
   const { reduce } = useScene();
@@ -201,6 +204,9 @@ export default function Griddle({
               flippedByChef
             />
           );
+        }
+        if (onHoloHint && b.row === 1 && b.col === egg.holo.col && !b.slug) {
+          return <HoloBall key={`slot-${b.row}-${b.col}`} position={at} onHint={onHoloHint} />;
         }
         const interactive = view === "counter" || b.row === 0 || b.done;
         return (
