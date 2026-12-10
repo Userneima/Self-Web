@@ -1,0 +1,1608 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>扭蛋 EDC 原型 v3</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,"PingFang SC",sans-serif;user-select:none;touch-action:none;background:transparent}
+body{border-radius:12px}
+/* Card base panel (platform rule: semi-transparent, 1px border, 12px corners, never fully transparent). Studio look (2026-11-21): light seamless backdrop, as in 外观骨架 */
+#panel{position:absolute;inset:0;box-sizing:border-box;border-radius:12px;border:1px solid rgba(29,33,41,.16);background-color:rgba(232,234,238,.92);
+ background-image:radial-gradient(110% 95% at 50% 35%,rgba(255,255,255,.95) 0%,rgba(228,230,234,.92) 55%,rgba(207,210,216,.92) 100%)}
+#gl{position:absolute;inset:0;width:100%;height:100%}
+/* The card's WebGL canvas may not take touch events, so all input goes to this overlay (same as the real card). */
+#tap{position:absolute;inset:0}
+#hud{position:absolute;left:0;right:0;top:14px;text-align:center;color:#fff;pointer-events:none;padding:0 16px}
+#hint{font-size:16px;font-weight:700;color:#1d2129}
+#hint.invite{display:inline-block;padding:5px 14px;border-radius:14px;background:#ffffffe0;border:1px solid #cfd4dc;animation:invite 2.4s ease-in-out infinite}
+@keyframes invite{0%,100%{opacity:.72}50%{opacity:1}}
+#tag{margin-top:8px;font-size:13px;line-height:1.5;color:#3d4350}
+#tag b{font-size:15px}
+#pat{margin-top:6px;font-size:12px;color:#5a4a2a;font-weight:600;letter-spacing:.5px}
+#pat i{font-style:normal;display:inline-block;width:72px;height:6px;border-radius:3px;background:#0001;vertical-align:middle;margin:0 6px;overflow:hidden}
+#pat i b{display:block;height:100%;background:linear-gradient(90deg,#c99a3c,#f2d27a);border-radius:3px;transition:width .25s}
+#pat.up{animation:patup .9s ease-out}
+@keyframes patup{0%{transform:scale(1.5);color:#b8860b}100%{transform:scale(1)}}
+#dex{position:absolute;left:10px;bottom:56px;box-sizing:border-box;min-width:64px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:5px;color:#1d2129;font-size:13px;font-weight:600;background:#ffffffd9;border:1px solid #cfd4dc;border-radius:12px;padding:0 13px;cursor:pointer;z-index:2}
+#dex i{font-style:normal;font-size:16px;line-height:1;opacity:.45}
+#dexPanel{position:absolute;inset:0;z-index:5;background:#101219f2;display:none;flex-direction:column;padding:12px 14px;gap:10px;color:#fff;overflow:hidden;touch-action:none;border-radius:12px;box-sizing:border-box}
+#dexPanel.on{display:flex}
+#dexPanel .head{display:flex;align-items:center;justify-content:space-between}
+#dexPanel h2{margin:0;font-size:19px}
+#dexGrid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:6px}  /* paging (2026-12-03): 12 a page, 4 x 3, so a cell keeps the size it had at 12 items instead of squeezing 22 into one screen */
+/* bottom row: the test hint on the left, the pager on the right. Taps only: the host card takes finger drags and scrolls. */
+#dexFoot{flex:0 0 auto;display:flex;align-items:center;gap:8px}
+#dexFoot p{margin:0;flex:1 1 auto;min-width:0;font-size:12px;opacity:.6;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dexNav{margin-left:auto;flex:0 0 auto;display:flex;align-items:center;gap:6px}
+#dexNav button{font:inherit;font-size:18px;line-height:1;color:#fff;background:#2a2d3a;border:0;border-radius:10px;width:40px;height:28px;padding:0;cursor:pointer}
+#dexNav button:disabled{opacity:.3}
+#dexPage{min-width:30px;text-align:center;font-size:12px;opacity:.85;font-variant-numeric:tabular-nums}
+/* 300-high slot: the name stays, the mechanism line goes, and the chrome around the grid shrinks so a cell still has
+   room for a square thumbnail (the tile follows the row height instead of turning into a wide strip). */
+.short #dexFoot p{display:none}.short #dexPanel h2{font-size:16px}
+.short #dexPanel{padding:10px 12px;gap:8px}
+.short #dexClose{padding:5px 12px}
+.short #dexGrid{gap:5px}
+.short #dexGrid button{padding:3px 3px 4px}
+.short #dexGrid .th{justify-self:center;width:auto;height:100%;aspect-ratio:1;margin:0 auto 2px}
+.short #dexGrid button b{font-size:10px}
+.short #dexNav button{height:26px;font-size:16px}
+.short #dexPage{font-size:11px}
+#dexGrid h3{margin:0 0 7px;font-size:14px;display:flex;align-items:baseline;gap:8px}#dexGrid h3 span{font-size:11px;font-weight:400;opacity:.55}
+#dexGrid h3 em{margin-left:auto;font-style:normal;font-size:12px;opacity:.75}#dexGrid h3 em.done{opacity:1;color:#1d1400;background:#f4d35e;border-radius:9px;padding:1px 8px;font-weight:700}
+
+#dexGrid button{position:relative;font:inherit;text-align:left;color:#fff;background:#1b1d27;border:1px solid #2e3142;border-radius:9px;padding:4px 4px 5px;display:grid;grid-template-rows:minmax(0,1fr) auto auto;gap:1px;cursor:pointer;min-width:0;min-height:0}
+#dexGrid .th{display:block;position:relative;min-height:0;border-radius:6px;background:radial-gradient(110% 95% at 50% 35%,#ffffff 0%,#e4e6ea 55%,#cfd2d8 100%);margin-bottom:4px}
+#dexGrid .th img{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+#dexGrid button b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#dexGrid button span{font-size:10px;opacity:.65;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dexGrid button:not(.got){opacity:.42;filter:grayscale(.55)}  /* not opened yet: still shown and playable, just pale */
+.short #dexGrid button span{display:none}
+#dexGrid button{position:relative}#dexGrid .pt{position:absolute;left:4px;top:4px;font-style:normal;font-size:10px;font-weight:700;color:#5a3a08;background:#f2c14ee6;border-radius:6px;padding:1px 5px;z-index:1}  /* patina badge on the thumbnail: visible in the 300-high slot too */  /* 300-high slot: keep thumbnail + name, drop the mechanism line */
+#dexClose{font:inherit;color:#fff;background:#2a2d3a;border:0;border-radius:16px;padding:7px 14px;cursor:pointer}
+#view{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:6px;z-index:3}#view button{width:38px;height:38px;border-radius:19px;border:1px solid #cfd4dc;background:#ffffffd9;color:#1d2129;font-size:17px;font-weight:700;padding:0}
+#mode{position:absolute;left:50%;transform:translateX(-50%);bottom:76px;padding:8px 16px;border-radius:18px;border:1px solid #cfd4dc;background:#ffffffdd;color:#1d2129;font-weight:700;font-size:14px;display:none}
+#again{position:absolute;left:12px;right:auto;bottom:12px;padding:8px 14px;border-radius:18px;border:0;background:#f4d35e;color:#3a2a00;font-weight:700;display:none}
+/* view tuning (?tune, 2026-12-03): none of this exists unless the URL carries ?tune */
+#tuneTop,#tuneBar{display:none}
+.tune #tuneTop{position:absolute;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:8px;z-index:6}
+#tuneTop button{width:44px;height:44px;flex:0 0 44px;border-radius:22px;border:1px solid #cfd4dc;background:#ffffffd9;color:#1d2129;font:inherit;font-size:22px;font-weight:700;line-height:1;padding:0}
+#tuneTop button:disabled{opacity:.3}
+#tuneName{flex:1 1 auto;min-width:0;text-align:center;font-size:14px;font-weight:700;color:#1d2129;background:#ffffffd9;border:1px solid #cfd4dc;border-radius:22px;height:44px;line-height:42px;padding:0 10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tune #tuneBar{position:absolute;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:5px;z-index:6}
+#tuneBar .row{display:flex;gap:6px}
+#tuneBar .row button{height:44px;border:0;border-radius:22px;font:inherit;font-size:15px;font-weight:700;padding:0 16px}
+#tuneRec{flex:1 1 auto;background:#f4d35e;color:#3a2a00}
+#tuneAll{background:#1d2129;color:#fff}
+#tuneOut{display:none;box-sizing:border-box;width:100%;height:68px;padding:5px 8px;border-radius:10px;border:1px solid #cfd4dc;background:#fffffff2;color:#1d2129;font:11px/1.4 ui-monospace,Menlo,monospace;resize:none;user-select:text;-webkit-user-select:text;touch-action:auto}
+#tuneOut.on{display:block}
+#tuneMsg{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:7;max-width:90%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 12px;border-radius:14px;background:#1d2129e6;color:#fff;font-size:12px;line-height:16px}
+#tuneMsg:empty{display:none}
+.tune #view{position:static;left:auto;right:auto;top:auto;transform:none;flex-direction:row;justify-content:space-between;gap:4px}
+.tune #view button{width:44px;height:44px;flex:0 0 44px;border-radius:22px}
+.tune #dex,.tune #again,.tune #mode,.tune #hud{display:none!important}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+</head><body>
+<div id="panel"></div><canvas id="gl"></canvas><div id="tap"></div>
+<div id="hud"><div id="hint"></div><div id="tag"></div><div id="pat"></div></div>
+<div id="dex" role="button" tabindex="0">图鉴 <i>›</i></div>
+<div id="dexPanel"><div class="head"><h2>图鉴</h2><button id="dexClose">返回</button></div><div id="dexGrid"></div><div id="dexFoot"><p>点任意一件直接试玩</p><div id="dexNav"><button id="dexPrev" aria-label="上一页">‹</button><span id="dexPage">1/1</span><button id="dexNext" aria-label="下一页">›</button></div></div></div>
+<button id="again">再摸一件</button><button id="mode">横推</button><div id="view"><button data-v="l" title="左转">⟲</button><button data-v="r" title="右转">⟳</button><button data-v="u" title="抬高">▲</button><button data-v="d" title="压低">▼</button><button data-v="i" title="拉近">＋</button><button data-v="o" title="拉远">－</button><button data-v="0" title="复位">⌂</button></div>
+<div id="tuneTop"><button id="tunePrev" aria-label="上一件">‹</button><div id="tuneName"></div><button id="tuneNext" aria-label="下一件">›</button></div>
+<div id="tuneBar"><div id="tuneMsg"></div><textarea id="tuneOut" readonly spellcheck="false"></textarea><div class="row"><button id="tuneRec">记下这个角度</button><button id="tuneAll">全部</button></div></div>
+<script type="module">
+// v3: realistic look (decided 2026-11-19 after 画风对比.html, now in 归档/) and a prize pool drawn from the eight EDC categories
+// (../EDC品类-八大类.md): magnetic push card, detent push card, tuning-fork push card, magnetic clicker coin,
+// fidget spinner, armour-opening spinner. All models are built in code (no GLB), so variants are just parameters.
+// Look: MeshPhysicalMaterial + RoomEnvironment reflections + brushed/damascus canvas textures, ACES tone mapping,
+// a baked contact shadow instead of real-time shadows. Input: tap only — a press sinks the item, the release pushes it
+// once (his real-phone test 2026-12-03: a sideways drag inside the card moves the feed's pager instead).
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const $=id=>document.getElementById(id);
+const canvas=$('gl'),hint=$('hint'),tag=$('tag'),again=$('again');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));
+renderer.setClearColor(0,0);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+// A host whose colour-space setter throws must not take the rest of the module down with it (review #1): fall back to the
+// pre-r152 outputEncoding when it exists.
+try{renderer.outputColorSpace=THREE.SRGBColorSpace}catch(e){try{if(THREE.sRGBEncoding!==undefined)renderer.outputEncoding=THREE.sRGBEncoding}catch(_){}}
+const scene=new THREE.Scene();
+// studio reflections (from 外观骨架.html): grey room, big softbox overhead, two vertical strips at the sides, so metal
+// shows long clean highlights like brand product shots instead of the broken highlights of the stock RoomEnvironment
+function studioScene(){const s=new THREE.Scene(),C=k=>new THREE.MeshBasicMaterial({color:new THREE.Color(k,k,k*1.02),side:THREE.DoubleSide});
+ const room=new THREE.Mesh(new THREE.BoxGeometry(24,14,24),C(.32));room.material.side=THREE.BackSide;room.position.y=3;s.add(room);
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(24,24),C(.55));floor.rotation.x=-Math.PI/2;floor.position.y=-3.9;s.add(floor);
+ const panel=(w,h,k,pos)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),C(k));m.position.set(...pos);m.lookAt(0,0,0);s.add(m)};
+ panel(12,7,5,[0,9,2]);panel(9,5,2.2,[1,5,11]);panel(2.4,10,6,[-9,2,4]);panel(2.4,10,3.5,[9,2,2]);panel(10,2.5,1.6,[0,1,-11]);
+ return s}
+// Env map (review #3, 2026-12-04): PMREMGenerator.fromScene() renders into a half-float target, and a host that cannot
+// render into one hands back black — the burnt titanium went near-black on the workshop phone. Read a few texels of the
+// result back; if they are black, pack the same studio into an 8-bit cubeUV atlas laid out exactly as PMREM lays it out,
+// which every material samples unchanged (no metalness/exposure fudge). ?env=ldr forces the fallback for comparison.
+const ENVQ=new URLSearchParams(location.search);
+function envIsBlack(rt){try{const S=rt.width/3,buf=new Uint16Array(16*4);let mx=0;
+ for(const [x,y] of [[1,1],[S,1],[2*S,S],[S>>1,S]]){renderer.readRenderTargetPixels(rt,x|0,y|0,4,4,buf);
+  for(let i=0;i<16;i++)for(let c=0;c<3;c++)mx=Math.max(mx,THREE.DataUtils.fromHalfFloat(buf[i*4+c]))}
+ return mx<0.002}catch(e){return true}}   // readback refused (half-float target unsupported): treat as black and take the 8-bit bake
+function bakeEnvLDR(sc){const S=32,W=3*Math.max(S,112),H=4*S,MAXM=Math.log2(S)|0,MIN=16;
+ const opt={magFilter:THREE.LinearFilter,minFilter:THREE.LinearFilter,generateMipmaps:false,type:THREE.UnsignedByteType,format:THREE.RGBAFormat,depthBuffer:false};
+ const rt=new THREE.WebGLRenderTarget(W,H,opt),tmp=new THREE.WebGLRenderTarget(3*MIN,2*MIN,opt);
+ const cam=new THREE.PerspectiveCamera(90,1,.1,100),up=[1,-1,1,1,1,1],fw=[1,1,1,-1,-1,-1];
+ const aim=i=>{const col=i%3;if(col===0){cam.up.set(0,up[i],0);cam.lookAt(fw[i],0,0)}else if(col===1){cam.up.set(0,0,up[i]);cam.lookAt(0,fw[i],0)}else{cam.up.set(0,up[i],0);cam.lookAt(0,0,fw[i])}};
+ const drawInto=(t,f,x0,y0)=>{for(let i=0;i<6;i++){aim(i);const x=x0+(i%3)*f,y=y0+(i>2?f:0);
+  t.viewport.set(x,y,f,f);t.scissor.set(x,y,f,f);t.scissorTest=true;renderer.setRenderTarget(t);renderer.render(sc,cam)}};
+ const oldTM=renderer.toneMapping,oldAC=renderer.autoClear;renderer.toneMapping=THREE.NoToneMapping;renderer.autoClear=false;
+ renderer.setRenderTarget(rt);renderer.clear();
+ for(let m=MAXM;m>4;m--)drawInto(rt,1<<m,0,4*(S-(1<<m)));   // base mips above 16 px
+ drawInto(tmp,MIN,0,0);                                      // the 16 px level, the source of the six blur mips
+ const blit=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{tex:{value:tmp.texture}},depthTest:false,depthWrite:false,
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:'uniform sampler2D tex;varying vec2 vUv;void main(){gl_FragColor=texture2D(tex,vUv);}'}));
+ const bs=new THREE.Scene(),bc=new THREE.OrthographicCamera(-1,1,1,-1,0,1);bs.add(blit);
+ for(let k=0;k<=6;k++){const x=3*MIN*k,y=4*(S-MIN);   // where PMREM keeps level 4 and the six extra roughness mips
+  rt.viewport.set(x,y,3*MIN,2*MIN);rt.scissor.set(x,y,3*MIN,2*MIN);rt.scissorTest=true;renderer.setRenderTarget(rt);renderer.render(bs,bc)}
+ renderer.setRenderTarget(null);renderer.toneMapping=oldTM;renderer.autoClear=oldAC;rt.scissorTest=false;tmp.dispose();blit.geometry.dispose();blit.material.dispose();
+ rt.texture.mapping=THREE.CubeUVReflectionMapping;rt.texture.colorSpace=THREE.LinearSRGBColorSpace;return rt.texture}
+function buildEnv(){const s=studioScene();let tex=null;
+ if(ENVQ.get('env')!=='ldr'){let gen=null,rt=null;
+  try{gen=new THREE.PMREMGenerator(renderer);rt=gen.fromScene(s,0.02);if(!envIsBlack(rt))tex=rt.texture}catch(e){}
+  try{gen&&gen.dispose()}catch(e){}if(!tex){try{rt&&rt.dispose()}catch(e){}}}
+ if(!tex)tex=bakeEnvLDR(s);
+ s.traverse(o=>{if(o.geometry)o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m&&m.dispose())});  // the studio itself is one-shot (review #11)
+ return tex}
+scene.environment=buildEnv();
+const cam=new THREE.PerspectiveCamera(35,1,0.1,60);
+function fit(){document.body.classList.toggle('short',innerHeight<380);renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}fit();addEventListener('resize',fit);
+scene.add(new THREE.HemisphereLight('#ffffff','#b4b8c0',0.6));
+const key=new THREE.DirectionalLight('#fff8f0',1.3);key.position.set(-3,6,4);scene.add(key);
+const fill=new THREE.DirectionalLight('#ffffff',0.7);fill.position.set(4,3,-4);scene.add(fill);
+const rim=new THREE.PointLight('#ffffff',0,6);rim.position.set(0,1.6,0.2);scene.add(rim);
+
+// ---------- shared resources + disposal ----------
+// Items are built and dropped on every draw and every dex switch (review #11). Builds that own their geometry and materials
+// get them disposed when they leave the scene; the textures made once at start-up and the GLB geometry are shared and stay.
+const SHARED_TEX=new Set(),SHARED_GEO=new Set();
+function disposeTree(root){root.traverse(o=>{
+ if(o.geometry&&!SHARED_GEO.has(o.geometry))o.geometry.dispose();
+ const ms=Array.isArray(o.material)?o.material:[o.material];
+ for(const m of ms){if(!m)continue;for(const k in m){const t=m[k];if(t&&t.isTexture&&!SHARED_TEX.has(t))t.dispose()}m.dispose()}})}
+
+// ---------- textures ----------
+function canvasTex(w,h,draw,rep=1){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.colorSpace=THREE.SRGBColorSpace;return t}
+const brushed=canvasTex(512,64,(g,w,h)=>{g.fillStyle='#808080';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){const v=110+Math.random()*60|0;g.fillStyle=`rgba(${v},${v},${v},.35)`;g.fillRect(0,Math.random()*h,w,Math.random()*1.2+.3)}});
+brushed.colorSpace=THREE.NoColorSpace;
+const damascus=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#3a3d44';g.fillRect(0,0,w,h);
+ for(let k=0;k<110;k++){const y0=k*5,ph=Math.random()*6;g.beginPath();for(let x=0;x<=w;x+=4){const y=y0+Math.sin(x/37+ph)*10+Math.sin(x/11+k)*3+Math.sin(x/90+k*.3)*18;x?g.lineTo(x,y):g.moveTo(x,y)}
+  g.strokeStyle=k%2?'#9da1aa':'#55595f';g.lineWidth=1.5+Math.random()*1.5;g.stroke()}});
+const burntTi=canvasTex(256,16,(g,w,h)=>{const gr=g.createLinearGradient(0,0,w,0);[['#c6a14a',0],['#a34a8a',.3],['#3f5fd0',.55],['#3fb3c8',.75],['#d6b25a',1]].forEach(([c,o])=>gr.addColorStop(o,c));g.fillStyle=gr;g.fillRect(0,0,w,h)});
+const shadowTex=canvasTex(128,128,(g)=>{const r=g.createRadialGradient(64,64,6,64,64,62);r.addColorStop(0,'rgba(0,0,0,.6)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,128,128)});
+SHARED_TEX.add(brushed).add(damascus).add(burntTi).add(shadowTex);   // painted once here, reused by every build below
+function contactShadow(sx,sz){const m=new THREE.Mesh(new THREE.PlaneGeometry(sx*.75,sz*.75),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.75}));  // smaller and lighter: the pixel pass turns a wide soft shadow into a big checkerboard on the light backdrop
+m.rotation.x=-Math.PI/2;return m}
+
+// ---------- materials ----------
+const M={
+ alu:c=>new THREE.MeshPhysicalMaterial({color:c,metalness:1,roughness:.32,roughnessMap:brushed,bumpMap:brushed,bumpScale:.5,clearcoat:.6,clearcoatRoughness:.2}),
+ ti:()=>new THREE.MeshPhysicalMaterial({color:'#a9abb3',metalness:1,roughness:.42,roughnessMap:brushed,bumpMap:brushed,bumpScale:.5}),
+ burnt:()=>new THREE.MeshPhysicalMaterial({color:'#ffffff',map:burntTi,metalness:1,roughness:.28,clearcoat:.4}),
+ dam:()=>new THREE.MeshPhysicalMaterial({color:'#ffffff',map:damascus,metalness:1,roughness:.3,clearcoat:.3}),
+ zr:()=>new THREE.MeshPhysicalMaterial({color:'#3b3d44',metalness:1,roughness:.3,roughnessMap:brushed,clearcoat:.5}),
+ steel:()=>new THREE.MeshPhysicalMaterial({color:'#dfe2e8',metalness:1,roughness:.12}),
+ brass:()=>new THREE.MeshPhysicalMaterial({color:'#d1a54a',metalness:1,roughness:.22}),
+ dark:()=>new THREE.MeshPhysicalMaterial({color:'#15171d',metalness:.3,roughness:.55}),
+ plastic:(c,o={})=>new THREE.MeshPhysicalMaterial(Object.assign({color:c,metalness:0,roughness:.35,clearcoat:.8,clearcoatRoughness:.15},o)),
+};
+const DOPAMINE=['#3d6df2','#ff5e7a','#20c29a','#ff9a2e','#9b5cff','#19b6e6'];
+const mesh=(g,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);return o};
+
+// ---------- EDC builders (units: 1 = 10 mm) ----------
+// push card: base + sliding top plate; kind = magnet | detent | fork
+function buildPushCard(kind,topMat,baseMat){
+ const L=5.5,W=2.2,TB=0.6,TT=0.48;const g=new THREE.Group(),top=new THREE.Group();
+ const topL=kind==='fork'?4.0:L-0.1,travel=kind==='fork'?0.55:0.75;
+ g.add(mesh(new RoundedBoxGeometry(L,TB,W,4,0.14),baseMat,0,TB/2,0));
+ g.add(mesh(new THREE.BoxGeometry(L-1.0,0.03,0.14),M.dark(),0,TB+0.005,0));
+ top.position.y=TB+0.02;g.add(top);
+ top.add(mesh(new RoundedBoxGeometry(topL,TT,W-0.1,4,0.14),topMat,0,TT/2,0));
+ const steel=M.steel(),dark=M.dark(),brass=M.brass();
+ const sx=topL/2-0.32;
+ for(const [x,z] of [[-sx,-0.75],[-sx,0.75],[sx,-0.75],[sx,0.75]]){top.add(mesh(new THREE.CylinderGeometry(0.15,0.15,0.06,24),steel,x,TT+0.01,z));
+  const s=mesh(new THREE.BoxGeometry(0.05,0.065,0.2),dark,x,TT+0.03,z);s.rotation.y=Math.PI/4;top.add(s)}
+ const parts={top,travel,beads:[],prongs:[]};
+ if(kind==='magnet'){for(let i=-2;i<=2;i++)top.add(mesh(new RoundedBoxGeometry(0.14,0.08,1.3,2,0.035),brass,-1.0+i*0.28,TT+0.02,0));
+  top.add(mesh(new RoundedBoxGeometry(1.3,0.04,0.42,2,0.02),dark,1.1,TT+0.005,0));
+  for(const x of [0.75,1.45]){const b=mesh(new THREE.SphereGeometry(0.15,24,16),steel,x,TT-0.04,0);b.scale.y=.55;top.add(b);parts.beads.push(b)}}
+ if(kind==='detent'){// a window down the middle shows the detent bead; engraved segment marks along the base edge
+  top.add(mesh(new RoundedBoxGeometry(3.6,0.04,0.36,2,0.02),dark,0,TT+0.005,0));
+  const b=mesh(new THREE.SphereGeometry(0.15,24,16),steel,0,TT-0.03,0);b.scale.y=.6;top.add(b);parts.beads.push(b);
+  for(let i=0;i<9;i++)g.add(mesh(new THREE.BoxGeometry(0.035,0.02,0.22),dark,-1.6+i*0.4,TB+0.01,W/2-0.16));
+  for(let i=-3;i<=3;i++)top.add(mesh(new THREE.BoxGeometry(0.05,0.05,0.5),dark,i*0.3,TT+0.005,-0.62))}
+ if(kind==='fork'){// tuning fork standing on the right end of the base: the plate strikes it at full travel
+  const fx=L/2-0.55;g.add(mesh(new RoundedBoxGeometry(0.3,0.35,1.1,2,0.05),M.brass(),fx,TB+0.17,0));
+  for(const z of [-0.32,0.32]){const p=new THREE.Group();p.position.set(fx,TB+0.3,z);p.add(mesh(new RoundedBoxGeometry(0.16,0.9,0.12,2,0.05),M.steel(),0,0.45,0));g.add(p);parts.prongs.push(p)}
+  for(let i=-2;i<=2;i++)top.add(mesh(new RoundedBoxGeometry(0.12,0.07,1.2,2,0.03),brass,-0.9+i*0.26,TT+0.02,0));
+  top.add(mesh(new THREE.CylinderGeometry(0.35,0.35,0.04,32),dark,1.0,TT+0.005,0));
+  top.add(mesh(new THREE.TorusGeometry(0.35,0.04,10,40).rotateX(Math.PI/2),brass,1.0,TT+0.02,0))}
+ const sh=contactShadow(L*1.5,W*2.4);sh.position.y=-0.02;g.add(sh);
+ g.userData={parts,size:L};return g}
+
+// clicker coin: two discs, the top one snaps round in 60-degree steps
+function buildCoin(topMat,baseMat){const g=new THREE.Group(),R=1.15,H=0.26;
+ g.add(mesh(new THREE.CylinderGeometry(R,R,H,64),baseMat,0,H/2,0));
+ const top=new THREE.Group();top.position.y=H+0.02;g.add(top);
+ top.add(mesh(new THREE.CylinderGeometry(R,R,H,64),topMat,0,H/2,0));
+ const dark=M.dark(),steel=M.steel();
+ for(let i=0;i<6;i++){const a=i/6*Math.PI*2;const s=mesh(new THREE.BoxGeometry(0.06,0.03,0.55),dark,Math.sin(a)*0.75,H+0.005,Math.cos(a)*0.75);s.rotation.y=a;top.add(s);
+  g.add(mesh(new THREE.CylinderGeometry(0.09,0.09,0.03,16),dark,Math.sin(a+Math.PI/6)*(R-0.02),H+0.01,Math.cos(a+Math.PI/6)*(R-0.02)).rotateZ(0))}
+ top.add(mesh(new THREE.CylinderGeometry(0.22,0.22,0.08,32),steel,0,H+0.03,0));
+ top.add(mesh(new THREE.TorusGeometry(R-0.05,0.025,8,64).rotateX(Math.PI/2),steel,0,H+0.005,0));
+ const sh=contactShadow(R*3.4,R*3.4);sh.position.y=-0.02;g.add(sh);
+ g.userData={parts:{top},size:R*2.2};return g}
+
+// fidget spinner: three-lobed body, steel weights, centre bearing; armour=true adds three dome petals that open with speed
+function buildSpinner(bodyMat,armour){const g=new THREE.Group(),rot=new THREE.Group();g.add(rot);
+ const sh=new THREE.Shape();for(let i=0;i<=180;i++){const a=i/180*Math.PI*2,r=0.95+0.42*Math.pow((Math.cos(3*a)+1)/2,1.6);const x=Math.cos(a)*r,y=Math.sin(a)*r;i?sh.lineTo(x,y):sh.moveTo(x,y)}
+ for(let k=0;k<3;k++){const a=k/3*Math.PI*2,h=new THREE.Path();h.absarc(Math.cos(a)*1.02,Math.sin(a)*1.02,0.3,0,Math.PI*2,true);sh.holes.push(h)}
+ const c=new THREE.Path();c.absarc(0,0,0.42,0,Math.PI*2,true);sh.holes.push(c);
+ const body=new THREE.ExtrudeGeometry(sh,{depth:0.3,bevelEnabled:true,bevelSize:0.06,bevelThickness:0.06,bevelSegments:3,curveSegments:40});body.rotateX(-Math.PI/2);
+ rot.add(mesh(body,bodyMat,0,0.06,0));
+ const steel=M.steel(),brass=M.brass();
+ for(let k=0;k<3;k++){const a=k/3*Math.PI*2;rot.add(mesh(new THREE.CylinderGeometry(0.3,0.3,0.4,32),steel,Math.cos(a)*1.02,0.21,-Math.sin(a)*1.02));
+  rot.add(mesh(new THREE.TorusGeometry(0.22,0.025,8,32).rotateX(Math.PI/2),M.dark(),Math.cos(a)*1.02,0.415,-Math.sin(a)*1.02))}
+ g.add(mesh(new THREE.CylinderGeometry(0.42,0.42,0.42,40),steel,0,0.21,0));
+ const parts={rot,petals:[]};
+ if(armour){// three flat damascus shutters cover a brass gear; each hinges on the outer rim and folds up as speed rises
+  const gear=new THREE.Group();gear.position.y=0.44;rot.add(gear);
+  gear.add(mesh(new THREE.CylinderGeometry(0.6,0.6,0.1,40),M.brass()));
+  for(let i=0;i<12;i++){const a=i/12*Math.PI*2;const t=mesh(new THREE.BoxGeometry(0.14,0.1,0.14),M.brass(),Math.cos(a)*0.64,0,Math.sin(a)*0.64);t.rotation.y=-a;gear.add(t)}
+  gear.add(mesh(new THREE.SphereGeometry(0.2,24,16),M.plastic('#ff3355',{roughness:.05,emissive:'#ff1a40',emissiveIntensity:.35}),0,0.08,0));
+  const R=0.98;for(let k=0;k<3;k++){const tc=k/3*Math.PI*2+Math.PI/3,dir=new THREE.Vector3(Math.sin(tc),0,Math.cos(tc));
+   const pivot=new THREE.Group();pivot.position.set(dir.x*R,0.6,dir.z*R);rot.add(pivot);
+   const w=mesh(new THREE.CylinderGeometry(R,R,0.08,32,1,false,tc-Math.PI/3+0.03,Math.PI*2/3-0.06),M.dam(),-dir.x*R,0,-dir.z*R);pivot.add(w);
+   pivot.userData.axis=new THREE.Vector3(Math.cos(tc),0,-Math.sin(tc));pivot.userData.base=pivot.position.clone();pivot.userData.dir=dir;parts.petals.push(pivot)}}
+ else g.add(mesh(new THREE.CylinderGeometry(0.3,0.33,0.5,40),M.brass(),0,0.25,0));
+ const s=contactShadow(4.2,4.2);s.position.y=-0.02;g.add(s);
+ g.userData={parts,size:2.9};return g}
+
+// ---------- push-card skeletons + skins (copied from 外观骨架.html, see ../外观建模.md; edit there first, then re-copy) ----------
+// Self-contained: its own textures and materials. KIT.build(SKELETONS[i], SKINS[id][j]) returns a flat item (long side on x,
+// push towards +x); item.userData.rig.push(dir) / .update(emit) drive it; emit(type, strength, info) fires at sound moments.
+const KIT=(()=>{
+// ---------- textures (shared) ----------
+function canvasTex(w,h,draw,{rep=[1,1],srgb=true}={}){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
+ const t=new THREE.CanvasTexture(c);t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...rep);t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;return t}
+const rnd=(()=>{let s=7;return()=>(s=(s*16807)%2147483647)/2147483647})();
+const brushed=canvasTex(512,64,(g,w,h)=>{g.fillStyle='#808080';g.fillRect(0,0,w,h);for(let i=0;i<900;i++){const v=110+rnd()*60|0;g.fillStyle=`rgba(${v},${v},${v},.35)`;g.fillRect(0,rnd()*h,w,rnd()*1.2+.3)}},{srgb:false,rep:[.3,1.5]});
+const damascus=canvasTex(1536,1536,(g,w,h)=>{g.fillStyle='#3a3d44';g.fillRect(0,0,w,h);g.filter='blur(1.2px)';
+ const P=2*Math.PI/w;
+ for(let k=0;k<110;k++){const y0=k*h/110,ph=rnd()*6,lw=4.5+rnd()*4.5;for(const dy of[-h,0,h]){g.beginPath();for(let x=0;x<=w;x+=6){const y=dy+y0+Math.sin(x*P*2+ph)*30+Math.sin(x*P*7+k)*9+Math.sin(x*P+k*.3)*54;x?g.lineTo(x,y):g.moveTo(x,y)}
+  g.strokeStyle=k%2?'#9da1aa':'#55595f';g.lineWidth=lw;g.stroke()}}},{rep:[.3,.3]});
+const burntTi=canvasTex(256,16,(g,w,h)=>{const gr=g.createLinearGradient(0,0,w,0);[['#c6a14a',0],['#a34a8a',.3],['#3f5fd0',.55],['#3fb3c8',.75],['#d6b25a',1]].forEach(([c,o])=>gr.addColorStop(o,c));g.fillStyle=gr;g.fillRect(0,0,w,h)},{rep:[.2,1]});
+burntTi.offset.set(.5,0);
+// sand-ripple relief: wavy ridges drawn large and blurred so the height field is smooth when the viewer zooms in
+const waves=canvasTex(2048,2048,(g,w,h)=>{g.fillStyle='#606060';g.fillRect(0,0,w,h);g.filter='blur(6px)';
+ const P=2*Math.PI/w;// periodic in x and y so the texture tiles without seams
+ for(let k=0;k<40;k++)for(const dy of[-h,0,h]){g.beginPath();for(let x=0;x<=w;x+=8){const y=dy+k*h/40+Math.sin(x*P*5+k*.7)*32+Math.sin(x*P*13)*8;x?g.lineTo(x,y):g.moveTo(x,y)}g.strokeStyle='#e0e0e0';g.lineWidth=16;g.stroke()}},{srgb:false,rep:[.09,.09]});
+const fiber=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#6d4a33';g.fillRect(0,0,w,h);for(let i=0;i<1600;i++){const v=rnd();g.fillStyle=v<.5?'rgba(40,24,14,.35)':'rgba(160,110,70,.3)';g.fillRect(rnd()*w,rnd()*h,rnd()*10+2,1)}},{rep:[.8,.8]});
+const shadowTex=canvasTex(128,128,(g)=>{const r=g.createRadialGradient(64,64,6,64,64,62);r.addColorStop(0,'rgba(0,0,0,.55)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,128,128)});
+[brushed,damascus,burntTi,waves,fiber,shadowTex].forEach(t=>SHARED_TEX.add(t));  // painted once here, reused by every build (review #11)
+
+// ---------- materials ----------
+const M={
+ alu:c=>new THREE.MeshPhysicalMaterial({color:c,metalness:1,roughness:.32,roughnessMap:brushed,bumpMap:brushed,bumpScale:.4,clearcoat:.6,clearcoatRoughness:.2}),
+ ti:(c='#a9abb3')=>new THREE.MeshPhysicalMaterial({color:c,metalness:1,roughness:.42,roughnessMap:brushed,bumpMap:brushed,bumpScale:.4}),
+ burnt:()=>new THREE.MeshPhysicalMaterial({color:'#ffffff',map:burntTi,metalness:1,roughness:.28,clearcoat:.4}),
+ dam:()=>new THREE.MeshPhysicalMaterial({color:'#ffffff',map:damascus,metalness:1,roughness:.3,clearcoat:.3}),
+ zr:()=>new THREE.MeshPhysicalMaterial({color:'#2e3036',metalness:1,roughness:.34,roughnessMap:brushed,clearcoat:.5}),
+ steel:(c='#dfe2e8')=>new THREE.MeshPhysicalMaterial({color:c,metalness:1,roughness:.14}),
+ brass:()=>new THREE.MeshPhysicalMaterial({color:'#d1a54a',metalness:1,roughness:.24}),
+ copper:()=>new THREE.MeshPhysicalMaterial({color:'#d9875a',metalness:1,roughness:.26}),
+ dark:()=>new THREE.MeshPhysicalMaterial({color:'#15171d',metalness:.3,roughness:.6}),
+ pc:(c,op=.5)=>new THREE.MeshPhysicalMaterial({color:c,metalness:0,roughness:.08,transparent:true,opacity:op,clearcoat:1,clearcoatRoughness:.05}),
+ plastic:(c,o={})=>new THREE.MeshPhysicalMaterial(Object.assign({color:c,metalness:0,roughness:.35,clearcoat:.8,clearcoatRoughness:.15},o)),
+ inlay:()=>new THREE.MeshStandardMaterial({map:fiber,roughness:.8}),
+ bare:()=>new THREE.MeshStandardMaterial({color:'#767c87',roughness:.75,metalness:0}),
+ hiMag:()=>new THREE.MeshStandardMaterial({color:'#ff4a4a',roughness:.5,emissive:'#7a0000',emissiveIntensity:.4}),
+ hiBead:()=>new THREE.MeshStandardMaterial({color:'#f4d35e',roughness:.4,emissive:'#5a4300',emissiveIntensity:.4}),
+};
+const mesh=(g,m,x=0,y=0,z=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);return o};
+const disc=(r,h,m,x,y,z)=>mesh(new THREE.CylinderGeometry(r,r,h,28),m,x,y,z);
+
+// ---------- outlines (skin) : plan shape in x (length) / y (width; maps to -z) ----------
+function outline(kind,L,W,p={}){const s=new THREE.Shape(),hx=L/2,hy=W/2,PI=Math.PI;
+ if(kind==='rrect'||kind==='capsule'){const r=kind==='capsule'?hy*0.999:Math.max(0.02,Math.min(p.r??0.4,hy*0.999,hx));
+  s.moveTo(-hx+r,-hy);s.lineTo(hx-r,-hy);s.absarc(hx-r,-hy+r,r,-PI/2,0);s.lineTo(hx,hy-r);s.absarc(hx-r,hy-r,r,0,PI/2);
+  s.lineTo(-hx+r,hy);s.absarc(-hx+r,hy-r,r,PI/2,PI);s.lineTo(-hx,-hy+r);s.absarc(-hx+r,-hy+r,r,PI,1.5*PI)}
+ else if(kind==='chamfer'){const c=Math.max(0.02,Math.min(p.c??0.45,hy*.9));
+  [[-hx+c,-hy],[hx-c,-hy],[hx,-hy+c],[hx,hy-c],[hx-c,hy],[-hx+c,hy],[-hx,hy-c],[-hx,-hy+c]].forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y))}
+ else if(kind==='hexlong'){const k=Math.max(0.1,p.k??0.7),f=hy*0.36;
+  [[-hx,-f],[-hx+k,-hy],[hx-k,-hy],[hx,-f],[hx,f],[hx-k,hy],[-hx+k,hy],[-hx,f]].forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y))}
+ else if(kind==='waist'){const r=Math.max(0.02,Math.min(p.r??0.45,hy*.9)),d=p.d??0.14;
+  s.moveTo(-hx+r,-hy);s.quadraticCurveTo(0,-hy+2*d,hx-r,-hy);s.absarc(hx-r,-hy+r,r,-PI/2,0);s.lineTo(hx,hy-r);s.absarc(hx-r,hy-r,r,0,PI/2);
+  s.quadraticCurveTo(0,hy-2*d,-hx+r,hy);s.absarc(-hx+r,hy-r,r,PI/2,PI);s.lineTo(-hx,-hy+r);s.absarc(-hx+r,-hy+r,r,PI,1.5*PI)}
+ return s}
+const insetP=(p,d)=>({r:Math.max(.02,(p.r??.4)-d),c:Math.max(.02,(p.c??.45)-d*.6),k:Math.max(.1,(p.k??.7)-d*.4),d:p.d});
+// half-width of the outline at x (to clip ribs / place screws)
+function halfW(kind,L,W,p,x){const hx=L/2,hy=W/2,a=Math.abs(x);if(a>=hx)return 0;
+ if(kind==='rrect'||kind==='capsule'){const r=kind==='capsule'?hy:Math.min(p.r??.4,hy);return a<=hx-r?hy:hy-r+Math.sqrt(Math.max(0,r*r-(a-(hx-r))**2))}
+ if(kind==='chamfer'){const c=Math.min(p.c??.45,hy*.9);return a<=hx-c?hy:hy-(a-(hx-c))}
+ if(kind==='hexlong'){const k=p.k??.7,f=hy*.36;return a<=hx-k?hy:hy-(hy-f)*(a-(hx-k))/k}
+ if(kind==='waist'){const r=p.r??.45,d=p.d??.14;const t=Math.min(1,a/(hx-r));return a<=hx-r?hy-d*(1-t*t)*1.0:hy-r+Math.sqrt(Math.max(0,r*r-(a-(hx-r))**2))}
+ return hy}
+// one plate: outline extruded to thickness t, bevelled edges; holes = [{x,z,l,w}] rounded slots
+function slab(o,L,W,t,mat,holes=[],dome=false){const bev=Math.min(0.07,t*0.28),bt=dome?t*0.42:bev;
+ const sh=outline(o.kind,L-2*bev,W-2*bev,insetP(o,bev));
+ holes.forEach(h=>{const hp=outline('capsule',h.l+2*bev,h.w+2*bev);hp.getPoints?0:0;const pts=hp.getPoints(16).map(v=>new THREE.Vector2(v.x+h.x,v.y-h.z));sh.holes.push(new THREE.Path(pts))});
+ const g=new THREE.ExtrudeGeometry(sh,{depth:Math.max(0.01,t-2*bt),bevelEnabled:true,bevelThickness:bt,bevelSize:bev,bevelSegments:dome?6:3,curveSegments:24});
+ g.rotateX(-Math.PI/2);g.translate(0,bt,0);return mesh(g,mat)}
+
+// ---------- skeletons (play-relevant only) ----------
+// type stages : layers telescope; each push advances one stage (flow with start and end)
+// type track  : bead on the top plate rides over a row of dimples in the base; one push = full travel, a tick per dimple
+// type rebound: short magnetic travel with limit; at the end it overshoots a little and springs back (jelly feel)
+// type endless: two equal plates with a magnet grid and no limit; every push moves one magnet pitch, any direction
+const SKELETONS=[
+ {id:'tele',name:'三段伸缩',ref:'视频 06:05–06:37 · 杂牌三段式 / 原版背靠背',type:'stages',flow:'有完整流程 · 4 个停位',
+  play:'三片等大的板叠在一起。拇指推最上层：先是上层滑出一段，再推中层带着上层一起出，最后上层再出一小段，一共 4 个停位，每到一个位「啪」地被磁铁吸住。到头后往回推，倒着一段段收回。',
+  L:4.4,W:2.8,t:{base:.34,mid:.30,top:.40},stages:[['top',.8],['mid',.8],['top',.5]],midMagnets:[[-1.8,.55],[-1.8,-.55],[-1.3,.55],[-1.3,-.55],[-.8,.55],[-.8,-.55]],
+  baseMagnets:[[-1.8,.6],[-1.8,-.6],[-1.15,.6],[-1.15,-.6]],slot:{x0:-2.0,x1:-.6},
+  params:['长 44 宽 28 mm','3 层：底 3.4 / 中 3.0 / 上 4.0 mm','行程 8 + 8 + 5 mm','中层 6 磁铁（双排）','柱子限位在中层中缝','拇指推上层']},
+ {id:'track',name:'珠槽段落',ref:'视频 06:39–07:05 · YEDC 机械猪',type:'track',flow:'有完整流程 · 一推走到头，中间 11 下',
+  play:'两层。上层带一颗钢珠，底层上有一排小坑。推一下上层走完整个行程，珠子每过一个坑「哒」一下，一路小而密；到头「咔」地停住。',
+  L:4.4,W:2.6,t:{base:.42,top:.40},travel:2.0,dimples:12,window:{x:0,l:1.6,w:.34},
+  params:['长 44 宽 26 mm','2 层：底 4.2 / 上 4.0 mm','行程 20 mm（他 2026-11-26 要推得更远）','珠槽 12 坑（11 段）','上层开窗看珠子（透明壳可不开）','到头即限位']},
+ {id:'rebound',name:'磁吸回弹',ref:'视频 07:05–07:33 · YEDC 星球猪',type:'rebound',flow:'有完整流程 · 合上 / 推开两个位',
+  play:'两层。双排磁铁 + 两颗导滑珠 + 限位。推到头会往前冲一点（果冻感）「咚」一声，停一下再被磁铁拉回合上，又「咚」一声。原型里行程比实物长得多（14 mm 他 2026-11-21 定，11-26 他要再远，改 20 mm），推到头自己弹回（回弹他 11-26 点头）。',
+  L:4.4,W:2.7,t:{base:.40,top:.44},travel:2.0,overshoot:.16,slots:[.62,-.62],
+  params:['长 44 宽 27 mm','2 层：底 4.0 / 上 4.4 mm','行程 20 mm（实物 7 mm，他定加长），过冲约 1.5 mm，推到头自己弹回','双排磁铁（藏在两层之间）','两颗导滑珠走槽，槽尾即限位','拇指推上层']},
+ {id:'endless',name:'无限位双板',ref:'视频 07:47–08:20 · 矩阵 音域',type:'endless',flow:'无限分段 · 没有起点终点',
+  play:'两块一样大的板，面对面各嵌 2×4 磁铁，没有限位。每推一下错开一个磁铁间距「啪」吸住，横推、竖推、转半圈都行，可以一直推下去。上层中间一根钢条（音叉），吸住时带一点金属余音。',
+  L:4.6,W:2.8,t:{base:.44,top:.44},grid:{xs:[-1.425,-.475,.475,1.425],zs:[-.6,.6]},pitchX:.95,pitchZ:1.2,fork:{l:2.0,w:.34},
+  params:['长 46 宽 28 mm','2 层：各 4.4 mm','每步 9.5 mm（横）/ 12 mm（竖）','2×4 磁铁 × 2 板','无限位，可拆开','中间钢条音叉']},
+];
+
+// ---------- skins ----------
+// outline {kind,r|c|k|d}; mats per layer role; relief on the top plate; deco = small parts; dome = pebble-like top
+const SKINS={
+ tele:[
+  {name:'多巴胺夹心',sub:'铝 · 天蓝 + 黄铜中层 · 胶囊轮廓 · 拇指圆坑阵',outline:{kind:'capsule'},mats:{base:()=>M.alu('#3d6df2'),mid:M.brass,top:()=>M.alu('#3d6df2')},relief:{type:'dimples',cols:5,rows:3},deco:['inlay']},
+  {name:'烧钛同心',sub:'钛 + 烧钛上层 · 切角轮廓 · 同心环',outline:{kind:'chamfer',c:.5},mats:{base:()=>new THREE.MeshPhysicalMaterial({color:'#b9bcc4',metalness:1,roughness:.12,clearcoat:.6}),mid:()=>M.ti('#8f9199'),top:M.burnt},edge:()=>new THREE.MeshPhysicalMaterial({color:'#d4d6dc',metalness:1,roughness:.12,clearcoat:.6}),edgeW:.1,seam:true,relief:{type:'rings',n:4},deco:['magnets-base']},
+  {name:'大马士革斜纹',sub:'大马士革上层 + 锆中底 · 小圆角 · 斜向防滑纹',outline:{kind:'rrect',r:.25},mats:{base:M.zr,mid:M.copper,top:M.dam},relief:{type:'ribs',angle:.5,n:9,zone:.62},deco:['screws','inlay']},
+  {name:'黑锆框面',sub:'锆合金 · 亮黑抛光 · 喷砂面板',real:true,outline:{kind:'rrect',r:.55},mats:{base:()=>new THREE.MeshPhysicalMaterial({color:'#2b2d32',metalness:1,roughness:.14,clearcoat:.8,clearcoatRoughness:.05}),mid:()=>new THREE.MeshPhysicalMaterial({color:'#2b2d32',metalness:1,roughness:.14,clearcoat:.8,clearcoatRoughness:.05}),top:()=>new THREE.MeshPhysicalMaterial({color:'#2e3035',metalness:1,roughness:.14,clearcoat:.8,clearcoatRoughness:.05})},seam:true,relief:{type:'framed',inset:.2,w:.16,h:.06,rimMat:()=>new THREE.MeshPhysicalMaterial({color:'#3a3c42',metalness:1,roughness:.14,clearcoat:.8,clearcoatRoughness:.05}),faceMat:()=>new THREE.MeshPhysicalMaterial({color:'#4a4c52',metalness:.55,roughness:.7})},deco:[]},  // real object: 麦基 CP3 (video 06:25). Flat faces facing up mirror the dark back wall, only slanted edges catch the softbox, so the plates are glossy black (bright edges, black faces) and the face panel is a lighter bead-blasted grey
+  // 2026-12-03, from the Nanyici video (素材/建模参考/南樱旗/): his call "做对应的产品模型拓展图鉴"
+  {name:'青玉铜章',sub:'青玉色哑光上层 · 米白底层 · 中间铜章',real:true,outline:{kind:'rrect',r:.6},mats:{base:()=>new THREE.MeshPhysicalMaterial({color:'#e9e5da',roughness:.5,clearcoat:.3}),mid:()=>new THREE.MeshPhysicalMaterial({color:'#dcd8cc',roughness:.5,clearcoat:.3}),top:()=>new THREE.MeshLambertMaterial({color:'#7fa67a'})},seam:true,relief:{type:'none'},deco:['medal']},  // n1 (video 2.5 s): jade-green matte top, cream lower plates showing at the end, a copper sunburst medallion in the middle
+  {name:'古铜斜纹',sub:'亮黑框 · 古铜面板 · 斜向细纹',real:true,outline:{kind:'rrect',r:.5},mats:{base:()=>new THREE.MeshPhysicalMaterial({color:'#2b2d32',metalness:1,roughness:.14,clearcoat:.8}),mid:()=>new THREE.MeshPhysicalMaterial({color:'#2b2d32',metalness:1,roughness:.14,clearcoat:.8}),top:()=>new THREE.MeshPhysicalMaterial({color:'#2e3035',metalness:1,roughness:.14,clearcoat:.8})},seam:true,relief:{type:'framed',inset:.18,w:.16,h:.06,lines:9,lineAng:.55,lineMat:()=>new THREE.MeshPhysicalMaterial({color:'#3a2a22',metalness:.8,roughness:.5}),rimMat:()=>new THREE.MeshPhysicalMaterial({color:'#3a3c42',metalness:1,roughness:.14,clearcoat:.8}),faceMat:()=>new THREE.MeshPhysicalMaterial({color:'#7a5442',metalness:.85,roughness:.45})},deco:[]},  // n6 (video 7.6 s): dark-bronze face with fine diagonal grooves inside a glossy black frame
+ ],
+ track:[
+  {name:'烟灰透明',sub:'透明 PC 全身 · 圆角 · 不开窗，透出珠槽',outline:{kind:'rrect',r:.5},mats:{base:()=>M.pc('#2f3743',.6),top:()=>Object.assign(M.pc('#46536a',.5),{clearcoat:.4,envMapIntensity:.6})},seam:true,relief:{type:'none'},noWindow:true,deco:['pins','glare']},
+  {name:'橘色刻度',sub:'铝 · 橘 · 收腰轮廓 · 窗边刻度',outline:{kind:'waist',r:.5,d:.12},mats:{base:()=>M.ti('#6d7078'),top:()=>M.alu('#ff8a2e')},relief:{type:'ticks'},deco:['screws']},
+  {name:'钛 · 横纹拇指位',sub:'钛 · 切角轮廓 · 横向凸筋 + 黄铜珠',outline:{kind:'chamfer',c:.4},mats:{base:M.zr,top:()=>M.ti()},relief:{type:'ribs',angle:0,n:7,zone:.45,offset:-1.1},deco:['brassbead']},
+  {name:'琥珀珠槽',sub:'PEI 工程塑料 · 琥珀色半透明 · 大圆角',real:true,outline:{kind:'rrect',r:.6},mats:{base:()=>Object.assign(M.pc('#a84a00',.78),{clearcoat:.1,roughness:.32,envMapIntensity:.3}),top:()=>Object.assign(M.pc('#b85500',.72),{clearcoat:.1,roughness:.32,envMapIntensity:.3})},core:()=>new THREE.MeshPhysicalMaterial({color:'#5a2a04',roughness:.5}),seam:true,relief:{type:'none'},noWindow:true,deco:['glare']},  // real object: YEDC 机械猪 (video 06:39-07:05): amber PEI shell over an opaque dark core, so the amber reads deep in the middle and light at the clear edges, with the bead track showing through
+ ],
+ rebound:[
+  {name:'锆黑沙纹',sub:'锆 · 烧黑 · 圆角 · 整面沙纹浮雕',outline:{kind:'rrect',r:.42},mats:{base:M.zr,top:M.zr},relief:{type:'waves'},deco:[]},
+  {name:'铜卵石',sub:'黄铜上层 + 钛底 · 胶囊 · 鼓起的卵石面',outline:{kind:'capsule'},mats:{base:()=>M.ti(),top:M.brass},relief:{type:'none'},dome:true,deco:['gem']},
+  {name:'多巴胺撞色',sub:'铝 · 粉 + 薄荷 · 长六角 · 凸台拇指位',outline:{kind:'hexlong',k:.6},mats:{base:()=>M.alu('#20c29a'),top:()=>M.alu('#ff5e7a')},relief:{type:'plateau'},deco:['screws']},
+  {name:'锆黑磁吸',sub:'锆合金烧黑 · 双层小圆角 · 素面',real:true,outline:{kind:'rrect',r:.32},mats:{base:()=>new THREE.MeshPhysicalMaterial({color:'#4a4d54',metalness:1,roughness:.12,clearcoat:.6}),top:()=>new THREE.MeshPhysicalMaterial({color:'#53565d',metalness:1,roughness:.12,clearcoat:.6})},seam:true,relief:{type:'plateau',inset:.14,h:.03,mat:()=>new THREE.MeshPhysicalMaterial({color:'#6a6d74',metalness:0.7,roughness:0.6})},deco:[]},  // glossy gunmetal plates + bead-blasted face (flat glossy faces mirror the dark back wall); gunmetal satin: plain M.zr renders near-black and flat; real object: YEDC 星球猪 (video 07:05-07:33); its own relief pattern is the brand's, so the face stays plain
+  {name:'黑桃 Q',sub:'亮黑框 · 浅银面板 · 扑克牌面',real:true,outline:{kind:'rrect',r:.45},mats:{base:()=>new THREE.MeshPhysicalMaterial({color:'#2b2d32',metalness:1,roughness:.14,clearcoat:.8}),top:()=>new THREE.MeshPhysicalMaterial({color:'#2e3035',metalness:1,roughness:.14,clearcoat:.8})},seam:true,relief:{type:'framed',inset:.16,w:.14,h:.06,rimMat:()=>new THREE.MeshPhysicalMaterial({color:'#3a3c42',metalness:1,roughness:.14,clearcoat:.8}),faceMat:()=>new THREE.MeshStandardMaterial({map:cardTex(3.84,2.14),metalness:0,roughness:.6})},deco:[]},  // n8 (video 11.2 s): a playing-card face (spade Q, a generic card, no brand art) in a black frame
+  {name:'白珠方阵',sub:'亮银上层满布圆珠 · 黑色底层',real:true,outline:{kind:'rrect',r:.35},mats:{base:()=>new THREE.MeshPhysicalMaterial({color:'#2b2d32',metalness:1,roughness:.14,clearcoat:.8}),top:()=>new THREE.MeshPhysicalMaterial({color:'#dfe1e5',metalness:1,roughness:.2,clearcoat:.5})},seam:true,relief:{type:'studs',cols:8,rows:5},deco:[]},  // n9 (video 12.0 s): the whole top covered in raised round beads, black plate under it
+  {name:'银条',sub:'不锈钢 · 细长胶囊 · 端头拉丝',real:true,dims:{L:5.0,W:1.7,slots:[.4,-.4],slotIn:.2,magZ:[-.13,.13]},outline:{kind:'capsule'},mats:{base:()=>M.steel('#c9ccd3'),top:()=>M.steel('#dfe2e7')},seam:true,relief:{type:'ribs',angle:0,n:6,zone:.18,offset:1.85},deco:[]},  // n10 (video 12.9 s): a long narrow polished bar, fine grip lines at the thumb end
+ ],
+ endless:[
+  {name:'钢框蓝芯',sub:'不锈钢底 + 铝蓝上层 · 切角 · 音叉钢条',outline:{kind:'chamfer',c:.55},mats:{base:()=>M.steel('#c9ccd3'),top:()=>M.alu('#2f5fe0')},relief:{type:'none'},deco:['fork']},
+  {name:'全钛同心',sub:'钛 · 圆角 · 同心环 + 音叉钢条',outline:{kind:'rrect',r:.55},mats:{base:()=>M.ti('#8f9199'),top:()=>M.ti()},relief:{type:'rings',n:3},deco:['fork']},
+  {name:'烧钛虹彩',sub:'烧钛上层 + 锆底 · 长六角 · 音叉钢条',outline:{kind:'hexlong',k:.75},mats:{base:M.zr,top:M.burnt},relief:{type:'none'},deco:['fork','screws']},
+  {name:'钢框红芯',sub:'不锈钢框 · 红色铝面板 · 音叉钢条',real:true,outline:{kind:'chamfer',c:.55},mats:{base:()=>M.steel('#c9ccd3'),top:()=>M.steel('#d2d5db')},seam:true,relief:{type:'plateau',inset:.26,h:.05,mat:()=>new THREE.MeshPhysicalMaterial({color:'#e3261b',metalness:0.55,roughness:0.42})},deco:['fork']},  // real object: 矩阵 音域 (video 07:47-08:20); its segmented panel lines are the brand's look, so the panel stays plain
+  {name:'琥珀卵石',sub:'琥珀色透明 · 大圆角鼓面 · 刻线',real:true,outline:{kind:'rrect',r:.95},mats:{base:()=>Object.assign(M.pc('#b86a00',.8),{clearcoat:.2,roughness:.28,envMapIntensity:.35}),top:()=>Object.assign(M.pc('#d48a10',.72),{clearcoat:.3,roughness:.25,envMapIntensity:.35})},core:()=>new THREE.MeshPhysicalMaterial({color:'#6a3a06',roughness:.5}),dome:true,relief:{type:'none'},deco:[]},  // n3 (video 3.75 s): a thick, rounded amber-clear card
+  {name:'银黑音叉',sub:'拉丝银上层 · 亮黑底层 · 音叉钢条',real:true,outline:{kind:'chamfer',c:.35},mats:{base:()=>new THREE.MeshPhysicalMaterial({color:'#24262b',metalness:1,roughness:.16,clearcoat:.8}),top:()=>M.steel('#d6d8dc')},seam:true,relief:{type:'none'},deco:['fork']},  // n4 (video 5.6 s): brushed silver top on black lower plates, a tuning-fork bar
+ ],
+};
+function cardTex(fw,fh){const t=canvasTex(512,288,(g,w,h)=>{g.fillStyle='#e6e7ea';g.fillRect(0,0,w,h);g.fillStyle='#16171a';
+  g.font='bold 130px Georgia,serif';g.textAlign='center';g.textBaseline='middle';g.fillText('Q',80,86);g.font='bold 80px serif';g.fillText('\u2660',80,196);
+  g.font='bold 230px serif';g.fillText('\u2660',290,150);g.save();g.translate(w-60,h-70);g.rotate(Math.PI);g.font='bold 80px Georgia,serif';g.fillText('Q',0,0);g.restore()});
+ t.repeat.set(1/fw,1/fh);t.offset.set(.5,.5);return t}
+const BARE={name:'光骨架',sub:'只留和玩法有关的结构',outline:{kind:'rrect',r:.3},bare:true,mats:{base:M.bare,mid:M.bare,top:M.bare},relief:{type:'none'},deco:['fork','pins']};
+
+// ---------- relief + deco on the top plate ----------
+// a flat ring following the outline: outer edge inset by e, width w, height h, sitting at y
+function ringOf(o,L,W,e,w,h,mat,y){const a=outline(o.kind,L-2*e,W-2*e,insetP(o,e)),b=outline(o.kind,L-2*(e+w),W-2*(e+w),insetP(o,e+w));a.holes.push(b);
+ const g=new THREE.ExtrudeGeometry(a,{depth:h,bevelEnabled:false,curveSegments:24});g.rotateX(-Math.PI/2);return mesh(g,mat,0,y,0)}
+function addRelief(top,sk,skin,t,mat){const r=skin.relief||{},o=skin.outline,L=sk.L,W=sk.W;
+ if(r.type==='ribs'){const zone=r.zone??.6,n=r.n??8,x0=r.offset??0,len=L*zone,ang=r.angle||0;
+  for(let i=0;i<n;i++){const x=x0-len/2+len*i/(n-1);const hw=Math.min(halfW(o.kind,L,W,o,x-Math.tan(ang)*W*.35),halfW(o.kind,L,W,o,x+Math.tan(ang)*W*.35))-.28;if(hw<.2)continue;
+   const b=mesh(new RoundedBoxGeometry(.1,.06,hw*2/Math.cos(ang),2,.025),mat,x,t+.005,0);b.rotation.y=ang;top.add(b)}}
+ if(r.type==='rings'){const n=r.n??4;for(let i=0;i<n;i++){const d=.24+i*.32;const a=outline(o.kind,L-2*d,W-2*d,insetP(o,d));const h=outline(o.kind,L-2*(d+.13),W-2*(d+.13),insetP(o,d+.13));a.holes.push(h);
+   const g=new THREE.ExtrudeGeometry(a,{depth:.025,bevelEnabled:false,curveSegments:24});g.rotateX(-Math.PI/2);top.add(mesh(g,mat,0,t,0))}}
+ if(r.type==='dimples'){const c=r.cols??5,rw=r.rows??3,dk=M.dark();for(let i=0;i<c;i++)for(let j=0;j<rw;j++){const x=(i-(c-1)/2)*.42,z=(j-(rw-1)/2)*.48;
+   top.add(disc(.12,.01,dk,x,t+.003,z));top.add(disc(.075,.012,mat,x,t+.004,z))}}
+ if(r.type==='framed'){// raised polished frame + recessed bead-blasted face + optional engraved lines across the face
+  const e=r.inset??.18,w=r.w??.16;top.add(ringOf(o,L,W,e,w,r.h??.06,r.rimMat(),t-.005));
+  const f=slab({kind:o.kind,...insetP(o,e+w)},L-2*(e+w),W-2*(e+w),.02,r.faceMat());f.position.y=t-.012;top.add(f);
+  for(let k=0;k<(r.lines||0);k++){const x=(k-(r.lines-1)/2)*.32+(r.lineX??0);const ln=mesh(new THREE.BoxGeometry(.07,.02,(W-2*(e+w)-.3)*(r.lineAng?.82:1)),r.lineMat?r.lineMat():M.dark(),x,t+.012,0);ln.rotation.y=r.lineAng||0;top.add(ln)}}
+ if(r.type==='studs'){const c=r.cols??8,rw=r.rows??5,px=(L-.7)/c,pz=(W-.6)/rw,sm=mat.clone();
+  for(let i=0;i<c;i++)for(let j=0;j<rw;j++){const b=mesh(new THREE.SphereGeometry(Math.min(px,pz)*.38,16,10),sm,(i-(c-1)/2)*px,t,(j-(rw-1)/2)*pz);b.scale.y=.7;top.add(b)}}
+ if(r.type==='plateau'){const e=r.inset??.55;const p=slab({kind:o.kind,...insetP(o,e)},L-2*e,W-2*e,r.h??.07,r.mat?r.mat():mat);p.position.y=t-.01;top.add(p)}  // inset / h / mat: optional (a framed panel)
+ if(r.type==='waves'){mat.bumpMap=waves;mat.bumpScale=1.2;mat.roughnessMap=null;mat.needsUpdate=true}
+ if(r.type==='ticks'){const dk=M.dark(),w=sk.window;for(let i=0;i<=10;i++){const x=w.x-w.l/2+w.l*i/10;top.add(mesh(new THREE.BoxGeometry(.055,.02,i%5?.14:.26),dk,x,t+.002,w.w/2+.1+(i%5?.06:.11)))}}
+}
+function addDeco(item,top,sk,skin,t,role){const o=skin.outline,L=sk.L,W=sk.W,d=skin.deco||[];
+ if(d.includes('screws')){const st=M.steel(),dk=M.dark();for(const sx of[-1,1])for(const sz of[-1,1]){const x=sx*(L/2-.38),hw=halfW(o.kind,L,W,o,x);if(hw<.4)continue;const z=sz*(hw-.3);
+  top.add(disc(.13,.04,st,x,t+.01,z));const sl=mesh(new THREE.BoxGeometry(.16,.05,.045),dk,x,t+.02,z);sl.rotation.y=.6;top.add(sl)}}
+ if(d.includes('pins')){const st=M.steel();for(const sx of[-1,1])for(const sz of[-1,1])top.add(disc(.1,.03,skin.bare?M.hiBead():st,sx*(L/2-.32),t+.005,sz*(W/2-.32)))}
+ if(d.includes('glare')){const gm=new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.9,toneMapped:false,depthWrite:false});
+  for(const [x,w] of [[-.9,.16],[-.55,.08]]){const g=mesh(new THREE.PlaneGeometry(w,W*.85),gm,x,t+.012,0);g.rotation.x=-Math.PI/2;g.rotation.z=.55;top.add(g)}}
+ if(d.includes('gem')){const g=mesh(new THREE.SphereGeometry(.16,24,16),M.plastic('#2ec4b6',{roughness:.05,transmission:.4,emissive:'#0b5a54',emissiveIntensity:.3}),L/2-.65,t*1.3,0);g.scale.y=.55;top.add(g)}
+ if(d.includes('medal')){const cu=M.copper(),dk=M.dark();top.add(disc(.5,.04,cu,0,t+.002,0));top.add(disc(.42,.05,M.brass(),0,t+.004,0));
+  for(let k=0;k<16;k++){const a=k/16*Math.PI*2,ray=mesh(new THREE.BoxGeometry(.3,.02,.03),dk,Math.cos(a)*.24,t+.055,Math.sin(a)*.24);ray.rotation.y=-a;top.add(ray)}top.add(disc(.08,.06,cu,0,t+.006,0))}
+ if(d.includes('fork')&&sk.fork){const f=sk.fork;const bar=mesh(new THREE.CapsuleGeometry(f.w/2,f.l-f.w,6,16),skin.bare?M.hiBead():M.steel(),0,t+.02,0);bar.rotation.z=Math.PI/2;bar.scale.set(1,1,.55);top.add(bar)}
+}
+
+// ---------- assemble skeleton + skin ----------
+function build(sk,skin){const item=new THREE.Group(),L=sk.L,W=sk.W,o=skin.outline,bare=!!skin.bare;
+ const magMat=bare?M.hiMag():M.steel('#b9bcc4'),beadMat=bare?M.hiBead():(skin.deco||[]).includes('brassbead')?M.brass():M.steel(),dk=M.dark();
+ const L_={};let y=0;
+ const roles=sk.t.mid?['base','mid','top']:['base','top'];
+ for(const role of roles){const t=sk.t[role],g=new THREE.Group();g.position.y=y;y+=t+.01;item.add(g);L_[role]=g;
+  const mat=skin.mats[role]();let holes=[];
+  if(role==='top'&&sk.window&&!skin.noWindow)holes=[{x:sk.window.x,z:0,l:sk.window.l,w:sk.window.w}];
+  g.add(slab(o,L,W,t,mat,holes,role==='top'&&skin.dome));
+  // finish details (2026-11-21): a polished rim on each plate's top edge catches the studio strips like a machined chamfer;
+  // a dark seam marks where plates meet; an opaque core inside a clear shell gives the colour depth and shows structure
+  if(skin.edge)g.add(ringOf(o,L,W,0,skin.edgeW??.11,.03,skin.edge(),t-.006));
+  if(skin.seam)g.add(ringOf(o,L,W,.035,.05,.025,M.dark(),.0));
+  if(skin.core){const c=slab({kind:o.kind,...insetP(o,.24)},L-.48,W-.48,t*.55,skin.core());c.position.y=t*.22;g.add(c)}
+  g.userData={t,mat}}
+ const tb=sk.t.base,top=L_.top,tt=sk.t.top;
+ const parts={layers:L_,beads:[],balls:[]};
+ if(sk.type==='stages'){const mid=L_.mid,tm=sk.t.mid;
+  sk.midMagnets.forEach(([x,z])=>mid.add(disc(.17,.03,magMat,x,tm+.002,z)));
+  mid.add(mesh(new THREE.BoxGeometry(sk.slot.x1-sk.slot.x0,.02,.16),dk,(sk.slot.x0+sk.slot.x1)/2,tm+.002,0));
+  // limit pillar: belongs to the top plate, rides in the middle slot (seen once the top slides out)
+  const pil=disc(.07,.12,bare?M.hiBead():M.steel(),-L/2+.25,-.04,0);top.add(pil);
+  if((skin.deco||[]).includes('inlay')||bare){const pad=slab({kind:o.kind,...insetP(o,.25)},L-.5,W-.5,.03,bare?M.bare():M.inlay());pad.position.y=tb-.005;L_.base.add(pad)}
+  if((skin.deco||[]).includes('magnets-base')||bare)sk.baseMagnets.forEach(([x,z])=>L_.base.add(disc(.15,.035,magMat,x,tb+.004,z)))}
+ if(sk.type==='track'){// dimple row on the base (wide enough to pass under the window at every position); bead fixed to the top
+  // his call 2026-11-21: the bead hit the limit a third of the way along a groove that ran the whole card. Now the groove
+  // is exactly the travel long and the bead starts at its back end, so the limit is the bead reaching the far end.
+  const pitch=sk.travel/(sk.dimples-1),x0=-sk.travel/2,x1=sk.travel/2;
+  L_.base.add(mesh(new THREE.BoxGeometry(x1-x0+.34,.015,.26),dk,0,tb+.004,0));
+  for(let k=0;k<sk.dimples;k++){const d=mesh(new THREE.SphereGeometry(.05,14,8),M.steel('#777b84'),x0+k*pitch,tb+.01,0);d.scale.y=.25;L_.base.add(d)}
+  const b=mesh(new THREE.SphereGeometry(.13,24,16),beadMat,x0,.05,0);top.add(b);parts.beads.push(b);
+  // guide rails: two steel strips along the long sides of the base (seen through the gap / clear shell)
+  for(const z of[-W/2+.28,W/2-.28])L_.base.add(mesh(new THREE.BoxGeometry(L-1.1,.03,.07),M.steel('#9ea2ab'),0,tb+.005,z))}
+ if(sk.type==='rebound'){// two guide-ball slots in the strip of base that the top uncovers; the slot end is the limit
+  const si=sk.slotIn||0;  // slotIn/magZ: narrow capsules (银条) pull slots and magnets in so they stay inside the rounded end
+  for(const z of sk.slots){L_.base.add(mesh(new RoundedBoxGeometry(sk.travel+.25,.03,.24,2,.01),dk,-L/2+.18+si+(sk.travel+.25)/2,tb+.003,z));
+   const ball=mesh(new THREE.SphereGeometry(.1,20,12),beadMat,-L/2+.28+si,tb+.06,z);L_.base.add(ball);parts.balls.push(ball)}
+  for(const z of sk.magZ||[-.25,.25])L_.base.add(disc(.12,.03,magMat,-L/2+.45+si,tb+.004,z))}
+ if(sk.type==='endless'){for(const x of sk.grid.xs)for(const z of sk.grid.zs)L_.base.add(disc(.3,.03,magMat,x,tb+.003,z))}
+ addRelief(top,sk,skin,tt,top.userData.mat);
+ addDeco(item,top,sk,skin,tt);
+ const sh=mesh(new THREE.PlaneGeometry(L*1.45,W*1.65),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.75}));sh.rotation.x=-Math.PI/2;sh.position.y=-.02;item.add(sh);parts.shadow=sh;
+ item.userData.rig=makeRig(sk,parts);item.userData.parts=parts;return item}
+
+// ---------- motion (one rig per item; same push(dir) semantics as card-v3: dir=+1 right, -1 left, undefined = tap) ----------
+function snapEase(u){return u>=1?1:u<0.55?0.35*(u/0.55)**2:0.35+0.65*Math.pow((u-0.55)/0.45,0.6)}
+const smooth=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
+function makeRig(sk,P){const Ls=P.layers;let anim=null,mem=1,lastEmit=null;
+ const now=()=>performance.now()/1000;
+ function start(dur,apply,events=[]){// a new push cuts the running one short: snap it to its end and still play its landing sound,
+  // so fast tapping never goes silent (a real slider always clicks when you move it). The events at the end point (u = 1:
+  // snap, clack, ding) all play; the bead ticks on the way are skipped so they do not fire all at once.
+  if(anim){const prevSnd=pushSnd;anim.apply(1);const left=anim.events.filter(e=>!e.done);left.forEach(e=>e.done=true);const end=left.filter(e=>e.u>=1);
+   // the replayed landing is judged by the push it belongs to, not by the push that just started (review #8/#9)
+   if(lastEmit)(end.length?end:left.slice(-1)).forEach(e=>lastEmit(e.type,e.s,{...e.info,__snd:prevSnd}))}
+  pushSnd=false;anim={t0:now(),dur,apply,events:events.map(e=>({...e}))}}
+ const emitNow=(type,s,info)=>{if(lastEmit)lastEmit(type,s,info||{})};
+ if(sk.type==='stages'){// positions: absolute x offset of mid and top relative to base, one entry per stop
+  const stops=[{mid:0,top:0}];sk.stages.forEach(([l,d])=>{const p={...stops.at(-1)};if(l==='mid'){p.mid+=d;p.top+=d}else p.top+=d;stops.push(p)});
+  let k=0;const set=(mx,tx)=>{Ls.mid.position.x=mx;Ls.top.position.x=tx};
+  return{kind:'stages',stops:stops.length,push(dir){let d=dir??mem;if(k+d<0||k+d>=stops.length){if(dir!==undefined)return;d=-d}mem=d;const a=stops[k],b=stops[k+d];k+=d;
+    const end=k===0||k===stops.length-1;start(.24,u=>{const e=snapEase(u);set(a.mid+(b.mid-a.mid)*e,a.top+(b.top-a.top)*e)},[{u:1,type:end?'clack':'snap',s:end?1:.7,info:{stop:k,fwd:d>0}}])},
+   update:tick,ext:stops.at(-1).top}}
+ if(sk.type==='track'){let pos=0;const pitch=sk.travel/(sk.dimples-1),bead=P.beads[0];
+  return{kind:'track',push(dir){const to=dir===undefined?1-pos:(dir>0?1:0);if(to===pos)return;const from=pos;pos=to;
+    const ev=[];for(let i=1;i<sk.dimples-1;i++){ev.push({u:(i/(sk.dimples-1)),type:'tick',s:.6,info:{fwd:to>from}})}ev.push({u:1,type:'clack',s:.8,info:{fwd:to>from}});
+    start(.6,u=>{const e=u;const x=(from+(to-from)*e)*sk.travel;Ls.top.position.x=x;const f=(x/pitch)%1;bead.position.y=.05+.035*Math.sin(Math.PI*f)},ev)},
+   update:tick,ext:sk.travel}}
+ if(sk.type==='rebound'){// his call 2026-11-21: a longer push (twice the real 7 mm), and at the end it does not stay out:
+  // it hits the stop with the jelly overshoot ("咚"), holds a moment, and the magnets pull it back home by themselves
+  // (a second "咚"), so every push is a full out-and-back with no manual reset.
+  const T1=.42,TH=.14,T2=.34,T=T1+TH+T2,tr=sk.travel,ov=sk.overshoot;
+  const set=x=>{Ls.top.position.x=x;P.balls.forEach(b=>b.position.x=-sk.L/2+.28+(sk.slotIn||0)+x/2)};
+  const outAndBack=x0=>{start(T,u=>{const t=u*T;let x;
+    if(t<T1){const c=.4,a=t/T1;x=a<c?x0+(tr-x0)*(a/c)**2:tr+ov*Math.exp(-(a-c)*7)*Math.sin((a-c)*16)}  // out, overshoot, wobble
+    else if(t<T1+TH)x=tr;
+    else{const v=(t-T1-TH)/T2,c=.6;x=v<c?tr*(1-(v/c)**2):tr*.05*Math.exp(-(v-c)*12)*Math.abs(Math.sin((v-c)*22))}  // pulled home, small bounce
+    set(x)},[{u:T1*.4/T,type:'clack',s:1,info:{fwd:true}},{u:(T1+TH+T2*.6)/T,type:'clack',s:1,info:{fwd:false}}])};
+  // A tap is the whole push: out with the overshoot ("咚"), hold, then the magnets pull it home (a second "咚"). A new
+  // tap during it cuts it short through start() and still plays the landing sounds, so fast tapping never goes silent.
+  return{kind:'rebound',push(){outAndBack(0)},
+   update:tick,ext:sk.travel+sk.overshoot}}
+ if(sk.type==='endless'){// like the real one ("横着推竖着推随你所愿", "转着推"). His call 2026-11-21: a tap walks
+  // through every motion once, one step per tap (across, up, back, down, down, up, turn, turn), and the tour ends back
+  // where it started. The one-finger slide and circle-turn went with the drag on 2026-12-03.
+  const st={x:0,z:0,r:0},LIM={x:[-2,2],z:[-1,1]};
+  const TOUR=[[1,0],[0,1],[-1,0],[0,-1],[0,-1],[0,1],['r'],['r']];let ti=0;
+  const apply=(x,z,r)=>{Ls.top.position.x=x*sk.pitchX;Ls.top.position.z=z*sk.pitchZ;Ls.top.rotation.y=r*Math.PI};
+  const clampA=(m,v)=>Math.max(LIM[m][0],Math.min(LIM[m][1],v));
+  const stepTo=(m,n)=>{while(n!==st[m]){st[m]+=Math.sign(n-st[m]);emitNow('snap',.9,{});emitNow('ding',.5,{})}};
+  return{kind:'endless',
+   push(dir){const m=dir===undefined?TOUR[ti++%TOUR.length]:[dir,0];const a={...st};
+    if(m[0]==='r')st.r+=1;else{st.x=clampA('x',st.x+m[0]);st.z=clampA('z',st.z+m[1]);
+     if(a.x===st.x&&a.z===st.z){st.x=clampA('x',st.x-m[0]);st.z=clampA('z',st.z-m[1])}}  // no stop on an endless card: at the edge of what we allow it steps back instead
+    const b={...st},rot=m[0]==='r';
+    start(rot?.45:.22,u=>{const e=rot?smooth(u):snapEase(u);apply(a.x+(b.x-a.x)*e,a.z+(b.z-a.z)*e,a.r+(b.r-a.r)*e)},[{u:1,type:'snap',s:.9},{u:1,type:'ding',s:.5}])},
+   update:tick,ext:0}}
+ function tick(emit){lastEmit=emit;if(!anim)return;const u=Math.min(1,(now()-anim.t0)/anim.dur);anim.apply(u);
+  for(const e of anim.events)if(!e.done&&u>=e.u){e.done=true;emit(e.type,e.s,e.info||{})}if(u>=1)anim=null}
+}
+
+return{SKELETONS,SKINS,BARE,build}})();
+
+// ---------- prize pool (category, rarity by material, weights) ----------
+// Neutral colours (his call 2026-12-02): the shell, the opening flash and the item sparkle must not hint at a tier, so
+// one capsule colour and one hit colour are used for every item. The `rare` fields stay in the data but are never shown.
+const CAP_COL='#9fd0ff',HIT_COL='#ffe6a0';
+// Push cards from KIT (filtered by KEEP_SKINS below).
+// The old tier labels stay only as data in `rare` / KIT_RARE (kept so old localStorage keys still line up); the card
+// shows none of it (his call 2026-12-02). Series = one skeleton.
+const SERIES={tele:{name:'三段伸缩',cat:'推牌 · 三段磁吸',feel:'推一下出一段，三段到头，每段「啪」一声'},
+ track:{name:'珠槽段落',cat:'推牌 · 珠槽段落',feel:'一推到头，一路「哒哒哒」小而密'},
+ rebound:{name:'磁吸回弹',cat:'推牌 · 磁吸回弹',feel:'推到头「咚」地一冲，自己弹回来再「咚」一声'},
+ endless:{name:'无限位双板',cat:'推牌 · 无限位',feel:'没有尽头，每推一步「啪」地吸住'},
+ ring:{name:'指环',cat:'指环 · 转环',feel:''},coin:{name:'啪啪币',cat:'转臂 · 磁力转币',feel:''},dial:{name:'轮盘',cat:'转盘 · 双层轮盘',feel:''},
+ press:{name:'电报夹',cat:'按键 · 杠杆',feel:''},slot:{name:'骰子',cat:'转子 · 骰子滚筒',feel:''},spin:{name:'陀螺',cat:'陀螺 · 变形',feel:''},flip:{name:'甩牌',cat:'甩牌 · 翻面',feel:''},
+ other:{name:'推牌以外',cat:'',feel:''}};
+const KIT_RARE={tele:['普通','稀有','传说','传说','稀有','传说'],track:['普通','普通','稀有','稀有'],rebound:['传说','稀有','普通','传说','稀有','稀有','普通'],endless:['普通','稀有','传说','稀有','普通','稀有']};
+function buildKit(sk,skin){if(skin.dims)sk={...sk,...skin.dims};const it=KIT.build(sk,skin),rig=it.userData.rig,ext=rig.ext+(sk.type==='endless'?sk.pitchX:0);
+ const g=new THREE.Group();g.add(it);it.position.x=-ext/2;g.userData={parts:{rig},size:sk.L+ext*.4};return g}  // sized mostly by the closed length so the card reads big; the pushed-out part may run a little wider
+// ---------- non-push EDC (2026-11-21): rings, clicker coins, telegraph clip, bead dial, flip card ----------
+// Each one is taken from a real object in the Bilibili review (see ../待做实物清单.md); brand graphics are left out.
+// Rigs speak the same protocol as the push-card rigs: push(dir) for a tap, update(emit) every frame; emit('click'|'clack').
+const CU=(c='#b8735a')=>new THREE.MeshPhysicalMaterial({color:c,metalness:1,roughness:.3,clearcoat:.3});
+// finish helpers (2026-11-21 refine pass): polished vs bead-blasted, and a knurled band (many small teeth round a rim)
+const POLM=c=>new THREE.MeshPhysicalMaterial({color:c,metalness:1,roughness:.1,clearcoat:.6});
+const BLM=(c,m=.75,r=.6)=>new THREE.MeshPhysicalMaterial({color:c,metalness:m,roughness:r});
+function knurl(parent,R,n,h,y,mat,d=.05){for(let k=0;k<n;k++){const a=k/n*Math.PI*2;parent.add(mesh(new THREE.BoxGeometry(d,h,.07),mat,Math.cos(a)*R,y,Math.sin(a)*R).rotateY(-a))}}
+function abaloneTex(){return canvasTex(256,256,(g,w,h)=>{g.fillStyle='#173a4a';g.fillRect(0,0,w,h);
+ for(let i=0;i<260;i++){const x=Math.random()*w,y=Math.random()*h,r=6+Math.random()*26,c=['#2fb8c9','#3a6fd8','#7a4fd0','#2fd0a0','#9fe7f0'][i%5];
+  g.fillStyle=c;g.globalAlpha=.35;g.beginPath();g.ellipse(x,y,r,r*.4,Math.random()*3,0,7);g.fill()}g.globalAlpha=1})}
+function ringGeo(rIn,rOut,h,seg=64){const p=[new THREE.Vector2(rIn,-h/2),new THREE.Vector2(rOut,-h/2),new THREE.Vector2(rOut,h/2),new THREE.Vector2(rIn,h/2),new THREE.Vector2(rIn,-h/2)];return new THREE.LatheGeometry(p,seg)}
+function animRig(){let anim=null,lastEmit=null;const now=()=>performance.now()/1000;
+ const emit=(t,s,i)=>{if(lastEmit)lastEmit(t,s??1,i||{})};
+ const settle=()=>{if(!anim)return;anim.apply(1);anim.events.filter(e=>!e.done).forEach(e=>{e.done=true;emit(e.type,e.s,e.info)});anim=null};
+ const start=(dur,apply,events=[])=>{settle();anim={t0:now(),dur,apply,events:events.map(e=>({...e}))}};
+ const update=em=>{lastEmit=em;if(!anim)return;const u=Math.min(1,(now()-anim.t0)/anim.dur);anim.apply(u);for(const e of anim.events)if(!e.done&&u>=e.u){e.done=true;em(e.type,e.s??1,e.info||{})}if(u>=1)anim=null};
+ return{start,settle,emit,update}}
+// a part that turns in steps (ring band, coin top, dial); oneWay = +1 for a ratchet that only turns one way
+function spinRig({set,steps,R,oneWay=0}){const r=animRig();
+ let k=0;
+ // oneWay = ratchet (his call 2026-11-21): every tap turns it one tooth and clicks. The other way the pawl slides over
+ // the teeth, which used to follow the finger and keep spinning after a flick; that went with the drag on 2026-12-03.
+ return{push(){const from=k;k+=oneWay||1;r.start(.15,u=>set(from+(k-from)*snapEase(u)),[{u:1,type:'click'}])},
+  update(em){r.update(em)},ext:0}}
+function inner(size,parts){const g=new THREE.Group(),i=new THREE.Group();g.add(i);g.userData={parts,size};return{g,i}}
+// 老铁匠机械师C: copper ring, the outer band turns over the inner one in magnetic steps
+function buildRingC(){const {g,i}=inner(2.6,{});const band=new THREE.Group();
+ i.add(mesh(ringGeo(.86,.98,.62),POLM('#b57257')));band.add(mesh(ringGeo(.98,1.16,.42),BLM('#c07a5c',1,.42)));
+ for(const y of[-.23,.23])band.add(mesh(ringGeo(.98,1.18,.06),POLM('#d79274'),0,y,0));  // polished lips catch the light at both edges of the band
+ for(let k=0;k<12;k++){const a=k/12*Math.PI*2;band.add(mesh(new THREE.BoxGeometry(.07,.52,.06),M.dark(),Math.cos(a)*1.165,0,Math.sin(a)*1.165).rotateY(-a))}
+ i.add(band);i.rotation.x=-.25;const s=contactShadow(3,3);s.position.y=-.32;i.add(s);
+ g.userData.parts.rig=spinRig({set:v=>band.rotation.y=v*Math.PI*2/12,steps:12,R:1.1});return g}
+// YEDC 大马士革猪戒: narrow damascus ring, the centre band is a one-way ratchet
+function buildRatchetRing(){const {g,i}=inner(2.4,{});const band=new THREE.Group();
+ i.add(mesh(ringGeo(.8,.95,.42),BLM('#c4c7cd',1,.35)));for(const y of[-.17,.17])i.add(mesh(ringGeo(.95,1.06,.07),POLM('#e2e4e8'),0,y,0));band.add(mesh(ringGeo(.95,1.04,.22),M.dam()));
+ for(let k=0;k<24;k++){const a=k/24*Math.PI*2;band.add(mesh(new THREE.BoxGeometry(.05,.24,.04),M.dark(),Math.cos(a)*1.045,0,Math.sin(a)*1.045).rotateY(-a))}
+ i.add(band);i.rotation.x=-.25;const s=contactShadow(2.8,2.8);s.position.y=-.24;i.add(s);
+ g.userData.parts.rig=spinRig({set:v=>band.rotation.y=v*Math.PI*2/24,steps:24,R:1,oneWay:1});return g}
+// clicker coin: base disc + top disc turning in 6 magnetic steps; face = inlay material
+function buildClickCoin(rimMat,faceMat,inlayMat,opt={}){const N=opt.steps||6;const {g,i}=inner(2.6,{});const R=1.15,H=.24;
+ i.add(mesh(new THREE.CylinderGeometry(R,R,H,64),rimMat,0,H/2,0));const top=new THREE.Group();top.position.y=H+.02;i.add(top);
+ top.add(mesh(new THREE.CylinderGeometry(R,R,H,64),faceMat,0,H/2,0));top.add(mesh(new THREE.CylinderGeometry(R*.68,R*.68,.03,64),inlayMat,0,H+.01,0));
+ top.add(mesh(ringGeo(R*.68,R*.76,.05),M.dark(),0,H+.02,0));
+ for(let k=0;k<6;k++){const a=k/6*Math.PI*2;top.add(mesh(new THREE.BoxGeometry(.18,.05,.08),M.dark(),Math.cos(a)*(R-.12),H+.01,Math.sin(a)*(R-.12)).rotateY(-a))}
+ knurl(i,R+.01,64,H*.8,H/2,M.dark(),.04);top.add(mesh(ringGeo(R*.9,R+.005,.04),POLM('#d8dbe0'),0,H+.005,0));  // knurled base edge, polished bevel ring on the turning disc
+ const s=contactShadow(3.4,3.4);s.position.y=-.02;i.add(s);
+ g.userData.parts.rig=spinRig({set:v=>top.rotation.y=-v*Math.PI*2/N,steps:N,R:1,oneWay:opt.oneWay||0});return g}
+// Nanyici video n11 (13.9 s): a rounded-triangle titanium body with a polished round button in the middle that turns in
+// magnetic steps under the thumb
+function buildKnob(){const {g,i}=inner(2.2,{});const R=1.25,rc=.48,sh=new THREE.Shape();
+ for(let k=0;k<3;k++){const a=Math.PI/2+k*Math.PI*2/3,cx=Math.cos(a)*(R-rc),cy=Math.sin(a)*(R-rc);sh.absarc(cx,cy,rc,a-Math.PI/3,a+Math.PI/3,false)}
+ const body=(s,h,mat,y)=>{const ge=new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelThickness:.05,bevelSize:.05,bevelSegments:3,curveSegments:24});ge.rotateX(-Math.PI/2);return mesh(ge,mat,0,y,0)};
+ i.add(body(sh,.2,BLM('#8e9198',1,.42),.05));
+ const sh2=new THREE.Shape();for(let k=0;k<3;k++){const a=Math.PI/2+k*Math.PI*2/3,r2=R*.84,c2=rc*.8,cx=Math.cos(a)*(r2-c2),cy=Math.sin(a)*(r2-c2);sh2.absarc(cx,cy,c2,a-Math.PI/3,a+Math.PI/3,false)}
+ i.add(body(sh2,.14,POLM('#c3c6cc'),.32));  // a second, smaller polished layer: the stacked edge of the real one
+ const top=new THREE.Group();top.position.y=.52;i.add(top);top.add(mesh(new THREE.CylinderGeometry(.55,.58,.16,48),POLM('#d4d7dc'),0,.08,0));
+ top.add(mesh(new THREE.CylinderGeometry(.4,.4,.02,48),BLM('#9a9da3',.8,.55),0,.165,0));knurl(top,.57,40,.12,.08,M.dark(),.03);
+ top.add(mesh(new THREE.BoxGeometry(.06,.03,.3),M.dark(),0,.175,.2));  // index mark, so the turn reads
+ const s=contactShadow(3,3);s.position.y=-.02;i.add(s);
+ g.userData.parts.rig=spinRig({set:v=>top.rotation.y=-v*Math.PI*2/8,steps:8,R:.6});return g}
+// 老铁匠鳄鱼电报夹 = the Tripo mesh (models-ai/clip-tripo.glb, scene 素材/建模参考/老铁匠鳄鱼电报夹/): 'body' + 'jaw'
+// cut at the hinge plane in Blender by AI模型/prep_tripo_clip.py. No texture (the brand lettering is flattened away), so
+// our own materials go on here. Loads async; the rig works from the start.
+// Which end is which (checked 2026-12-03 against the reference photos and the model itself): the mouth is the -X end —
+// the two thin plates that meet there, with the lower one running a little past the upper, which is the end that comes
+// near the camera in the default view. The press tail is the +X end: thicker arms, the slot at the tip, the brand face.
+// So a tap turns the jaw about the hinge in the NEGATIVE sense about Z: tail down, mouth up. The old code turned it the
+// other way (tail up, mouth pressed shut), i.e. the clip opened backwards.
+const gltfLoader=new GLTFLoader();
+// cache: each file loads once; once loaded, builds are synchronous (so the 图鉴 thumbnail shows the real model).
+// A failed fetch drops its cache entry, so the next build / dex open asks again instead of awaiting a promise that never
+// settles (review #12). Callers .catch: a missing model just means that item shows text and shadow.
+const GLBP={},GLBDATA={};const loadGLB=f=>GLBP[f]||(GLBP[f]=new Promise((res,rej)=>gltfLoader.load(f,gl=>{GLBDATA[f]=gl;res(gl)},undefined,e=>{delete GLBP[f];rej(e||new Error('glb '+f))})));
+// The jaw uses the same brushed brass as the body: polished (POLM), its broad flat top mirrored the white studio light and
+// came out backdrop-white in the pixel pass, which read as a hole in the clip (his screenshot, 2026-11-25).
+function buildClipAI(file,size=1.8,hx=.748,hy=.471,amp=.1){const {g,i}=inner(size,{});const r=animRig();const piv=new THREE.Group();piv.position.set(hx,hy,0);i.add(piv);
+ // Clone first, then shift the clone (review #6): the cached GLB is the template for every build, so subtracting the
+ // hinge offset on the template itself moved the jaw further out on each thumbnail and each visit.
+ const add=gl=>{gl.scene.traverse(o=>{if(!o.isMesh)return;
+   SHARED_GEO.add(o.geometry);  // clones share the cached geometry; disposeTree must keep it (review #11)
+   const c=o.clone();c.material=BLM('#c9a24e',1,.55);
+   if(o.name.startsWith('jaw')){c.position.sub(piv.position);piv.add(c)}else i.add(c)});
+  if(item===g)applyPatina(g,patStage(itemKey)/(PAT_STEPS.length-1))};  // model arrived after the item was shown: age it now
+ if(GLBDATA[file])add(GLBDATA[file]);else loadGLB(file).then(add).catch(()=>{});
+ const s=contactShadow(size*1.4,size*.8);s.position.y=-.02;i.add(s);const set=p=>piv.rotation.z=-amp*p;
+ g.userData.parts.rig={push(){r.start(.24,u=>set(u<.3?u/.3:1-(u-.3)/.7),[{u:.3,type:'click'}])},update:r.update,ext:0};return g}
+// 双层旋转珠盘: round dial, the inner geared ring turns in bead steps and the outer ring follows at half speed
+// 老铁匠嘉年华轮盘 (video 09:45-10:06), rebuilt from the real one (his call 2026-11-21): a dark base, a polished brass outer
+// ring, a black track, and a steel inner wheel with 16 petal-shaped numbered pockets round a brass hub with a three-arm
+// spinner. A flick spins the wheel like a fidget spinner (the outer ring turns the other way, slower); two red balls run in
+// the black track, dragged along by the wheel, and as it slows each one drops into a pocket with a click.
+// The wheel's voice: six stretches of the real wheel in the Laogi Jiangjun video, played in the order he set (2026-12-03)
+// — the flick, two fast stretches, two slowing ones, and the click when a ball drops into a pocket. One row per stretch:
+// change a file name here and the wheel uses it; nothing else names these six.
+const WHEEL_SND={
+ start:'wheel-start1',                // 拨动起转（w1）
+ fast:['wheel-spin1','wheel-spin2'],  // 高速段，一段放完接下一段（w2、w3）
+ slow:['wheel-slow1','wheel-slow2'],  // 减速段（w5、w6）
+ land:'wheel-land1'};                 // 珠子落格（w7）
+const W_FAST=8;                        // 转速高于这个（弧度/秒）算高速段；正常一甩在 2.6 秒左右掉下来
+function buildDial(){const {g,i}=inner(2.9,{});const wheel=new THREE.Group(),out=new THREE.Group(),Y=.3;
+ i.add(mesh(new THREE.CylinderGeometry(1.3,1.32,Y,72),BLM('#3a3632',.9,.45),0,Y/2,0));knurl(i,1.31,90,Y*.7,Y/2,M.dark(),.035);
+ out.add(mesh(ringGeo(1.04,1.28,.1),POLM('#d8ad55'),0,0,0));out.add(mesh(ringGeo(1.16,1.18,.105),M.dark(),0,0,0));out.position.y=Y+.04;  // brass ring with an engraved line
+ i.add(mesh(ringGeo(.88,1.04,.04),new THREE.MeshPhysicalMaterial({color:'#121214',roughness:.35,clearcoat:.5}),0,Y+.01,0));  // the black ball track
+ wheel.add(mesh(new THREE.CylinderGeometry(.88,.88,.08,64),BLM('#7d7f84',1,.45),0,0,0));
+ const P=16,petal=BLM('#b9bcc2',1,.32);
+ for(let k=0;k<P;k++){const a=k/P*Math.PI*2,m=mesh(new THREE.SphereGeometry(1,14,8),petal,Math.cos(a)*.56,.05,Math.sin(a)*.56);m.scale.set(.25,.06,.075);m.rotation.y=-a;wheel.add(m)}  // raised petals between the pockets
+ wheel.add(mesh(ringGeo(.16,.28,.12),POLM('#d8ad55'),0,.07,0));
+ for(let k=0;k<3;k++){const a=k/3*Math.PI*2,arm=mesh(new THREE.BoxGeometry(.34,.05,.07),POLM('#d0d3d8'),Math.cos(a)*.2,.15,Math.sin(a)*.2);arm.rotation.y=-a;wheel.add(arm)}
+ wheel.add(mesh(new THREE.CylinderGeometry(.08,.08,.08,24),POLM('#d0d3d8'),0,.15,0));wheel.position.y=Y+.04;i.add(out,wheel);
+ const TR=.96,PR=.8,bMat=new THREE.MeshPhysicalMaterial({color:'#c8102e',roughness:.2,clearcoat:1}),balls=[0,Math.PI].map(phi=>{const m=mesh(new THREE.SphereGeometry(.065,16,12),bMat,0,0,0);i.add(m);return{m,phi,v:0,pocket:-1,r:TR,drop:0}});
+ const s0=contactShadow(3.6,3.6);s0.position.y=-.02;i.add(s0);
+ const pocketAng=k=>(k+.5)/P*Math.PI*2;  // pockets sit between the petals
+ let w=0,a=0,ao=0,lastT=0;const now=()=>performance.now()/1000;
+ const place=b=>{const ang=b.pocket>=0?a-pocketAng(b.pocket):b.phi;  // angles in the wheel's turning sense: a part at local angle p shows at a - p
+ b.m.position.set(Math.cos(ang)*b.r,Y+.1-.03*(b.r<TR?1:0),-Math.sin(ang)*b.r)};
+ const setA=v=>{a=v;wheel.rotation.y=a;out.rotation.y=ao};
+ const launch=()=>balls.forEach(b=>{if(b.pocket>=0){b.phi=a-pocketAng(b.pocket);b.pocket=-1;b.v=w*.9}});  // a new spin throws the balls back out into the track
+ // The voice follows the real speed, not a timer: the flick clip covers the throw, the two fast clips run back to back
+ // while |w| stays above W_FAST, the two slowing clips once it drops below, and a click when a ball drops in. A clip that
+ // would run past the moment the wheel settles is skipped, a flick during a spin starts over from the flick (the old
+ // chain fades out at once), and whatever is still sounding is faded out over 0.15 s when the wheel stops.
+ let voice=null,vh=[],landed=0,armed=false;  // voice = the chain in progress, vh = its clips still sounding; armed = a throw has happened (review #9a)
+ const vStop=sec=>{vh.forEach(h=>fadeSample(h,sec));vh=[];voice=null};
+ const vLeft=()=>{const s=Math.abs(w);return s<=.08?0:Math.log((s+.35/.3)/(.08+.35/.3))/.3};  // s until w decays to the stop
+ const vPlay=k=>{voice.late=0;const h=sample(k,patRate(),1);if(h)vh.push(h);voice.at=now()+(h?h.dur*.96:.02)};
+ const vHold=k=>{if(samples[k])return true;  // the clip is still being fetched: hold the chain rather than rush past it
+  voice.at=now()+.04;voice.late=(voice.late||0)+.04;return voice.late>1};
+ const vTick=()=>{if(!voice||now()<voice.at)return;
+  if(voice.step==='start'){if(!vHold(WHEEL_SND.start))return;voice.step='fast';voice.i=0;vPlay(WHEEL_SND.start);return}
+  if(voice.step==='fast'){
+   const k=WHEEL_SND.fast[voice.i];
+   if(k&&Math.abs(w)>=W_FAST){if(!vHold(k))return;voice.i++;vPlay(k);return}
+   // both fast clips done but the wheel is still fast: wait for it to slow down. Before the lead-in cut (2026-12-05) the
+   // clips' silent heads happened to fill this gap; without the wait the slowing clips start ~0.37 s early (review 12-06).
+   if(Math.abs(w)>=W_FAST){voice.at=now()+.02;return}
+   voice.step='slow';voice.i=0;return vTick()}
+  if(voice.step==='slow'){
+   const k=WHEEL_SND.slow[voice.i];if(!k){voice.step='done';return}
+   if(!vHold(k))return;voice.i++;
+   const b=samples[k];if(b&&vLeft()>=b.duration*.75){vPlay(k);return}  // too short for this clip: skip it rather than run past the stop
+   return vTick()}};  // a clip that never decoded has no duration; skip it instead of reading undefined (review #5)
+ const fling=v=>{w=Math.max(-40,Math.min(40,v));launch();landed=0;armed=true;vStop(.06);voice={step:'start',i:0,at:0}};
+ g.userData.parts.rig={
+  push(dir){fling((dir??(Math.sign(w)||1))*18)},  // a tap throws it the way it already runs; a stopped wheel goes clockwise
+  stop(){vStop(.08)},  // leaving the item (reset) fades whatever stretch is still playing (review #8)
+  update(em){const t=now(),dt=lastT?Math.min(.05,t-lastT):0;lastT=t;
+   if(w){w*=Math.exp(-.3*dt);w-=Math.sign(w)*.35*dt;if(Math.abs(w)<.08){w=0;vStop(.15)}setA(a+w*dt)}
+   ao-=w*.5*dt;out.rotation.y=ao;
+   for(const b of balls){
+    if(b.pocket<0){const ww=w;b.v+=(ww*.85-b.v)*Math.min(1,1.6*dt);b.v*=Math.exp(-.15*dt);b.phi+=b.v*dt;
+     if(Math.abs(ww)<2.2&&Math.abs(b.v)<2.6&&(Math.abs(ww)>0||Math.abs(b.v)<.6)){  // slow enough: falls into the pocket under it
+      const rel=((a-b.phi)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);b.pocket=Math.round(rel/(Math.PI*2)*P-.5+P)%P;b.drop=0;
+      if(armed){  // before the first throw the two balls settle into their pockets silently: no set of both landing sounds + buzzes on show (review #9a)
+       const h=sample(WHEEL_SND.land,1,landed++?0.75:1);if(h)vh.push(h);  // the second ball lands on the same click, a little under the first
+       em('land',1,{n:b.pocket+1})}}}
+    else if(b.drop<1)b.drop=Math.min(1,b.drop+dt*6);
+    b.r=b.pocket>=0?TR+(PR-TR)*b.drop:TR;place(b)}
+   vTick()},ext:0};
+ balls.forEach(place);return g}
+// 老铁匠 LAUTIE JACKPOT 2.0 「大满贯」 (蛋黄派 review 05:38–06:24; photos in ../素材/建模参考/大满贯2.0/, 2026-12-05): a long
+// bead-blasted steel block. Left: a cradle holding three steel dice on one axle, each turning on its own like a slot
+// reel. Right: a big roller ringed with brass plates, sitting between a cheek and a trapezoid end block whose outer
+// face has a brass ring. A brass plate on the front and a brass rod along the bottom. All lettering on the real plates
+// (JACKPOT, CHEAT, REROLL, LAUTIE) is left off. A tap rolls the three dice (left one stops first, the others after) and
+// kicks the roller; three dice stopping on the same face is the jackpot.
+const JP_SND={dice:'jp-dice',fast:'jp-roll-fast',slow:'jp-roll-slow'};
+const JP_FAST=8;
+function buildJackpot(){const {g,i}=inner(3.4,{});const r=animRig();
+ const ST=BLM('#a7abb1',1,.42),STL=BLM('#b3b6bc',1,.45),BR=BLM('#c9a24e',1,.38),L=3.0,D=1.0,H=.95;
+ const box=(w,h,d,mat,x,y,z,rad=.05)=>{const m=mesh(new RoundedBoxGeometry(w,h,d,3,rad),mat,x,y,z);i.add(m);return m};
+ box(2.55,.3,D,ST,-.22,.15,0);                         // base bar
+ box(.3,H,D,ST,-1.35,H/2,0,.07);                        // left end post
+ box(1.42,H*.82,.2,ST,-.55,H*.41,-.4);                  // back wall of the dice cradle
+ box(.12,H,D,ST,.17,H/2,0);                             // cheek between dice and roller
+ box(1.25,.14,.04,BR,-.55,.19,D/2+.01,.03);box(1.05,.07,.02,M.dark(),-.55,.19,D/2+.035,.02);  // brass front plate, blank inset
+ const rod=mesh(new THREE.CylinderGeometry(.05,.05,2.3,20).rotateZ(Math.PI/2),BR,-.1,.06,D/2-.08);i.add(rod);
+ for(const x of[-1.35,.17]){const s=mesh(ringGeo(.03,.07,.03).rotateX(Math.PI/2),BR,x,.62,D/2+.01);i.add(s)}  // brass screw heads on the front
+ // the three dice: rounded cubes on an axle along X; four faces round the axle carry pips (the axle ends hide the other two)
+ const S=.42,FACE=[6,3,5,2],LAY={1:[[0,0]],2:[[-1,-1],[1,1]],3:[[-1,-1],[0,0],[1,1]],4:[[-1,-1],[-1,1],[1,-1],[1,1]],5:[[-1,-1],[-1,1],[1,-1],[1,1],[0,0]],6:[[-1,-1],[-1,0],[-1,1],[1,-1],[1,0],[1,1]]};
+ const pipGeo=new THREE.CylinderGeometry(.06,.06,.02,16),dice=[-1.0,-.55,-.1].map(x=>{const d=new THREE.Group();d.position.set(x,.62,.05);i.add(d);
+  d.add(mesh(new RoundedBoxGeometry(S,S,S,3,.07),STL));
+  FACE.forEach((n,j)=>{const a=j*Math.PI/2,ny=Math.cos(a),nz=Math.sin(a);LAY[n].forEach(([u,v])=>{const p=mesh(pipGeo,M.dark(),u*.11,ny*(S/2)+(-nz)*v*.11,nz*(S/2)+ny*v*.11);p.rotation.x=a;d.add(p)})});
+  d.add(mesh(new THREE.CylinderGeometry(.07,.07,S+.06,16).rotateZ(Math.PI/2),BR));return{d,q:0,a:0,anim:null}});
+ // the roller: steel drum with six brass plates in its skin, polished rims
+ const roll=new THREE.Group();roll.position.set(.66,.56,0);i.add(roll);
+ roll.add(mesh(new THREE.CylinderGeometry(.44,.44,.78,48).rotateZ(Math.PI/2),ST));
+ for(const x of[-.37,.37])roll.add(mesh(new THREE.CylinderGeometry(.46,.46,.05,48).rotateZ(Math.PI/2),POLM('#d6d9de'),x,0,0));
+ for(let k=0;k<6;k++){const a=k/6*Math.PI*2,p=mesh(new RoundedBoxGeometry(.52,.05,.24,2,.02),BR,0,Math.cos(a)*.44,Math.sin(a)*.44);p.rotation.x=a;roll.add(p);
+  const ln=mesh(new THREE.BoxGeometry(.36,.02,.05),M.dark(),0,Math.cos(a)*.47,Math.sin(a)*.47);ln.rotation.x=a;roll.add(ln)}
+ // trapezoid end block, brass ring on its outer face
+ const sh=new THREE.Shape([[-.5,0],[.5,0],[.5,.3],[.18,H],[-.18,H],[-.5,.3]].map(([x,y])=>new THREE.Vector2(x,y)));
+ const eg=new THREE.ExtrudeGeometry(sh,{depth:.38,bevelEnabled:true,bevelThickness:.04,bevelSize:.04,bevelSegments:3});eg.rotateY(Math.PI/2);
+ i.add(mesh(eg,ST,1.1,0,0));
+ const ringO=mesh(ringGeo(.09,.17,.05).rotateZ(Math.PI/2),BR,1.53,.42,0);i.add(ringO);i.add(mesh(new THREE.CylinderGeometry(.09,.09,.04,24).rotateZ(Math.PI/2),M.dark(),1.53,.42,0));
+ i.position.x=-.05;const s0=contactShadow(4.2,2);s0.position.y=-.02;i.add(s0);
+ let w=0,lastT=0,spun=false;const now=()=>performance.now()/1000,Q=Math.PI/2;
+ const ease=u=>{const c1=1.3,c3=c1+1,x=u-1;return 1+c3*x*x*x+c1*x*x};  // a small overshoot: the die rocks past its face and settles back
+ let voice=null,vh=[];
+ const vStop=sec=>{vh.forEach(h=>fadeSample(h,sec));vh=[];voice=null};
+ const vLeft=()=>{const s=Math.abs(w);return s<=.1?0:Math.log((s+.9/.7)/(.1+.9/.7))/.7};
+ const vPlay=(k,gain=1)=>{const h=sample(k,patRate(),gain);if(h)vh.push(h);return h};
+ const vTick=()=>{if(!voice)return;const t=now();
+  if(!voice.diceDone){
+   if(t-voice.t0>.25)voice.diceDone=true;
+   else if(samples[JP_SND.dice]){vPlay(JP_SND.dice,.5);voice.diceDone=true}}
+  if(t<voice.at)return;
+  if(voice.step==='start'){
+   if(t-voice.t0>.25){voice.step='fast';return vTick()}
+   if(samples[JP_SND.fast]){const h=vPlay(JP_SND.fast,.65);voice.step='fast';voice.at=t+(h?h.dur*.95:.02);return}
+   voice.at=t+.04;return}
+  if(voice.step==='fast'){
+   if(Math.abs(w)>=14&&samples[JP_SND.fast]){const h=vPlay(JP_SND.fast,.65);voice.at=t+(h?h.dur*.95:.02);return}
+   if(Math.abs(w)>=JP_FAST){voice.at=t+.02;return}
+   voice.step='slow';return vTick()}
+  if(voice.step==='slow'){
+   if(!samples[JP_SND.slow]){if(t-voice.t0>3||Math.abs(w)<1.5){voice.step='done';return}voice.at=t+.04;return}
+   voice.step='done';const b=samples[JP_SND.slow];if(b&&vLeft()>=b.duration*.65)vPlay(JP_SND.slow,1)}};
+ g.userData.parts.rig={
+  push(){const t=now();vStop(.06);spun=true;dice.forEach((o,k)=>{const q0=Math.round(o.a/Q);o.q=q0+8+k*3+(Math.random()*4|0);o.anim={from:o.a,t0:t,dur:.75+k*.32,done:false}});
+   w=Math.min(30,Math.abs(w)+16);voice={step:'start',t0:t,at:0,diceDone:false};},
+  stop(){vStop(.08)},
+  update(em){const t=now(),dt=lastT?Math.min(.05,t-lastT):0;lastT=t;
+   for(const o of dice){const A=o.anim;if(!A)continue;const u=Math.min(1,(t-A.t0)/A.dur);o.a=A.from+(o.q*Q-A.from)*ease(u);o.d.rotation.x=o.a;
+    if(u>=1){o.anim=null;o.a=o.q*Q;em('land',.8,{})}}
+   if(spun&&dice.every(o=>!o.anim)){spun=false;const up=dice.map(o=>FACE[((-o.q)%4+4)%4]);if(up[0]===up[1]&&up[1]===up[2])em('jackpot',1,{n:up[0]})}
+   if(w){w*=Math.exp(-.7*dt);w-=Math.sign(w)*.9*dt;if(Math.abs(w)<.1){w=0;vStop(.15)}roll.rotation.x+=w*dt}
+   vTick()},ext:0};
+ return g}
+// 变形陀螺 (蛋黄派 review 02:45–03:33; looks like the Restless 08, photos in ../素材/建模参考/变形陀螺/, 2026-12-05): a
+// round spinner, 5 cm across. A dark hub with a gold bearing cap and a notched inner ring; eight curved gunmetal blades
+// with a gold edge, each on a pin. At rest they lie round the hub and close into a disc; spun fast, they swing out on
+// their pins into a saw-blade shape, and fold back in as it slows. A tap flicks it.
+const MORPH_SND={fast:'mo-fast',slow:'mo-slow',fold:'mo-fold'};
+const MORPH_FAST=12,MORPH_END=5;
+function buildMorphSpinner(){const {g,i}=inner(2.6,{});
+ const rot=new THREE.Group();i.add(rot);const T=.32,Y=.06,N=8,RP=.64,RO=1.0,RI=.6,SPAN=.72,OPEN=1.05;
+ const DK=BLM('#3b3d42',.9,.38),GM=BLM('#62656c',1,.32),GD=POLM('#e2b54c');
+ rot.add(mesh(new THREE.CylinderGeometry(.6,.6,T,48),BLM('#26272b',.8,.42),0,Y+T/2,0));
+ rot.add(mesh(ringGeo(.3,.46,T+.04,48),DK,0,Y+T/2,0));
+ for(let k=0;k<N;k++){const a=k/N*Math.PI*2;rot.add(mesh(new THREE.BoxGeometry(.06,T+.05,.08),M.dark(),Math.cos(a)*.47,Y+T/2,Math.sin(a)*.47).rotateY(-a))}  // notches in the inner ring
+ rot.add(mesh(new THREE.CylinderGeometry(.3,.3,T+.1,40),GD,0,Y+T/2,0));rot.add(mesh(ringGeo(.12,.2,T+.13,32),BLM('#b08a3a',1,.3),0,Y+T/2,0));
+ rot.add(mesh(new THREE.CylinderGeometry(.08,.08,T+.16,20),POLM('#d8dbe0'),0,Y+T/2,0));
+ const arc=(r0,r1,a0,a1,n=18)=>{const s=new THREE.Shape();for(let j=0;j<=n;j++){const a=a0+(a1-a0)*j/n;j?s.lineTo(Math.cos(a)*r1,Math.sin(a)*r1):s.moveTo(Math.cos(a)*r1,Math.sin(a)*r1)}
+  s.lineTo(Math.cos(a1+.06)*((r0+r1)/2),Math.sin(a1+.06)*((r0+r1)/2));  // the pointed tip
+  for(let j=n;j>=0;j--){const a=a0+(a1-a0)*j/n;s.lineTo(Math.cos(a)*r0,Math.sin(a)*r0)}return s};
+ const ex=(s,d)=>{const ge=new THREE.ExtrudeGeometry(s,{depth:d,bevelEnabled:true,bevelThickness:.02,bevelSize:.02,bevelSegments:2,curveSegments:12});ge.rotateX(-Math.PI/2);return ge};
+ const bladeGeo=ex(arc(RI,RO,0,SPAN),T-.06),edgeGeo=ex(arc(RO-.08,RO-.01,.12,SPAN-.04),.03);
+ const blades=[];for(let k=0;k<N;k++){const th=k/N*Math.PI*2,px=Math.cos(th)*RP,pz=-Math.sin(th)*RP;
+  const piv=new THREE.Group();piv.position.set(px,Y+.03,pz);rot.add(piv);
+  const b=new THREE.Group();b.rotation.y=th;b.position.set(-px,0,-pz);piv.add(b);  // the blade is drawn from angle 0 about the centre, turned into place, then hung on its pin
+  b.add(mesh(bladeGeo,GM));b.add(mesh(edgeGeo,GD,0,T-.05,0));
+  piv.add(mesh(new THREE.CylinderGeometry(.05,.05,T+.02,16),POLM('#d0d3d8'),0,(T-.06)/2,0));blades.push(piv)}
+ const s0=contactShadow(3.2,3.2);s0.position.y=-.02;i.add(s0);
+ let w=0,open=0,state=0,lastT=0;const now=()=>performance.now()/1000;
+ let voice=null,vh=[],foldUntil=0;
+ const vStop=sec=>{vh.forEach(h=>fadeSample(h,sec));vh=[];voice=null;foldUntil=0};
+ const vLeft=()=>{const s=Math.abs(w);return s<=.06?0:Math.log((s+.35/.22)/(.06+.35/.22))/.22};
+ const vPlay=(k,gain=1)=>{const h=sample(k,patRate(),gain);if(h)vh.push(h);voice.at=now()+(h?h.dur*.94:.02);return h};
+ const vTick=()=>{const t=now();
+  if(foldUntil){
+   if(t>foldUntil)foldUntil=0;
+   else if(samples[MORPH_SND.fold]){foldUntil=0;const h=sample(MORPH_SND.fold,1,1);if(h)vh.push(h)}}
+  if(!voice||t<voice.at)return;
+  if(voice.step==='fast'){
+   if(w<MORPH_FAST){voice.step='slow';return vTick()}
+   if(!voice.fastStarted&&t-voice.t0>.25){voice.step='waitSlow';return vTick()}
+   if(!samples[MORPH_SND.fast]){voice.at=t+.04;return}
+   voice.fastStarted=true;vPlay(MORPH_SND.fast,1);return}
+  if(voice.step==='waitSlow'){
+   if(w>=MORPH_FAST){voice.at=t+.04;return}
+   voice.step='slow';return vTick()}
+  if(voice.step==='slow'){
+   if(w<MORPH_END){voice.step='done';return}
+   if(!samples[MORPH_SND.slow]){voice.at=t+.04;return}
+   const b=samples[MORPH_SND.slow];if(b&&vLeft()>=b.duration*.6){vPlay(MORPH_SND.slow,voice.slowCount?0.78:1);voice.slowCount++;return}
+   voice.step='done'}};
+ g.userData.parts.rig={
+  push(){w=Math.min(34,Math.abs(w)+20);vStop(.06);voice={step:'fast',t0:now(),fastStarted:false,slowCount:0,at:0};},
+  stop(){vStop(.08)},
+  update(em){const t=now(),dt=lastT?Math.min(.05,t-lastT):0;lastT=t;
+   if(w){w*=Math.exp(-.22*dt);w-=.35*dt;if(w<.06){w=0;vStop(.15)}rot.rotation.y-=w*dt}
+   const want=Math.min(1,Math.max(0,(w-5)/7));open+=(want-open)*Math.min(1,(want>open?5:2.5)*dt);
+   const e=open*open*(3-2*open);blades.forEach(p=>p.rotation.y=-OPEN*e);
+   if(state===0&&open>.85){state=1;em('land',1,{})}else if(state===1&&open<.12){state=0;vStop(.08);if(samples[MORPH_SND.fold]){const h=sample(MORPH_SND.fold,1,1);if(h)vh.push(h)}else{loadSamples([MORPH_SND.fold]);foldUntil=t+.35}em('land',1,{})}
+   vTick()},  // a buzz when the blades lock out and when they fold home (with fold clip)
+  ext:0};
+ return g}
+// 01EDC POP 甩牌: two steel plates hinged at one end, the top plate flips over to the other side and lands with a click
+function buildFlip(){const {g,i}=inner(2.1,{});const r=animRig();const L=1.5,W=1.0,T=.16;i.position.x=L/4;  // closed card centred; it is small, so it is framed tighter than the others
+ i.add(mesh(new RoundedBoxGeometry(L,T,W,3,.06),BLM('#aeb1b7',.9,.5),-L/4,T/2,0));i.add(mesh(new RoundedBoxGeometry(L+.03,.04,W+.03,2,.02),POLM('#e6e8ec'),-L/4,T-.03,0));  // hinge sits a quarter in from centre so closed and open both stay roughly centred
+ const hinge=new THREE.Group();hinge.position.set(L/4,T,0);i.add(hinge);const plate=new THREE.Group();plate.position.x=-L/2;hinge.add(plate);
+ plate.add(mesh(new RoundedBoxGeometry(L,T,W,3,.06),BLM('#b7bac0',.9,.5),0,T/2,0));plate.add(mesh(new RoundedBoxGeometry(L+.03,.04,W+.03,2,.02),POLM('#e6e8ec'),0,T-.03,0));
+ for(const sx of[-1,1])for(const sz of[-1,1]){plate.add(mesh(new THREE.CylinderGeometry(.07,.07,.04,16),POLM('#d0d3d8'),sx*(L/2-.16),T+.02,sz*(W/2-.14)));plate.add(mesh(new THREE.BoxGeometry(.1,.045,.025),M.dark(),sx*(L/2-.16),T+.03,sz*(W/2-.14)))}plate.add(mesh(new RoundedBoxGeometry(L*.72,.03,W*.62,2,.02),M.dark(),0,T+.01,0));
+ for(let k=0;k<5;k++)plate.add(mesh(new THREE.BoxGeometry(.06,.035,W*.62),M.steel(),-L*.3+k*L*.15,T+.02,0));
+ i.add(mesh(new THREE.CylinderGeometry(.09,.09,W*.9,20).rotateX(Math.PI/2),M.dark(),L/4,T,0));
+ const s=contactShadow(3,2);s.position.set(-L/4,-.02,0);i.add(s);let st=0,g0=0,snapped=false,p=0;
+ const set=q=>hinge.rotation.z=-Math.PI*q;
+ const rig={push(){const from=st;st=1-st;r.start(.32,u=>set(from+(st-from)*snapEase(u)),[{u:1,type:'click'}])},
+  grab(){r.settle();g0=st;snapped=false;p=0},drag(d){if(snapped)return;p=Math.min(1,Math.abs(d)/(L*1.6));if(p>.5){snapped=true;this.push();return}set(g0+(g0?-1:1)*p*.7)},
+  release(){if(snapped)return;const from=g0+(g0?-1:1)*p*.7;r.start(.18,u=>set(from+(g0-from)*snapEase(u)),p>.15?[{u:1,type:'clack',s:.5}]:[])},update:r.update,ext:0};
+ g.userData.parts.rig=rig;return g}
+const ITEMS={};
+// Pool rule (his call, 2026-11-21): every item must match a real object in the play videos. Of the 12 made-up skins he kept
+// only these two (keys keep their old index so collection counts survive); skeletons with no kept skin show the bare skeleton
+// as a placeholder until the real-object look is built, so their recorded sounds stay testable.
+const KEEP_SKINS={tele:[1,3,4,5],track:[0,3],rebound:[3,4,5,6],endless:[3,4,5]};  // index 3 = looks taken from the real object
+KIT.SKELETONS.forEach(sk=>{const keep=KEEP_SKINS[sk.id]||[];
+ keep.forEach(j=>{const skin=KIT.SKINS[sk.id][j];ITEMS[`${sk.id}-${j+1}`]={kit:true,sid:sk.id,name:skin.name,cat:SERIES[sk.id].cat,mat:skin.sub.split(' · ').slice(0,2).join(' · '),
+  rare:KIT_RARE[sk.id][j],feel:SERIES[sk.id].feel,build:()=>buildKit(sk,skin)}});
+ if(!keep.length)ITEMS[`${sk.id}-0`]={kit:true,sid:sk.id,name:'外形待做',cat:SERIES[sk.id].cat,mat:'光骨架 · 照实物的外形还没做',rare:'普通',feel:SERIES[sk.id].feel,build:()=>buildKit(sk,KIT.BARE)}});
+// Angles he tuned himself in ?tune, pasted back verbatim (2026-12-03; running list: ../private/他调的角度.md).
+ITEMS['tele-2'].view={yaw:0.3927,pitch:0.14,zoom:0.52,look:[0,0.35,0.9],hyaw:1.5708};
+ITEMS['tele-4'].view={yaw:0.3927,pitch:0.14,zoom:0.65,look:[0,0.35,0.9],hyaw:1.5708};
+ITEMS['track-1'].view={yaw:0.3927,pitch:0.32,zoom:0.65,look:[0,0.35,0.9],hyaw:1.5708};
+ITEMS['track-4'].view={yaw:0.3927,pitch:0.32,zoom:0.65,look:[0,0.35,0.9],hyaw:1.5708};
+ITEMS['rebound-4'].view={yaw:0.3927,pitch:0.32,zoom:0.65,look:[0,0.35,0.9],hyaw:1.5708};
+ITEMS['endless-4'].view={yaw:0.3927,pitch:0.32,zoom:0.65,look:[0,0.35,0.9],hyaw:1.5708};
+// Bead track sound (2026-11-21): one small recorded tick each time the bead crosses a dimple (his call: a whole recorded
+// push per push sounded like one long clip, not tick by tick). Ticks cut out of real pushes in two Bilibili videos of the
+// YEDC mechanical pig; the two track items get one source each so he can compare:
+// A = BV1HFWLeaEWU (01EDC x YEDC steel mechanical card; compressed +8 dB RMS on 2026-11-26, he found it too quiet), B = BV1tV4y1y7jz (YEDC's own 机械猪 with the 叮 bead).
+ITEMS['track-1'].tickSnd=[1,2,3,4,5,6,7,8].map(i=>'tickA'+i);ITEMS['track-4'].tickSnd=[1,2,3,4,5,6,7,8].map(i=>'tickB'+i);
+// Non-push items from real objects (sounds are single hits cut from the review, not yet approved by him: 待听)
+const SPIN='点一下，转一格';
+Object.assign(ITEMS,{
+ 'ring-c':{kit:true,sid:'ring',name:'紫铜段落指环',cat:'指环 · 磁力段落',mat:'紫铜 · 外圈转',rare:'稀有',feel:'外圈一格一格转，「咔」地吸住',hint:SPIN,snd:['ring1'],build:()=>buildRingC()},
+ 'ring-r':{kit:true,sid:'ring',name:'大马士革棘轮戒',cat:'指环 · 单向棘轮',mat:'大马士革钢 · 中圈转',rare:'传说',feel:'一个方向「嗒嗒嗒」很密',hint:'点一下，一格一格咔',snd:['ratchet1','ratchet2'],sndSlide:['ratchet-slide1','ratchet-slide2'],build:()=>buildRatchetRing()},
+ 'coin-shell':{kit:true,sid:'coin',name:'贝壳啪啪币',cat:'转臂 · 磁力转币',mat:'锆合金 · 鲍鱼贝壳',rare:'传说',feel:'扭一格「啪」一声，六格一圈',hint:SPIN,snd:['pigcoin1','pigcoin2'],build:()=>buildClickCoin(M.zr(),M.zr(),new THREE.MeshPhysicalMaterial({map:abaloneTex(),roughness:.15,clearcoat:1,iridescence:.6}))},
+ 'coin-steel':{kit:true,sid:'coin',name:'不锈钢啪啪币',cat:'转臂 · 磁力转币',mat:'不锈钢 · 紫铜环',rare:'稀有',feel:'扭一格「啪」一声，六格一圈',hint:SPIN,snd:['coin1','coin2'],build:()=>buildClickCoin(M.steel(),M.steel(),CU())},
+ 'dial':{kit:true,sid:'dial',name:'嘉年华轮盘',cat:'转盘 · 双层轮盘',mat:'白铜 · 黄铜',rare:'稀有',feel:'甩一下转很久，两颗珠子在轨道里跑，慢下来掉进格子',hint:'点一下，转起来',build:()=>buildDial()},
+ 'clip-tripo':{kit:true,sid:'press',glb:'models-ai/clip-tripo.glb',name:'电报夹',cat:'按键 · 杠杆',mat:'Tripo 生成 · Blender 去 logo 减面',rare:'传说',feel:'按下去「嗒」一声，很脆',hint:'点一下，按它',snd:['clip1'],build:()=>buildClipAI(ITEMS['clip-tripo'].glb,1.05,.02,.154,.22)},  // Tripo shape, prepared by 素材/建模参考/老铁匠鳄鱼电报夹/AI模型/prep_tripo_clip.py; .22 opens the mouth far enough to read from above
+});
+// Angles he tuned for the six hand-built items (2026-12-03, same run as the kit ones above).
+ITEMS['ring-c'].view={yaw:0.3927,pitch:0.32,zoom:0.65,look:[0,0.6,0.9],hyaw:1.5708};
+ITEMS['ring-r'].view={yaw:0,pitch:-0.04,zoom:0.65,look:[0,0.6,0.9],hyaw:1.5708};
+ITEMS['coin-shell'].view={yaw:-0.3927,pitch:0.32,zoom:0.65,look:[0,0.6,0.9],hyaw:1.5708};
+// Nanyici video items (2026-12-03): each plays its own recorded clip (the music-stripped A cut he approved), once per push.
+// A rebound push is out-and-back, and the clip already holds both knocks, so it plays on the way out only (sndOut).
+Object.assign(ITEMS['tele-5'],{snd:['nyc-jade'],feel:'推一下一段，「叮」一声'});
+Object.assign(ITEMS['tele-6'],{snd:['nyc-bronze'],feel:'推一下一段，音叉余音长'});
+Object.assign(ITEMS['endless-5'],{snd:['nyc-amber'],feel:'每推一步「叮」地吸住'});
+Object.assign(ITEMS['endless-6'],{snd:['nyc-forkstack'],feel:'每推一步，钢条嗡一声'});
+Object.assign(ITEMS['rebound-5'],{snd:['nyc-card'],sndOut:true,feel:'推开「咔」，自己吸回来'});
+Object.assign(ITEMS['rebound-6'],{snd:['nyc-studs'],sndOut:true,feel:'推开「咔」，自己吸回来'});
+Object.assign(ITEMS['rebound-7'],{snd:['nyc-bar'],sndOut:true,feel:'细长一条，推开就吸回'});
+Object.assign(ITEMS,{
+ 'knob-ti':{kit:true,sid:'coin',name:'钛三角旋钮',cat:'旋钮 · 磁力段落',mat:'钛 · 抛光按钮',rare:'稀有',feel:'拧一格「咔」地吸住',hint:'点一下，拧一格',snd:['nyc-knob'],build:()=>buildKnob()},
+ 'coin-puck':{kit:true,sid:'coin',name:'黑盘棘轮',cat:'转臂 · 单向棘轮',mat:'黑色哑光 · 双层圆盘',rare:'普通',feel:'一个方向「嗒嗒嗒」',hint:'点一下，一格一格咔',snd:['nyc-puck'],build:()=>buildClickCoin(BLM('#1d1e22',.7,.5),BLM('#232428',.7,.45),BLM('#2e3034',.5,.7),{steps:24,oneWay:1})},
+ 'coin-brass':{kit:true,sid:'coin',name:'黄铜棘轮币',cat:'转臂 · 单向棘轮',mat:'黄铜 · 双层',rare:'稀有',feel:'一个方向「嗒嗒嗒」',hint:'点一下，一格一格咔',snd:['nyc-coin'],build:()=>buildClickCoin(BLM('#b08a3c',1,.4),POLM('#c9a24e'),BLM('#a8823a',1,.55),{steps:24,oneWay:1})},
+});
+// 蛋黄派 review items (2026-12-06, he picked high-pass filtered clips: jackpot a3b+a4+a5, morph b5->b3->b4 loud to soft).
+// Author permission from 记录小生活的蛋黄派 (BV1AZW36iEbc) confirmed by user on 2026-12-06.
+Object.assign(ITEMS,{
+ 'jackpot':{kit:true,sid:'slot',name:'大满贯',cat:'转子 · 骰子滚筒',mat:'喷砂不锈钢 · 黄铜',rare:'传说',feel:'三颗骰子像老虎机一样转，三颗一样就是大满贯',hint:'点一下，摇骰子',preload:['jp-dice','jp-roll-fast','jp-roll-slow'],build:()=>buildJackpot()},
+ 'morph':{kit:true,sid:'spin',name:'变形陀螺',cat:'陀螺 · 变形',mat:'枪灰 · 金边',rare:'稀有',feel:'转快了八片叶子甩开，慢下来自己收回',hint:'点一下，甩一把',preload:['mo-fast','mo-slow','mo-fold'],build:()=>buildMorphSpinner()},
+});
+ITEMS['jackpot'].view={yaw:0,pitch:0.12,zoom:1.3,look:[0,0.45,0],hyaw:0};
+ITEMS['morph'].view={yaw:0,pitch:0.35,zoom:0.65,look:[0,0.35,0.9],hyaw:1.5708};
+// default angles copied from a sibling he tuned; he retunes them in ?tune
+['tele-5','tele-6'].forEach(k=>ITEMS[k].view={...ITEMS['tele-4'].view});
+['endless-5','endless-6'].forEach(k=>ITEMS[k].view={...ITEMS['endless-4'].view});
+['rebound-5','rebound-6','rebound-7'].forEach(k=>ITEMS[k].view={...ITEMS['rebound-4'].view});
+['knob-ti','coin-puck','coin-brass'].forEach(k=>ITEMS[k].view={...ITEMS['coin-shell'].view});
+ITEMS['coin-steel'].view={yaw:0.3927,pitch:0.14,zoom:0.65,look:[0,0.6,0.9],hyaw:1.5708};
+ITEMS['dial'].view={yaw:0,pitch:0.14,zoom:0.65,look:[0,0.6,0.9],hyaw:1.5708};
+ITEMS['clip-tripo'].view={yaw:-1.9635,pitch:-0.04,zoom:1.2695,look:[0,0.35,0.9],hyaw:1.5708};
+// 钢甩牌 left the pool (his call 2026-11-21): its play is a big wrist flick, which a tap or a slide on a screen cannot carry.
+// buildFlip stays as reference.
+// Clicker coin and the two spinners left the pool (his call, 2026-11-21): looks were made up, not taken from a real object.
+// Non-push items come back only via ../待做实物清单.md (real object in the video + look from it + recorded sound he approved).
+// buildCoin / buildSpinner and their interaction code stay as reference for those skeletons.
+// old links (#magnet / #detent / #fork) map to the nearest new item
+const ALIAS={magnet:'rebound-4',detent:'tele-2',fork:'endless-4'};const resolveKey=k=>ITEMS[ALIAS[k]||k]?(ALIAS[k]||k):'';
+const KEYS=Object.keys(ITEMS);
+// collection state, kept in localStorage when the host allows it
+const DEX_KEY='edc-gacha-dex-v1';let counts={};
+try{const d=JSON.parse(localStorage.getItem(DEX_KEY)||'{}');counts=d.counts||{}}catch(e){}
+const owned=new Set(KEYS.filter(k=>counts[k]>0));
+function saveDex(){try{localStorage.setItem(DEX_KEY,JSON.stringify({counts}))}catch(e){}}
+// ---------- patina 盘出包浆 (his pick 2026-12-08): every push / flick / tap on an item counts, in the dex too.
+// At each stage the item visibly ages the way real EDC does: brass and copper go deep and glossy, steel / titanium /
+// zirconium polish up and grow a heat-tint rainbow (iridescence), plastics and PEI gain a wet clearcoat and warm up.
+// Cool metals keep most of their roughness: a full mirror only reflects the dark studio wall and reads dirty.
+// Stage changes are stepwise so the level-up is a moment, not a slow drift. ?patina=fast divides the thresholds by 10.
+const PAT_KEY='edc-patina-v1',PAT_FAST=new URLSearchParams(location.search).get('patina')==='fast';
+const PAT_STEPS=PAT_FAST?[0,3,8,15]:[0,30,80,150],PAT_NAME=['新品','初盘','包浆','盘满'];
+// review 2026-12-09: the store is untrusted (old builds, hand edits, another tab), so read it as {key: whole count >= 0} only,
+// and on every save merge with what is stored now (max per item) so two open tabs cannot roll each other's progress back
+function patRead(){try{const o=JSON.parse(localStorage.getItem(PAT_KEY)||'{}'),r={};
+ if(o&&typeof o==='object'&&!Array.isArray(o))for(const k in o){const n=Math.floor(Number(o[k]));if(Number.isFinite(n)&&n>0)r[k]=Math.min(n,1e6)}return r}catch(e){return{}}}
+function patMerge(o){for(const k in o)if(o[k]>(patCounts[k]||0))patCounts[k]=o[k]}
+let patCounts={};patMerge(patRead());
+addEventListener('storage',e=>{if(e.key===PAT_KEY){patMerge(patRead());if(itemKey&&!patAnim){patUI(itemKey);if(item)applyPatina(item,patStage(itemKey)/(PAT_STEPS.length-1))}}});
+const patOrig=new WeakMap();let patAnim=null,patCur=0,patMsgUntil=0;
+const patRate=()=>1+.03*patStage(itemKey);
+function patStage(k){const n=patCounts[k]||0;let s=0;for(let i=1;i<PAT_STEPS.length;i++)if(n>=PAT_STEPS[i])s=i;return s}
+function applyPatina(root,p){if(!root)return;const warmC=new THREE.Color('#7a4a14'),amber=new THREE.Color('#a8661e'),hsl={};
+ root.traverse(o=>{if(!o.isMesh)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{
+  if(!m||!m.isMeshStandardMaterial)return;
+  if(!patOrig.has(m))patOrig.set(m,{c:m.color.clone(),r:m.roughness,cc:m.clearcoat||0,ccr:m.clearcoatRoughness||0,ir:m.iridescence||0,ei:m.envMapIntensity??1});
+  const O=patOrig.get(m);O.c.getHSL(hsl);const metal=m.metalness>.5,warm=hsl.h>.02&&hsl.h<.16&&hsl.s>.25,phys=m.isMeshPhysicalMaterial;
+  m.color.copy(O.c);m.roughness=O.r;m.envMapIntensity=O.ei*(1+.35*p);
+  if(metal&&warm){m.color.lerp(warmC,.55*p);m.roughness=O.r+(.05-O.r)*p;if(phys){m.clearcoat=Math.max(O.cc,.9*p);m.clearcoatRoughness=.04}}
+  else if(metal){m.roughness=O.r*(1-.3*p);if(phys){const was=m.iridescence>0;m.iridescence=Math.max(O.ir,.85*p);m.iridescenceIOR=1.7;m.iridescenceThicknessRange=[260,260+260*p];if((m.iridescence>0)!==was)m.needsUpdate=true}}
+  else{m.color.lerp(amber,.18*p).multiplyScalar(1-.18*p);m.roughness=O.r+(.06-O.r)*p;if(phys){m.clearcoat=Math.max(O.cc,p);m.clearcoatRoughness=O.ccr+(.03-O.ccr)*p}}
+ })})}
+function patUI(k,up,msg){const el=$('pat');if(!el)return;if(!k){el.innerHTML='';patMsgUntil=0;return}
+ if(msg){patMsgUntil=performance.now()+1600;el.innerHTML='✦ '+msg;setTimeout(()=>{if(performance.now()>=patMsgUntil&&itemKey===k)patUI(k)},1650)}
+ if(performance.now()<patMsgUntil){if(up){el.classList.remove('up');void el.offsetWidth;el.classList.add('up')}return}  // a level-up line stays 1.6 s even when he keeps tapping
+ const n=patCounts[k]||0,s=patStage(k),last=s>=PAT_STEPS.length-1;
+ const a=PAT_STEPS[s],b=last?a:PAT_STEPS[s+1],w=last?100:Math.round((n-a)/(b-a)*100);
+ el.innerHTML=last?`✦ 盘满 · 已盘 ${n} 下`:`${PAT_NAME[s]}<i><b style="width:${w}%"></b></i>${n}/${b} 下到「${PAT_NAME[s+1]}」`;
+ if(up){el.classList.remove('up');void el.offsetWidth;el.classList.add('up')}}
+function patTick(){try{const k=itemKey;if(!k||!item)return;patMerge(patRead());const s0=patStage(k);patCounts[k]=(patCounts[k]||0)+1;
+ try{localStorage.setItem(PAT_KEY,JSON.stringify(patCounts))}catch(e){}  // a failed write keeps this visit's progress in memory
+ const s1=patStage(k);if(s1>s0)patLevelUp(s0,s1);else patUI(k)}catch(e){}}  // patina must never stop the push itself
+function patLevelUp(s0,s1){const last=PAT_STEPS.length-1;patAnim={from:patAnim&&patAnim.root===item?patCur:s0/last,to:s1/last,t0:performance.now(),root:item};  // a level-up inside the last 900 ms starts from where the look is now
+ haptic(s1===last?600:300);hit({stop:110,shakeAmt:s1===last?.07:.045});
+ burst(new THREE.Vector3(0,0.5,0.9),s1===last?90:50,s1===last?3.2:2.4,'#f2c14e');
+ patUI(itemKey,true,s1===last?'盘满了！它是你的了':`盘出「${PAT_NAME[s1]}」了`)}  // shown in the patina line: interact() clears the hint on every push
+function patStep(now){if(!patAnim)return;const u=Math.min(1,(now-patAnim.t0)/900),e=1-(1-u)**3;
+ if(patAnim.root!==item){patAnim=null;return}patCur=patAnim.from+(patAnim.to-patAnim.from)*e;applyPatina(item,patCur);if(u>=1)patAnim=null}
+const SERIES_KEYS=Object.keys(SERIES).map(id=>({id,keys:KEYS.filter(k=>ITEMS[k].sid===id)})).filter(g=>g.keys.length);
+let lastPick='';
+function pick(){let k;do{k=KEYS[Math.random()*KEYS.length|0]}while(KEYS.length>1&&k===lastPick);lastPick=k;return k}
+
+// ---------- gacha machine: Titom3d "Gashapon Machine" (Sketchfab, CC BY 4.0), texture repainted for EDC ----------
+// Model, texture script and part list: ../扭蛋机模型资源.md. Parts are re-pivoted so the top knob, the side wheel and the
+// drum can move; pivots are measured with the model at scale 1 inside `gm`, then gm is scaled and turned.
+const machine=new THREE.Group();scene.add(machine);const mShadow=contactShadow(2.6,2.6);mShadow.position.y=0.005;machine.add(mShadow);
+const gm=new THREE.Group();machine.add(gm);
+const MS=4.7,MYAW=0.65;  // the model is 0.53 high: scaled to ~2.5 like the old machine; turned so the side wheel shows as well
+const GM={part:{},mats:[],wheel:null,drum:null,knob:null,knobAxis:'z',failed:false};
+// outlet hole on Side_Low, model units (raycast 2026-12-02: see-through opening x 0.11-0.16, y 0.14-0.175, 0.035 tall,
+// deepest z 0.012, panel face z 0.145, lip z 0.19; the little tray under it has its floor at y 0.079, outer edge z 0.18)
+const OUT={x:0.135,y:0.1575,zIn:0.03,zLip:0.19};
+const CAP_D=0.035,CAP_R=CAP_D/2;  // capsule diameter: 70% of the measured outlet width (0.05 local), same as the opening height
+gltfLoader.load('models-gacha/gacha-titom-edc.glb',gl=>{const root=gl.scene;gm.add(root);gm.updateMatrixWorld(true);
+ root.traverse(o=>{if(o.isMesh){GM.part[o.name.replace(/_M_Gashapon_Machine_0.*$/,'')]=o;if(!GM.mats.includes(o.material))GM.mats.push(o.material)}});
+ // pivot in gm space, not inside the glTF root: the Sketchfab root carries a Z-up to Y-up turn, a pivot in it spins on the wrong axis
+ const pv=obj=>{const c=new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3()),g=new THREE.Group();g.position.copy(c);gm.add(g);gm.updateMatrixWorld(true);g.attach(obj);return g};
+ GM.wheel=pv(GM.part.Circle_Low);GM.drum=pv(GM.part.Inside_Low);GM.knob=pv(GM.part.Top_Circle_Low);
+ const sz=new THREE.Box3().setFromObject(GM.knob).getSize(new THREE.Vector3());GM.knobAxis=sz.x<sz.y&&sz.x<sz.z?'x':sz.y<sz.z?'y':'z';  // flat disc: thinnest axis
+ gm.scale.setScalar(MS);gm.rotation.y=MYAW;setSign('p1');
+ if(drawWait&&st==='machine'&&!item){drawWait=false;beginDraw()}},
+ undefined,()=>{GM.failed=true;if(drawWait){drawWait=false;if(st==='machine'&&!item)showItem('track-1')}});  // model never arrives: draws skip it from now on (review #12)
+// three signs: Pannel_1 拧一拧 (before), Main's own 出蛋啦 (both panels hidden), Pannel_2 再来一次
+function setSign(k){if(!GM.part.Pannel_1)return;GM.part.Pannel_1.visible=k==='p1';GM.part.Pannel_2.visible=k==='p2'}
+function machineFade(a){GM.mats.forEach(m=>{m.transparent=a<1;m.opacity=a;m.depthWrite=a>.5});mShadow.material.opacity=.75*a}
+const outletWorld=z=>gm.localToWorld(new THREE.Vector3(OUT.x,OUT.y,z));
+// ---------- outlet chute (2026-12-03) ----------
+// Measured on Side_Low with rays (private/2026-12-03-斜轨滚出-报告.md): the mouth is 0.05 wide, 0.035 tall (the capsule
+// exactly), its front edge sits around z=0.19, nothing deeper than z=0.13 is visible from the outlet camera, and the
+// tray's front rim tops out at z 0.188 / y 0.138. The mouth is an empty tunnel, so the chute is added: a dark trough
+// running in from inside the machine and sloping down toward the viewer, which is what the shell rolls on. The tray's
+// front rim is the stop. Model units, inside `gm`.
+const CH={deg:12,x:OUT.x,z0:0.075,zs:0.1665,w:0.042};   // incline, depth where the roll starts (hidden), where the rim stops it
+CH.rad=CH.deg*Math.PI/180;CH.tan=Math.tan(CH.rad);CH.cos=Math.cos(CH.rad);CH.len=(CH.zs-CH.z0)/CH.cos;
+// centre line: the shell crosses the mouth plane at the opening's centre height, then keeps dropping toward the rim
+CH.y=z=>OUT.y-(z-0.14)*CH.tan;
+const chute=(()=>{const g=new THREE.Group(),mid=(CH.zs+CH.z0)/2,L=(CH.zs-CH.z0)/CH.cos;
+ const mat=new THREE.MeshStandardMaterial({color:'#221d2b',roughness:.9,metalness:.08});
+ GM.mats.push(mat);   // fades out with the rest of the machine
+ g.position.set(CH.x,CH.y(mid),mid);g.rotation.x=CH.rad;gm.add(g);   // local z runs down the slope
+ g.add(mesh(new THREE.BoxGeometry(CH.w,0.004,L),mat,0,-CAP_R-0.002,0));
+ for(const s of [-1,1])g.add(mesh(new THREE.BoxGeometry(0.003,0.006,L),mat,s*(CH.w/2-0.0015),-CAP_R+0.001,0));
+ return g})();
+
+// ---------- capsule ----------
+const capsule=new THREE.Group();capsule.rotation.order='YXZ';scene.add(capsule);capsule.visible=false;let capTop,capBot,capMats=[];
+function makeCapsule(color){capsule.children.slice().forEach(disposeTree);capsule.clear();capMats=[M.plastic(color,{side:THREE.DoubleSide,transparent:true}),M.plastic('#f2f0ea',{side:THREE.DoubleSide,transparent:true})];
+ capTop=mesh(new THREE.SphereGeometry(0.3,40,20,0,Math.PI*2,0,Math.PI/2),capMats[0]);capBot=mesh(new THREE.SphereGeometry(0.3,40,20,0,Math.PI*2,Math.PI/2,Math.PI/2),capMats[1]);capsule.add(capTop,capBot);
+ // seam ring on the join (his call 2026-12-03): the two shells are both light, so the roll showed as a slide; the dark
+ // ring around the middle turns with the shell and makes the rotation readable. It rides on the top half, so it leaves
+ // with it when the shell opens.
+ const seamMat=new THREE.MeshStandardMaterial({color:'#3f4f6b',roughness:.6,transparent:true});
+ const seam=mesh(new THREE.TorusGeometry(0.301,0.02,6,32),seamMat);seam.rotation.x=Math.PI/2;capTop.add(seam);capMats.push(seamMat)}
+
+// ---------- particles ----------
+const MAXP=160,pPos=new Float32Array(MAXP*3),pVel=[],pLife=new Float32Array(MAXP);
+const pGeo=new THREE.BufferGeometry();pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
+const pMat=new THREE.PointsMaterial({size:0.035,color:'#fff4c2',transparent:true,depthWrite:false,toneMapped:false});const pPts=new THREE.Points(pGeo,pMat);pPts.frustumCulled=false;scene.add(pPts);  // the bounds were cached while every particle sat at y=-99, so bursts got culled (review 2026-12-09)
+for(let i=0;i<MAXP;i++){pVel.push(new THREE.Vector3());pPos[i*3+1]=-99}
+function burst(at,n,speed,color){pMat.color.set(color);let k=0;for(let i=0;i<MAXP&&k<n;i++){if(pLife[i]>0)continue;
+ pPos[i*3]=at.x;pPos[i*3+1]=at.y;pPos[i*3+2]=at.z;pVel[i].set(Math.random()-.5,Math.random()*.9+.2,Math.random()-.5).normalize().multiplyScalar(speed*(0.5+Math.random()));pLife[i]=0.5+Math.random()*0.4;k++}}
+function stepParticles(dt){for(let i=0;i<MAXP;i++){if(pLife[i]<=0)continue;pLife[i]-=dt;pVel[i].y-=2.2*dt;
+ pPos[i*3]+=pVel[i].x*dt;pPos[i*3+1]+=pVel[i].y*dt;pPos[i*3+2]+=pVel[i].z*dt;if(pLife[i]<=0)pPos[i*3+1]=-99}pGeo.attributes.position.needsUpdate=true}
+
+// ---------- sound + vibration ----------
+// iPhone: Web Audio counts as "ambient" sound, so the ring/silent switch mutes it (headphones and other apps still play).
+// Asking for the "playback" session makes it play like music does (Safari 16.4+); older iOS gets the usual workaround of a
+// silent looping <audio> element started on the first touch, which moves the page into the playback session too.
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+// A host without Web Audio (no AudioContext constructor, or one that refuses to build) gets a silent card, not a dead one
+// (review #2): audio() returns null, every caller below skips, and preloading never runs. Retried on each call, so a
+// context that was only refusing until the first touch still comes up.
+const AC=window.AudioContext||window.webkitAudioContext;
+let ac=null,acOut=null,unmuteEl=null;function audio(){if(!AC)return null;if(!ac){try{ac=new AC();
+  if(ac.createDynamicsCompressor){const lim=ac.createDynamicsCompressor();
+   lim.threshold.value=-1.5;lim.knee.value=0;lim.ratio.value=20;lim.attack.value=.001;lim.release.value=.05;
+   lim.connect(ac.destination);acOut=lim}else acOut=ac.destination}catch(e){return null}}
+ if(ac.state==='suspended'){try{ac.resume()}catch(e){}}
+ if(!unmuteEl&&!navigator.audioSession){try{const n=ac.sampleRate/10|0,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,ac.sampleRate,true);v.setUint32(28,ac.sampleRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  unmuteEl=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));unmuteEl.loop=true;unmuteEl.setAttribute('playsinline','');
+  unmuteEl.play().catch(()=>{})}catch(e){}}   // one blob per page; a refused autoplay is retried on the next tap instead of minting another (review P3)
+ else if(unmuteEl&&unmuteEl.paused)unmuteEl.play().catch(()=>{});
+ return ac}
+function noise(freq,dur,gain,q=3,when=0){const a=audio();if(!a)return;const t=a.currentTime+when,b=a.createBuffer(1,Math.max(1,a.sampleRate*dur|0),a.sampleRate),d=b.getChannelData(0);
+ for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,5);const s=a.createBufferSource();s.buffer=b;const f=a.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;f.Q.value=q;
+ const g=a.createGain();g.gain.value=gain;s.connect(f).connect(g).connect(a.destination);s.start(t)}
+function tone(freq,dur,gain,type='sine',when=0,f2){const a=audio();if(!a)return;const t=a.currentTime+when,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);
+ if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur*0.6);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+0.003);g.gain.exponentialRampToValueAtTime(0.0005,t+dur);o.connect(g).connect(a.destination);o.start(t);o.stop(t+dur+0.02)}
+const SND={
+ clack:()=>{tone(420,0.09,0.45,'triangle',0,140);noise(2600,0.03,0.7,2)},
+ tick:(w=0)=>{noise(3600,0.015,0.55,4,w);tone(1900,0.02,0.08,'square',w)},
+ pa:()=>{noise(1800,0.04,0.9,1.5);tone(260,0.07,0.4,'triangle',0,120)},
+ ding:(f=1760)=>{tone(f,1.8,0.22);tone(f*2.76,0.6,0.06);tone(f*5.4,0.25,0.03);noise(5000,0.01,0.4,3)},
+ flick:()=>{noise(900,0.12,0.6,0.7)},
+ knob:()=>{noise(1200,0.04,0.6,3)},
+ open:()=>{noise(900,0.06,0.7,2)},
+};
+// He ruled out synthesized sounds (2026-11-21): only recorded sounds play. The synth calls stay wired as silent
+// placeholders so items without a recording yet (coin, spinners, fork ding, knob, capsule) are simply quiet.
+for(const k in SND)SND[k]=()=>{};
+// Recorded sounds (2026-11-21): cut from a Bilibili EDC review (BV1Rm4y1E7p1, author -LKs-) for the prototype only;
+// permission must be asked before the final card (see ../素材/音效/音效来源.md). Synth sounds above stay as fallback.
+const SAMPLE_FILES={ring1:'sounds/ring1.mp3',ratchet1:'sounds/ratchet1.mp3',ratchet2:'sounds/ratchet2.mp3',tickA1:'sounds/tickA1.mp3',tickB1:'sounds/tickB1.mp3',tickA2:'sounds/tickA2.mp3',tickB2:'sounds/tickB2.mp3',tickA3:'sounds/tickA3.mp3',tickB3:'sounds/tickB3.mp3',tickA4:'sounds/tickA4.mp3',tickB4:'sounds/tickB4.mp3',tickA5:'sounds/tickA5.mp3',tickB5:'sounds/tickB5.mp3',tickA6:'sounds/tickA6.mp3',tickB6:'sounds/tickB6.mp3',tickA7:'sounds/tickA7.mp3',tickB7:'sounds/tickB7.mp3',tickA8:'sounds/tickA8.mp3',tickB8:'sounds/tickB8.mp3','ratchet-slide1':'sounds/ratchet-slide1.mp3','ratchet-slide2':'sounds/ratchet-slide2.mp3',coin1:'sounds/coin1.mp3',coin2:'sounds/coin2.mp3',pigcoin1:'sounds/pigcoin1.mp3',pigcoin2:'sounds/pigcoin2.mp3',clip1:'sounds/clip1.mp3',dial1:'sounds/dial1.mp3',dial2:'sounds/dial2.mp3',flick1:'sounds/flick1.mp3',flick2:'sounds/flick2.mp3',
+ // the carnival wheel's six stretches (2026-12-03, see WHEEL_SND): flick, fast ×2, slowing ×2, the ball's click
+ 'wheel-start1':'sounds/wheel-start1.mp3','wheel-spin1':'sounds/wheel-spin1.mp3','wheel-spin2':'sounds/wheel-spin2.mp3',
+ 'wheel-slow1':'sounds/wheel-slow1.mp3','wheel-slow2':'sounds/wheel-slow2.mp3','wheel-land1':'sounds/wheel-land1.mp3',
+ seg1:'sounds/seg1.mp3',seg2:'sounds/seg2.mp3',seg3:'sounds/seg3.mp3','star-open1':'sounds/star-open1.mp3','star-open2':'sounds/star-open2.mp3',
+ 'star-close1':'sounds/star-close1.mp3','star-close2':'sounds/star-close2.mp3',matrix1:'sounds/matrix1.mp3','nyc-jade':'sounds/nyc-jade.mp3','nyc-amber':'sounds/nyc-amber.mp3','nyc-forkstack':'sounds/nyc-forkstack.mp3','nyc-bronze':'sounds/nyc-bronze.mp3','nyc-card':'sounds/nyc-card.mp3','nyc-studs':'sounds/nyc-studs.mp3','nyc-bar':'sounds/nyc-bar.mp3','nyc-knob':'sounds/nyc-knob.mp3','nyc-puck':'sounds/nyc-puck.mp3','nyc-coin':'sounds/nyc-coin.mp3',
+ // the gashapon machine's own voice (2026-12-03, he picked both after listening): Freesound 864118 (c3, CC0) and 490560 (s1, CC BY-NC 3.0)
+ 'crank1-cut':'sounds/crank1-cut.mp3','capsule-roll1-cut':'sounds/capsule-roll1-cut.mp3',
+ // 蛋黄派 review items (2026-12-06, high-pass filtered cuts picked by user)
+ 'jp-dice':'sounds/jp-dice.mp3','jp-roll-fast':'sounds/jp-roll-fast.mp3','jp-roll-slow':'sounds/jp-roll-slow.mp3',
+ 'mo-fast':'sounds/mo-fast.mp3','mo-slow':'sounds/mo-slow.mp3','mo-fold':'sounds/mo-fold.mp3'};
+const samples={};let samplesLoading=null;
+// keys = just these samples; no keys = everything, which is what the page loads at open (2026-12-03). The order starts
+// with the clips the first screen can need (the machine's own two, the item a ?state=item link names, and track-1, the
+// first draw), so the rest of the 567 KB can still be arriving when the first tap comes.
+// Four at a time: a burst of 59 requests resets a few on a plain file server (its listen queue is 5).
+// Loads that fail (weak network, a short server error) stay out of `samples`, and `samplesLoading` clears once the batch
+// ends, so the next tap asks for them again instead of the promise answering "done" for the rest of the session (review #10).
+const itemSndKeys=k=>{const v=ITEMS[k];return v?[].concat(v.snd||[],v.sndSlide||[],v.tickSnd||[],v.preload||[]):[]};
+function preloadOrder(){const hot=new Set(['crank1-cut','capsule-roll1-cut']);
+ itemSndKeys(itemKey).forEach(k=>hot.add(k));
+ for(const k of ['track-1','tele-2'])itemSndKeys(k).forEach(s=>hot.add(s));
+ const all=Object.keys(SAMPLE_FILES);return all.filter(k=>hot.has(k)).concat(all.filter(k=>!hot.has(k)))}
+const inflight={};
+function fetchSample(a,k){if(samples[k])return Promise.resolve();if(inflight[k])return inflight[k];
+ return inflight[k]=fetch(SAMPLE_FILES[k]).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>a.decodeAudioData(b)).then(buf=>{samples[k]=buf}).catch(()=>{}).finally(()=>{delete inflight[k]})}
+function loadSamples(keys){const a=audio();if(!a)return Promise.resolve();
+ if(!keys&&samplesLoading)return samplesLoading;
+ const q=(keys||preloadOrder()).filter(k=>!samples[k]);if(!q.length)return Promise.resolve();
+ const one=async k=>{await fetchSample(a,k);if(!samples[k])await fetchSample(a,k)};
+ const p=(async()=>{await Promise.all(Array.from({length:Math.min(4,q.length)},async()=>{while(q.length)await one(q.shift())}))})();
+ if(!keys){samplesLoading=p;const clear=()=>{if(samplesLoading===p)samplesLoading=null};p.then(clear,clear)}
+ return p}
+// o = optional {at, off, dur, fade}: play from `off` seconds into the file at `at` seconds from now, for `dur` seconds of
+// sound, fading the last `fade` seconds. The machine sounds use it to line a clip up with an animation: the crank clip
+// stops where the knob stops turning. Every file in sounds/ starts at its first sound (lead-in cut by 工具/声音修整.py on
+// 2026-12-05, because the workshop card's player cannot skip into a file), so no clip needs an `off` any more.
+function sample(k,rate=1,gain=1,fallback,o){const a=audio(),b=samples[k];if(!b||!a){if(fallback)fallback();return}
+ const s=a.createBufferSource(),g=a.createGain();s.buffer=b;s.playbackRate.value=rate;g.gain.value=gain;s.connect(g).connect(acOut||a.destination);
+ const t=a.currentTime+((o&&o.at)||0),off=(o&&o.off)||0,dur=o&&o.dur!=null?o.dur:(b.duration-off)/rate;
+ s.start(t,off,dur*rate);
+ if(o&&o.fade){g.gain.setValueAtTime(gain,Math.max(t,t+dur-o.fade));g.gain.linearRampToValueAtTime(0.0001,t+dur)}
+ return{s,g,t,dur}}
+// cut a playing sample off smoothly (the capsule roll ends when the tray's rim stops the shell)
+function fadeSample(h,sec=0.15){if(!h)return;const a=audio();if(!a)return;const t=a.currentTime;
+ try{h.g.gain.cancelScheduledValues(t);h.g.gain.setValueAtTime(h.g.gain.value,t);h.g.gain.linearRampToValueAtTime(0.0001,t+sec);h.s.stop(t+sec+0.02)}catch(e){}}
+// Machine sounds (his pick 2026-12-03, listened to as candidates c3 and s1). Both follow the animation, not the other way:
+// the crank runs from the first frame of the knob turn to the frame the wheel settles (T_CRANK = TURN_END), and the roll
+// starts with the first rolling step and is cut when the rim stops the shell.
+const T_CRANK=.66;
+let crankSnd=null,rollSnd=null;
+function crankSound(){if(crankSnd){try{crankSnd.s.stop()}catch(e){}crankSnd=null}   // a new turn silences the one it interrupts
+ crankSnd=sample('crank1-cut',1,1,null,{dur:T_CRANK,fade:.09})}
+function rollSound(){fadeSample(rollSnd,.06);rollSnd=sample('capsule-roll1-cut',1,1,null)}  // gain 1: the cut file is already levelled (it used to need 1.3)
+function rollSoundStop(){fadeSample(rollSnd,.15);rollSnd=null}
+const either=(x,y)=>Math.random()<0.5?x:y;
+let hum=null;function humSet(speed){return;  // synthesized spinner hum is off too
+ const a=audio();if(!hum){const o=a.createOscillator(),g=a.createGain(),f=a.createBiquadFilter();o.type='sawtooth';f.type='lowpass';f.frequency.value=300;g.gain.value=0;o.connect(f).connect(g).connect(a.destination);o.start();hum={o,g}}
+ hum.o.frequency.setTargetAtTime(40+speed*3.2,a.currentTime,0.05);hum.g.gain.setTargetAtTime(Math.min(0.06,speed*0.0016),a.currentTime,0.08)}
+let userTapped=false;
+// One place for vibration, so every hit gives the same short tick. A phone browser has navigator.vibrate(ms). Inside the
+// real card there is no navigator.vibrate at all (工坊手感测试/报告.md: 预览端 "navigator 不存在"), only tt.vibrateShort /
+// tt.vibrateLong, which take no duration — so a host that provides them is wired up here as well (review #7).
+function haptic(ms=15){if(!userTapped)return;try{const tt=window.tt;
+ if(tt&&typeof tt.vibrateShort==='function'){if(ms>80){tt.vibrateLong&&tt.vibrateLong()}else tt.vibrateShort();return}
+ if(navigator.vibrate)navigator.vibrate(ms)}catch(e){}}
+
+// ---------- feedback layers ----------
+let hitstopUntil=0,flash=0,squash=0,shake=0;
+function hit({stop=40,squashAmt=0.05,shakeAmt=0.02}){hitstopUntil=performance.now()+stop;squash=squashAmt;shake=shakeAmt}  // no emissive flash, no sparks: the item flashed white at every landing (his call 2026-11-21)
+
+// ---------- item interaction ----------
+const holder=new THREE.Group();scene.add(holder);let item=null,itemKey=null,P=null,itemMats=[];
+let side=-1,from=-1,t0p=-9,DUR=0.26,landed=true,segIdx=0,detPos=0,detDir=1,coinA=0,coinGoal=0,speed=0,armOpen=false,prongT=-9,interactions=0;
+function snapEase(u){return u>=1?1:u<0.55?0.35*(u/0.55)**2:0.35+0.65*Math.pow((u-0.55)/0.45,0.6)}
+function interact(dir){if(!item||!P)return;const k=itemKey,v=ITEMS[k];if(!v)return;interactions++;patTick();
+ if(v.kit){const need=itemSndKeys(k);if(need.length)loadSamples(need);stopItemSnds(.1);P.rig.push(dir);hint.textContent='';return}  // the new push fades the last one's clip instead of stacking (review #8); rig.start resets pushSnd for the new push (review #9)
+ if(k==='magnet'||k==='fork'){const to=dir??-side;if(to===side)return;from=curPush();side=to;t0p=performance.now()/1000;landed=false;DUR=0.26}
+ if(k==='detent'){// one push = one segment: 0 -> 1 -> 2 -> 3 (end), then back; a swipe picks the direction, a tap keeps going and turns at the ends
+  let d=dir??detDir;if(detPos+d>3||detPos+d<0)d=-d;detDir=d;from=detPos;detPos+=d;side=detPos;t0p=performance.now()/1000;landed=false;DUR=0.2}
+ if(k==='coin'){coinGoal+=(dir??1)*Math.PI/3;t0p=performance.now()/1000;landed=false;DUR=0.16}
+ if(k==='spinner'||k==='armour'){speed=Math.min(70,speed+16);SND.flick();haptic(10);hit({stop:20,flashAmt:0.15,squashAmt:0.02,shakeAmt:0.01,sparks:0})}
+ hint.textContent=k==='spinner'||k==='armour'?(k==='armour'&&!armOpen?'再快一点，甲会张开':'继续拨'):k==='detent'?(detPos===3?'推到头了，再推往回走':`第 ${detPos} 段`):`第 ${interactions} 下`}
+function curPush(){const u=Math.min(1,(performance.now()/1000-t0p)/DUR);return from+(side-from)*snapEase(u)}
+// kit items: the rig says when the mechanism makes a sound; map each moment to a recorded sample + vibration + hit.
+// Every clip played for an item is tracked, so the next push (or leaving the item) fades what is still sounding instead
+// of stacking a new source on top of it (review #8).
+let lastSlide=0,pushSnd=false,itemSnds=[];
+function itemSample(k,rate,gain,fallback,o){const h=sample(k,(rate||1)*(1+.03*patStage(itemKey)),gain,fallback,o);if(h){if(itemSnds.length>16)fadeSample(itemSnds.shift(),.05);itemSnds.push(h)}return h}
+function stopItemSnds(sec=0.12){if(!itemSnds.length)return;itemSnds.forEach(h=>fadeSample(h,sec));itemSnds=[]}
+function onKit(type,s,info){const v=ITEMS[itemKey],col=HIT_COL;
+ // ratchet free way: a soft smooth turning sound, at most every 0.3 s while the finger keeps turning (Freesound 869161, CC0)
+ if(type==='land'){haptic(15);squash=.015;return}
+ if(type==='jackpot'){haptic(400);hit({stop:90,shakeAmt:.05});return}  // three dice on the same face: the long buzz  // the dial plays its own click, timed by the wheel's speed (WHEEL_SND)
+ if(type==='slide'){const t=performance.now();if(v.sndSlide&&t-lastSlide>300){lastSlide=t;itemSample(v.sndSlide[Math.random()*v.sndSlide.length|0],0.9+.2*(s??1),s??1)}return}  // s = how fast it spins: louder and a touch higher when faster
+ if(v.snd&&type==='ding')return;  // endless also emits a ding: one clip per push
+ if(v.snd&&v.sndOut&&info.fwd===false){
+  if(info.__snd!==undefined?info.__snd:pushSnd){haptic(15);squash=.02;return}  // the clip holds both knocks; the return hit gets its buzz anyway (review #9b)
+  // no outward knock sounded yet (this push was cut short): the owed clip plays on the return instead (review #9c)
+ }
+ if(v.snd){const L=(type==='clack'&&v.snd2)?v.snd2:v.snd;pushSnd=true;itemSample(L[Math.random()*L.length|0],0.96+Math.random()*.08,type==='clack'?.6:1);haptic(15);squash=.02;return}
+ if(v.sid==='tele'&&(type==='snap'||type==='clack')){const n=Math.min(3,Math.max(1,info.fwd?info.stop:info.stop+1));
+  itemSample('seg'+n,info.fwd?1:0.97,1,SND.tick);haptic(type==='clack'?15:12);squash=0.03;if(type==='clack')hit({stop:40,shakeAmt:0.02,sparks:6,color:col})}
+ if(v.sid==='rebound'&&type==='detach'){itemSample('star-open1',1,1,SND.clack);haptic(12);return}  // magnet lets go under the finger
+ if(v.sid==='rebound'&&type==='snap'){itemSample('star-open2',1,1,SND.clack);haptic(15);hit({stop:50,shakeAmt:0.03,sparks:8,color:col});return}  // plate hits its stop
+ if(v.sid==='rebound'&&type==='clack'){itemSample(info.fwd?either('star-open1','star-open2'):either('star-close1','star-close2'),1,1,SND.clack);haptic(15);hit({stop:50,shakeAmt:0.03,sparks:8,color:col})}
+ if(v.sid==='endless'&&type==='snap'){itemSample('matrix1',0.96+Math.random()*0.08,1,SND.clack);haptic(15);hit({stop:40,shakeAmt:0.02,sparks:6,color:col})}
+ // bead track: no recording he approved yet (H1 rejected), so a sped-up quiet segment click stands in for each bead tick
+ if(v.sid==='track'&&v.tickSnd){const L=v.tickSnd;itemSample(L[Math.random()*L.length|0],0.95+Math.random()*.1,type==='clack'?1:.9);  // the end stop: the same tick, louder
+  haptic(type==='clack'?15:6);squash=type==='clack'?.02:.012;return}
+ if(v.sid==='track'){if(type==='tick'){itemSample('seg1',1.7,0.25);haptic(6);squash=0.012}if(type==='clack'){itemSample('seg3',1.1,0.8,SND.clack);haptic(15);hit({stop:40,shakeAmt:0.02,sparks:6,color:col})}}}
+function updateItem(now,dt){if(!P)return;const k=itemKey,t=now/1000,u=Math.min(1,(t-t0p)/DUR);
+ if(ITEMS[k].kit){P.rig.update(onKit);return}
+ if(k==='magnet'||k==='fork'){const x=from+(side-from)*snapEase(u);P.top.position.x=x*P.travel;
+  P.beads.forEach((b,i)=>b.position.x=[0.75,1.45][i]-(side-from)*0.1*Math.sin(u*Math.PI));
+  if(u>=1&&!landed){landed=true;
+   if(k==='magnet'){sample(side===1?either('star-open1','star-open2'):either('star-close1','star-close2'),1,1,SND.clack);haptic(30);hit({stop:50,shakeAmt:0.03,sparks:8})}
+   else if(k==='fork'&&side===1){SND.ding(1760);haptic(35);prongT=t;hit({stop:120,flashAmt:0.6,shakeAmt:0.03,sparks:22,color:'#ffe6a0'})}
+   else{sample('matrix1',0.96+Math.random()*0.08,1,SND.clack);haptic(30);hit({stop:50,shakeAmt:0.03,sparks:8})}}
+  if(k==='fork'){const e=t-prongT,amp=e<2?0.06*Math.exp(-e*2.2)*Math.sin(e*90):0;P.prongs.forEach((p,i)=>p.rotation.x=(i?1:-1)*amp)}}
+ if(k==='detent'){const p=from+(side-from)*snapEase(u);P.top.position.x=(-1+2*p/3)*P.travel;
+  P.beads[0].position.y=0.45+0.04*Math.sin(u*Math.PI);
+  if(u>=1&&!landed){landed=true;const fwd=side>from,n=fwd?side:from;   // the segment being crossed: 1, 2 or 3
+   sample('seg'+n,fwd?1:0.97,1,SND.tick);haptic(n===3?28:14);squash=0.03;
+   if(side===3||side===0)hit({stop:40,shakeAmt:0.02,sparks:6,color:'#c792ff'})}}
+ if(k==='coin'){const start=coinA;const a=start+(coinGoal-start)*snapEase(u);P.top.rotation.y=a;if(u>=1&&!landed){landed=true;coinA=coinGoal;SND.pa();haptic(22);hit({stop:40,shakeAmt:0.025,sparks:6})}}
+ if(k==='spinner'||k==='armour'){speed=Math.max(0,speed*Math.exp(-0.18*dt)-0.6*dt);P.rot.rotation.y-=speed*dt;humSet(speed);
+  if(k==='armour'){const want=speed>34;if(want!==armOpen){armOpen=want;if(want){SND.ding(2350);haptic([10,30,20]);hit({stop:90,flashAmt:0.7,shakeAmt:0.03,sparks:30,color:'#f4d35e'});hint.textContent='甲张开了'}else{SND.clack();haptic(20)}}
+   const o=Q.has('open')?+Q.get('open'):Math.min(1,Math.max(0,(speed-22)/14));P.petals.forEach(p=>{p.userData.o=(p.userData.o||0)+(o-(p.userData.o||0))*0.12;const q=p.userData.o;p.position.copy(p.userData.base).addScaledVector(p.userData.dir,q*0.62).setY(0.6+q*0.12);p.quaternion.setFromAxisAngle(p.userData.axis,q*0.35)})}}}
+
+// ---------- state machine ----------
+let st='machine',turns=0,turnsTarget=3,knobTarget=0,t0=0;
+// First open (his call 2026-12-02, input changed 2026-12-03): the machine turns once and hands over track-1, so nobody
+// has to turn it three times; the turn now starts on the first tap. A tap during it jumps straight to the item, and a
+// model that is not ready within AUTO_BUDGET is skipped too.
+let autoRun=false,autoFast=false,autoKey=null;
+// machine turn (his call 2026-11-25): a tap spins the round knob on top one full turn and the side wheel follows one notch
+// (120 degrees, overshoot into the detent); a tap during a turn starts the next one from where the parts are.
+// After the turn the capsule rolls down the chute inside the outlet and is stopped by the tray's front rim at the mouth,
+// bounces back a little and stays there; then it flies at the lens, growing and turning once, and the shell opens at the middle of the screen
+// (his call 2026-12-03: the 2026-12-02 "camera moves in, no flying out" is dropped, the 12-02 pass-out flight is back).
+let turnT=9,wheelFrom=0,wheelBase=0,knobFrom=0,knobBase=0,ph=0;
+let rollA=0,chS=0,chV=0,chHits=0;const capAxis=new THREE.Vector3(1,0,0);
+const itemPose={cam:new THREE.Vector3(),look:new THREE.Vector3()};
+// capsule exit (his call 2026-12-03, second pass): the shell rolls down a dark chute from inside the machine, is stopped
+// by the tray's front rim at the mouth and rocks back a little before it stays; then it flies at the lens and the shell
+// opens at the middle of the screen. No hand-made curve: gravity on the slope, spin = distance / radius, a restitution
+// bounce off the rim. The flight is the one from before 2026-12-02 (bd13139 dropped it): the camera holds still, the shell flies
+// toward it, turns once and stops D in front of the lens sized to match the item view, so the cut to that view shows no
+// jump; the machine fades out behind it.
+const T_KNOB=.5,T_WHEEL0=.12,T_WHEEL=.5,TURN_END=T_WHEEL0+T_WHEEL,T_WAIT=.55,T_SETTLE=.12,T_FLY=.8,T_AUTOOPEN=.25;
+// rolling down the chute: gravity along the slope, a restitution bounce off the rim, settle when it is small
+const CH_G=9.8,CH_K=.8,CH_E=.34,CH_VMIN=.30/MS;   // g in world units, speed factor, restitution, settle speed
+const flFrom=new THREE.Vector3(),flTo=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
+const qFront=new THREE.Quaternion(),qSpin=new THREE.Quaternion(),QID=new THREE.Quaternion();let flS=1,capS0=.3;
+const CAP_AT=new THREE.Vector3(0,0.45,0.9);  // where the capsule sits in front of the camera (same as before)
+// The shell opens a little larger than the item-camera framing would have it (his call 2026-12-03: it must look
+// bigger at the middle of the screen than it did in the tray); the halves separate by the same factor.
+const CAP_OPEN_S=1.15;
+const backOut=u=>{const k=1.6;u-=1;return u*u*((k+1)*u+k)+1},inOut=u=>u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2,cl01=u=>Math.min(1,Math.max(0,u));
+const target=new THREE.Vector3(0,1.3,0),camGoal=new THREE.Vector3(0,1.55,5.6),lookGoal=new THREE.Vector3(0,1.3,0);
+// The machine shot fits the frame at any aspect: a fixed 5.6 cropped the machine on both sides on a tall phone, and the
+// first screen is now a still picture of it (his real-phone test 2026-12-03). Same direction and aim, only the distance.
+function homeCam(){const t=Math.tan(THREE.MathUtils.degToRad(cam.fov/2)),d=Math.max(5.6,1.35/(t*cam.aspect)*1.05);
+ camGoal.set(0,1.55,d);lookGoal.set(0,1.3,0)}
+// adjustable view (production aid, his call 2026-11-21): buttons on the right, or two fingers (pinch = zoom, drag = turn/tilt).
+// One finger stays for playing. Once the view is touched the idle sway stops so the chosen angle holds; kept across items.
+const PLAY={yaw:0,pitch:.5,zoom:.65},PLAY_YAW=Math.PI/2;const VIEW={...PLAY,touched:false};
+// Per-item view (2026-12-03): an item may carry view:{yaw,pitch,zoom,look,hyaw} in ITEMS, set from the angles he tuned by
+// hand; the item view then starts from it. No view field = playYaw/play look, i.e. exactly what the page did before.
+let holdYaw=PLAY_YAW,lookSet=null;
+// play view (his rule 2026-11-21): the view follows how a real hand holds and plays the item. Push cards stand upright with the
+// push direction straight up the screen, so the thumb slides up to push out and down to pull back; seen from above, close.
+function viewNudge(dy=0,dp=0,dz=1){VIEW.yaw+=dy;VIEW.pitch=Math.min(1.1,Math.max(-.9,VIEW.pitch+dp));VIEW.zoom=Math.min(2.5,Math.max(.4,VIEW.zoom*dz));VIEW.touched=true}
+// camera pose for a view at a given aspect (no side effects, so the tuning mode can also pose it for the card slots).
+// Reuses two vectors: itemCam asks for this every frame while an item is on screen (review P3).
+const _vDir=new THREE.Vector3(),_vLook=new THREE.Vector3();
+function viewFrame(v,aspect){
+ const wide=itemKey&&['ring','coin','dial','spin'].includes(ITEMS[itemKey]?.sid);
+ const hf=2*Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov/2))*aspect);const need=Math.max(wide?4.0:1.9,1.25/aspect*0.9);
+ const vf=2*Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov/2))),needH=Math.max(wide?4.0:1.8,item?item.userData.size*.9:2.2);
+ const zoom=wide?Math.max(1,v.zoom):v.zoom;
+ const d=Math.max((need/2)/Math.tan(hf/2),(needH/2)/Math.tan(vf/2),3.2)*zoom;const pt=Math.min(1.45,Math.max(.05,Math.atan2(.62,.79)+v.pitch));
+ const dir=_vDir.set(Math.sin(v.yaw)*Math.cos(pt),Math.sin(pt),Math.cos(v.yaw)*Math.cos(pt));
+ const look=lookSet?_vLook.fromArray(lookSet):_vLook.set(0,wide?.6:.35,0.9);
+ return {look,dir,d}}
+function itemCam(){const f=viewFrame(VIEW,cam.aspect);lookGoal.copy(f.look);camGoal.copy(f.look).addScaledVector(f.dir,f.d)}
+function applyItemView(){const v=itemKey&&ITEMS[itemKey].view;
+ if(v){VIEW.yaw=v.yaw??PLAY.yaw;VIEW.pitch=v.pitch??PLAY.pitch;VIEW.zoom=v.zoom??PLAY.zoom;VIEW.touched=true;
+  holdYaw=v.hyaw??PLAY_YAW;lookSet=Array.isArray(v.look)&&v.look.length===3?v.look:null}
+ else{holdYaw=PLAY_YAW;lookSet=null}}
+const MODES=[['x','横推'],['z','竖推'],['r','转']],modeBtn=$('mode');
+function syncMode(){$('view').style.display=st==='item'?'flex':'none';modeBtn.style.display='none'}  // the mode button is unused since the endless card went tap-only
+$('view').addEventListener('pointerdown',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;const k=b.dataset.v,A=Math.PI/8;
+ if(k==='0'){Object.assign(VIEW,PLAY);VIEW.touched=false}else viewNudge(k==='l'?-A:k==='r'?A:0,k==='u'?.18:k==='d'?-.18:0,k==='i'?.8:k==='o'?1.25:1)});
+modeBtn.addEventListener('pointerdown',e=>{e.stopPropagation();if(!P||!P.rig.setMode)return;const k=MODES.findIndex(q=>q[0]===P.rig.mode);P.rig.setMode(MODES[(k+1)%3][0]);syncMode();hint.textContent='点一下，'+modeBtn.textContent.replace(' ⇄','')});
+function reset(){st='machine';patUI(null);patAnim=null;modeBtn.style.display='none';$('view').style.display='none';turns=0;autoFast=false;machine.visible=true;machineFade(1);setSign('p1');capsule.visible=false;
+ drawWait=false;  // a pending first-draw poll must not fire over whatever comes next (review #4)
+ if(P&&P.rig&&P.rig.stop)P.rig.stop();  // the wheel's voice chain lives inside its rig and dies with the item otherwise (review #8)
+ stopItemSnds(.12);rollSoundStop();if(crankSnd){try{crankSnd.s.stop()}catch(e){}crankSnd=null}
+ holder.children.slice().forEach(disposeTree);holder.clear();P=null;item=null;rim.intensity=0;homeCam();  // built geometry/materials leave with the item (review #11)
+ speed=0;humSet(0);hint.classList.remove('invite');hint.textContent='点一下，拧它';tag.innerHTML='';again.style.display='none';
+ cancelPress();downKey=null;  // a finger still down on the old item must not push the next one on release (review #13)
+}
+function startCapsule(force){const forced=force||autoKey;autoKey=null;itemKey=forced||resolveKey(Q.get('item')||'')||resolveKey(location.hash.slice(1))||pick();lastPick=itemKey;applyItemView();  // #tele-1 / #rebound-2 etc. force the prize (artifact links keep only the hash)
+ const need=itemSndKeys(itemKey);if(need.length)loadSamples(need);
+ makeCapsule(CAP_COL);capsule.visible=true;capsule.scale.setScalar(CAP_D*MS/2/0.3);capsule.rotation.set(0,0,0);
+ capAxis.set(1,0,0).applyQuaternion(gm.quaternion).normalize();rollA=0;chS=0;chV=0;chHits=0;
+ capsule.position.copy(capWorld(CH.x,CH.y(CH.z0),CH.z0));   // at rest on the top of the chute, still inside the machine
+ st='roll';ph=0;setSign('main');hint.textContent='';
+ // the shell is about to roll down the chute: only when the machine is the one on screen (a jump from the collection or
+ // ?state=item opens the shell in the same tick and never shows the roll)
+ if(machine.visible&&!fromDex)rollSound()}
+const _capW=new THREE.Vector3();
+const capWorld=(x,y,z)=>_capW.set(x,y,z).applyMatrix4(gm.matrixWorld);  // reused: the roll asks for this every frame (review P3)
+// Sphere vs the machine's side panel: the capsule must not sink into the tray rim or the outlet wall. 14 rays from the
+// ball centre; any surface closer than the ball radius pushes the ball out along that ray (his call 2026-12-02: models may
+// touch, not pass through). Only runs while the ball is at the machine, so it costs nothing during play.
+const CAP_RW=CAP_D*MS/2,capRC=new THREE.Raycaster(),capHits=[],capDirs=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],
+ [1,1,1],[1,1,-1],[1,-1,1],[1,-1,-1],[-1,1,1],[-1,1,-1],[-1,-1,1],[-1,-1,-1]].map(a=>new THREE.Vector3(...a).normalize());
+capRC.far=CAP_RW;
+function capResolve(){const m=GM.part.Side_Low;if(!m)return;
+ for(const d of capDirs){capRC.set(capsule.position,d);capHits.length=0;capRC.intersectObject(m,false,capHits);
+  if(capHits.length)capsule.position.addScaledVector(d,-(CAP_RW-capHits[0].distance))}}
+function capRoll(d){rollA+=d/CAP_R;capsule.quaternion.setFromAxisAngle(capAxis,rollA)}   // spin = distance / radius, always
+function buildItem(){const v=ITEMS[itemKey];
+ const color=DOPAMINE[Math.random()*DOPAMINE.length|0];item=v.build(color);P=item.userData.parts;
+ const s=1.65/item.userData.size;item.scale.setScalar(s);holder.add(item);holder.position.set(0,0.25,0.9);holder.scale.setScalar(0.01);
+ itemMats=[];item.traverse(o=>{if(o.isMesh&&o.material.emissive&&o.material.emissive.getHex()===0)itemMats.push(o.material)});
+ applyPatina(item,patStage(itemKey)/(PAT_STEPS.length-1))}
+function openCapsule(){st='open';t0=performance.now();capsule.scale.setScalar(CAP_OPEN_S);capsule.rotation.set(0,0,0);SND.open();haptic(30);const v=ITEMS[itemKey];
+ if(!item)buildItem();  // built just before the camera moved in, so the item camera already used the real size
+ side=-1;from=-1;t0p=-9;landed=true;segIdx=0;detPos=0;detDir=1;if(itemKey==='detent'){side=from=0}coinA=coinGoal=0;speed=0;armOpen=false;interactions=0;
+ rim.color.set(HIT_COL);burst(new THREE.Vector3(0,0.5,0.9),24,2.0,HIT_COL);tag.innerHTML=''}
+let fromDex=false;  // opened from the collection to try it: does not count as drawn
+function reveal(){st='item';capsule.visible=false;const v=ITEMS[itemKey];
+ if(!fromDex){counts[itemKey]=(counts[itemKey]||0)+1;owned.add(itemKey);saveDex()}  // the dex only remembers which ones were opened
+ fromDex=false;autoRun=false;autoFast=false;autoKey=null;const spin=itemKey==='spinner'||itemKey==='armour';hint.textContent=v.hint||(v.sid==='endless'?'点一下，换一种推法':spin?'点一下，拨它转':'点一下，推它');
+ const mech=(v.cat||'').split(' · ').slice(1).join(' · ')||(v.cat||'EDC');
+ tag.innerHTML=`<b style="color:#1d2129">${v.name}</b> · ${mech}`;patUI(itemKey);syncMode();again.style.display='block';rim.intensity=0.3}
+
+// Hand-feel card (his call 2026-12-01): the first screen is an object you can touch, not a gacha machine.
+// The machine stays only for the transition to the next object.
+function showItem(key){turnsTarget=3;reset();autoRun=false;autoFast=false;autoKey=null;machine.visible=false;itemKey=key;lastPick=key;startCapsule(key);capsule.visible=false;itemCam();cam.position.copy(camGoal);target.copy(lookGoal);openCapsule();t0=-1e9;}
+// First screen (his real-phone test 2026-12-03): in the feed the card takes no input until it is tapped once, so the
+// card opens on a still machine with a short invitation, and that first tap is what starts the draw: one turn of the
+// wheel, the shell rolls out, stops in the tray, flies to the centre and opens.
+let invited=true,drawWait=false,drawAt=0;
+const AUTO_BUDGET=2000;  // a model still not ready after this long is skipped and the item opens directly
+function firstScreen(){homeCam();cam.position.copy(camGoal);hint.textContent='点一下试玩';hint.classList.add('invite');setSign('p1')}
+function drawOnTap(){if(GM.failed){showItem('track-1');return}  // no machine model: hand out the item without it (review #12)
+ if(GM.wheel&&GM.knob)beginDraw();else{drawWait=true;drawAt=performance.now();requestAnimationFrame(pollDraw)}}
+// The poll only ever acts on the still first screen: once the dex is open or another item is on screen, the wait is
+// dropped instead of firing over it (review #4).
+const stillMachine=()=>st==='machine'&&!item&&!dexPanel.classList.contains('on');
+function pollDraw(){if(!drawWait)return;
+ if(!stillMachine()){drawWait=false;return}
+ if(GM.wheel&&GM.knob){drawWait=false;beginDraw()}
+ else if(GM.failed||performance.now()-drawAt>AUTO_BUDGET){drawWait=false;showItem('track-1')}  // the model never came: show the item without the machine
+ else requestAnimationFrame(pollDraw)}
+function beginDraw(){autoRun=true;autoFast=true;autoKey=(Q.get('draw')&&resolveKey(Q.get('draw')))||'track-1';  // ?draw=<key>: test/video only, picks what the first draw hands out
+ turnsTarget=1;turns=1;turnT=0;
+ wheelFrom=GM.wheel.rotation.x;wheelBase-=Math.PI*2/3;knobFrom=GM.knob.rotation[GM.knobAxis];knobBase-=Math.PI*2;
+ hint.textContent='';hint.classList.remove('invite');crankSound();haptic(15)}
+function skipAuto(){if(!autoRun)return;autoRun=false;autoFast=false;autoKey=null;showItem('track-1')}
+
+// ---------- input: taps only ----------
+// A sideways drag in the card is taken by the feed's pager (right to left slides to the next card and snaps back, left to
+// right leaves the card), so nothing in the card is a drag. A press sinks the item for 50 ms as touch feedback and the
+// release pushes it once. The pointer is captured on press, so lifting the finger away from where it went down still
+// counts as that tap. A second tap during a push cuts it short and starts at once (start() in makeRig / animRig) rather
+// than queueing: fast tapping keeps moving and every landing sound still plays, where a queue would run behind the finger.
+let pressedAt=0,releasedAt=-9,pressed=false,downId=null,downKey=null;
+const T_DOWN=50,T_UP=90;  // ms to sink, ms to come back up
+const pressAmount=now=>pressed?Math.min(1,(now-pressedAt)/T_DOWN):Math.max(0,1-(now-releasedAt)/T_UP);
+const tapEl=$('tap');
+// Two fingers still cancel a press, but no move event is registered at all: the workshop card's lint forbids
+// pointermove (open-card/no-move-event), and the two-finger view it drove is in 效果库/双指调视角 (review #7).
+const PTR=new Map();let twoFinger=false;
+const cancelPress=()=>{pressed=false;releasedAt=performance.now();downId=null;downKey=null};
+tapEl.addEventListener('pointerdown',e=>{PTR.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(PTR.size===2&&st==='item'){twoFinger=true;cancelPress()}},true);
+const ptrUp=e=>{PTR.delete(e.pointerId);if(twoFinger&&PTR.size===0)setTimeout(()=>{twoFinger=false},0)};
+tapEl.addEventListener('pointerdown',e=>{userTapped=true;audio();loadSamples();
+ if(invited&&st==='machine'){invited=false;drawOnTap();return}
+ if(st==='item'){if(twoFinger||PTR.size>1||!P)return;try{tapEl.setPointerCapture(e.pointerId)}catch(_){}
+  downId=e.pointerId;downKey=itemKey;pressed=true;pressedAt=performance.now();return}
+ if(autoRun&&st!=='item'){skipAuto();return}  // the automatic turn is running: this tap opens the item instead of waiting
+ if(st==='machine'){if(!GM.wheel){drawOnTap();return}  // model not in yet (or gone): let the draw wait, or skip it (review #4/#12)
+  if(turns<turnsTarget){turns++;turnT=0;wheelFrom=GM.wheel.rotation.x;wheelBase-=Math.PI*2/3;knobFrom=GM.knob.rotation[GM.knobAxis];knobBase-=Math.PI*2;crankSound();haptic(15);hint.textContent=''}}
+ else if(st==='capsule')openCapsule()});
+tapEl.addEventListener('pointerup',e=>{ptrUp(e);if(downId!==e.pointerId)return;const k=downKey;downId=null;downKey=null;pressed=false;releasedAt=performance.now();
+ if(st==='item'&&k===itemKey)interact(undefined)},true);  // a finger that went down on another item must not push this one (review #13)
+tapEl.addEventListener('pointercancel',e=>{ptrUp(e);if(downId===e.pointerId)cancelPress()},true);
+again.addEventListener('pointerdown',e=>{e.stopPropagation();userTapped=true;turnsTarget=1;reset()});
+// ---------- collection: jump straight to any prize (skips machine and capsule) ----------
+const dexPanel=$('dexPanel'),dexGrid=$('dexGrid');
+// thumbnails: each item rendered once through the same pixel pass, cached as an image
+const thumbScene=new THREE.Scene();thumbScene.environment=scene.environment;
+thumbScene.add(new THREE.HemisphereLight('#ffffff','#b4b8c0',0.6));{const k2=new THREE.DirectionalLight('#fff8f0',1.3);k2.position.set(-3,6,4);thumbScene.add(k2);const f2=new THREE.DirectionalLight('#ffffff',0.7);f2.position.set(4,3,-4);thumbScene.add(f2)}
+const thumbCam=new THREE.PerspectiveCamera(30,1,0.1,60),THUMB={},TS=120;
+function makeThumb(k){const it=ITEMS[k].build(DOPAMINE[0]),g=new THREE.Group();it.scale.setScalar(1.35/it.userData.size);g.add(it);g.rotation.y=-0.5;thumbScene.add(g);
+ thumbCam.position.set(0,2.5,2.3);thumbCam.lookAt(0,0.02,0);renderFrame(thumbScene,thumbCam,TS,TS,2);
+ const dpr=renderer.getPixelRatio(),n=Math.round(TS*dpr),c=document.createElement('canvas');c.width=c.height=n;
+ c.getContext('2d').drawImage(renderer.domElement,0,renderer.domElement.height-n,n,n,0,0,n,n);thumbScene.remove(g);disposeTree(g);return c.toDataURL()}  // the thumbnail's own geometry/materials go too (review #11)
+// Paging (2026-12-03): 12 a page (4 x 3). 22 items on one screen squeezed every thumbnail into a 64 x 5 strip, and the
+// last row was cut at a 300-high slot, so the grid shows one page at a time and the pager is taps only (the host card
+// takes finger drags and scrolls, so no scrolling strip and no swipe). The page number is kept while an item is tried,
+// so coming back from an object lands on the page it was opened from.
+const DEX_PER=12;let dexPage=0;
+const dexFlat=()=>SERIES_KEYS.flatMap(g=>g.keys);
+const dexPageCount=()=>Math.max(1,Math.ceil(dexFlat().length/DEX_PER));
+// Thumb, name and the mechanism on one line, grouped by series (the existing SERIES order), no tier anywhere. Items that
+// were opened look normal; the rest are pale but still open when tapped (prototype testing).
+// Thumbnails are built per page, only when that page is shown: opening the dex used to model, render and read back all
+// 22 in one input callback (review #11). A GLB item skips its thumb until the model is in, then repaints.
+function ensureThumbs(){const all=dexFlat(),page=all.slice(dexPage*DEX_PER,dexPage*DEX_PER+DEX_PER);
+ for(const k of page){const f=ITEMS[k].glb;
+  if(f&&!GLBDATA[f]){loadGLB(f).then(()=>{delete THUMB[k];if(dexPanel.classList.contains('on'))dexPaint()}).catch(()=>{});continue}
+  if(!THUMB[k])THUMB[k]=makeThumb(k)}}
+function dexPaint(){ensureThumbs();const all=dexFlat(),n=dexPageCount();dexPage=Math.min(Math.max(0,dexPage),n-1);
+ dexGrid.innerHTML=all.slice(dexPage*DEX_PER,dexPage*DEX_PER+DEX_PER).map(k=>{const v=ITEMS[k],mech=(v.cat||'').split(' · ').slice(1).join(' · ')||SERIES[v.sid].name;
+  return `<button data-k="${k}" class="${owned.has(k)?'got':''}"><i class="th">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:""}</i>${patStage(k)?`<em class="pt">✦${PAT_NAME[patStage(k)]}</em>`:''}<b>${v.name}</b><span>${mech}</span></button>`}).join('');
+ $('dexPage').textContent=(dexPage+1)+'/'+n;
+ $('dexPrev').disabled=dexPage===0;$('dexNext').disabled=dexPage===n-1}
+function drawDex(){dexPaint()}
+$('dexPrev').addEventListener('click',e=>{e.stopPropagation();if(dexPage>0){dexPage--;dexPaint()}});
+$('dexNext').addEventListener('click',e=>{e.stopPropagation();if(dexPage<dexPageCount()-1){dexPage++;dexPaint()}});
+let dexSwiped=false;
+function jumpTo(k){dexPanel.classList.remove('on');reset();fromDex=true;startCapsule(k);machine.visible=false;itemCam();cam.position.copy(camGoal);target.copy(lookGoal);
+ capsule.position.set(0,0.45,0.9);openCapsule();t0=-1e9}
+const openDex=e=>{e.stopPropagation();drawWait=false;audio();loadSamples();drawDex();dexPanel.classList.add('on')};  // browsing cancels the pending first draw (review #4)
+$('dex').addEventListener('pointerdown',openDex);$('dex').addEventListener('keydown',e=>{if(e.key==='Enter')openDex(e)});
+dexPanel.addEventListener('pointerdown',e=>e.stopPropagation());
+dexGrid.addEventListener('click',e=>{if(dexSwiped){dexSwiped=false;return}const b=e.target.closest('button[data-k]');if(b)jumpTo(b.dataset.k)});
+$('dexClose').addEventListener('click',()=>{dexPanel.classList.remove('on')});
+
+// ---------- "realistic pixel" style (he chose it on 2026-11-20; ported from 外观骨架.html, see ../外观建模.md) ----------
+// Same 3D scene rendered at 1/PX resolution (2x supersampled), then upscaled with hard pixels: silhouette outline,
+// lit/shadowed front edges, brightness quantised to a few flat tones, cool shadows / warm lights, dithered floor shadow.
+// ?style=real (or #real) shows the realistic render for comparison; ?px=N changes the pixel size.
+const Q0=new URLSearchParams(location.search);const Q=Q0;
+const SNAP=Q.has('snap')?1:0;  // ?snap=1 puts the camera on its goal at once instead of easing in: checks that compare shots need the settled pose, and the easing is frame-rate dependent
+const HL_CAP=0.9;  // see the highlight cap in the pixel shader; ?hl=N overrides it for comparison
+let STYLE=(Q0.get('style')==='real'||location.hash==='#real')?'real':'pixel',PX=+(Q0.get('px')||4);
+// The pixel pass (and the dex thumbnails, which render through renderFrame) draws the scene into this target. A host that
+// cannot render into a half-float colour attachment hands back black there, so the card went flat behind the backdrop
+// even after the env map fell back (review #3, second pass). Probe the extensions and a real framebuffer; drop to 8-bit
+// colour when half-float is unavailable. ?style=real renders straight to the canvas and is unaffected.
+function halfFloatTargetOK(){const gl=renderer.getContext();
+ try{
+  if(!(gl.getExtension('EXT_color_buffer_half_float')||gl.getExtension('EXT_color_buffer_float')))return false;
+  const t=new THREE.WebGLRenderTarget(2,2,{type:THREE.HalfFloatType,depthBuffer:false});
+  renderer.setRenderTarget(t);const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+  renderer.setRenderTarget(null);t.dispose();return ok;
+ }catch(e){return false}}
+const rt=new THREE.WebGLRenderTarget(4,4,{type:halfFloatTargetOK()?THREE.HalfFloatType:THREE.UnsignedByteType,depthBuffer:true,depthTexture:new THREE.DepthTexture(4,4)});
+rt.texture.minFilter=rt.texture.magFilter=THREE.NearestFilter;rt.texture.generateMipmaps=false;
+const pxMat=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,
+ uniforms:{tColor:{value:rt.texture},tDepth:{value:rt.depthTexture},res:{value:new THREE.Vector2(4,4)},near:{value:.1},far:{value:80},levels:{value:Q.has('levels')?+Q.get('levels'):6},edge:{value:.025},dith:{value:Q.has('dith')?+Q.get('dith'):0},hl:{value:Q.has('hl')?+Q.get('hl'):HL_CAP}},
+ vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+ fragmentShader:`uniform sampler2D tColor,tDepth;uniform vec2 res;uniform float near,far,levels,edge,dith,hl;varying vec2 vUv;
+ float lin(float d){float z=d*2.-1.;return 2.*near*far/(far+near-z*(far-near));}
+ float bayer(vec2 p){int x=int(mod(p.x,4.)),y=int(mod(p.y,4.));const float m[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);return m[x+y*4]/16.-.47;}
+ float dep(vec2 o){return texture2D(tDepth,vUv+o/res).r;}
+ void main(){vec2 h=.25/res;// the target is rendered at 2x: average the 2x2 block so fine texture does not turn into speckle
+  vec4 c=(texture2D(tColor,vUv+vec2(-h.x,-h.y))+texture2D(tColor,vUv+vec2(h.x,-h.y))+texture2D(tColor,vUv+vec2(-h.x,h.y))+texture2D(tColor,vUv+h))*.25;float d0=dep(vec2(0));vec2 ap=floor(vUv*res);float b=bayer(ap);
+  if(d0>.99999){// no geometry here: the floor shadow, drawn as a dither pattern instead of a blend
+   vec3 bc=c.rgb/max(c.a,.02);
+   if(c.a>.2&&dot(bc,vec3(.299,.587,.114))>.35){gl_FragColor=vec4(bc,1.);  // a spark in front of the empty backdrop is a light, not
+    #include <tonemapping_fragment>                                          // a shadow: the dither below painted every bright particle dark grey
+    #include <colorspace_fragment>
+    return;}
+   float a=c.a;if(a>.32){gl_FragColor=vec4(.10,.11,.15,.22);return;}if(a>.2&&mod(ap.x+ap.y,2.)<1.){gl_FragColor=vec4(.10,.11,.15,.22);return;}gl_FragColor=vec4(0.);return;}
+  float dl=dep(vec2(-1,0)),dr=dep(vec2(1,0)),du=dep(vec2(0,1)),dd=dep(vec2(0,-1));
+  bool sil=max(max(dl,dr),max(du,dd))>.99999;
+  // glass: a see-through pixel over the empty backdrop keeps alpha < 1 (colour is premultiplied by the blend)
+  bool glass=c.a<.95;vec3 base=glass?c.rgb/max(c.a,.02):c.rgb;
+  // highlight cap (his note 2026-11-26: seen from above, flat faces mirror the overhead softbox and go white, losing their
+  // colour): scale the linear colour down so its brightest channel stays under hl; hue survives, the face keeps its tint
+  {float mx=max(base.r,max(base.g,base.b));if(!glass&&mx>hl)base*=hl/mx;}
+  float z=lin(d0),gU=lin(du)-z,gL=lin(dl)-z,gD=lin(dd)-z,gR=lin(dr)-z;
+  gl_FragColor=vec4(base,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  vec3 o=gl_FragColor.rgb;
+  // edges, light from the upper left: outer outline dark (light for glass); a front edge facing the light gets a
+  // highlight pixel, one facing away gets a dark pixel; the pixel just past a ledge is shaded a little
+  if(sil)o=glass?mix(o,vec3(1.),.6):o*.32;
+  else if(max(gU,gL)>edge)o=min(o*1.18+.03,vec3(.97));
+  else if(max(gD,gR)>edge)o=o*.6;
+  else if(min(gU,gL)<-edge)o=o*.82;
+  // quantise brightness only (hue stays): each material gets a few flat tone steps
+  float L=max(dot(o,vec3(.299,.587,.114)),1e-4),Lq=floor(L*levels+b*dith+.5)/levels;o=o*(max(Lq,.5/levels)/L);
+  // hue shift by tone: shadows lean cool, lights lean warm (keeps flat steps from looking grey and dead)
+  if(!glass)o*=mix(vec3(.88,.92,1.14),vec3(1.02,1.0,.96),smoothstep(.15,.85,Lq));
+  gl_FragColor=vec4(clamp(o,0.,1.),glass&&!sil?(c.a>.6?.9:.62):1.);}`});
+const pxScene=new THREE.Scene(),pxCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);pxScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),pxMat));
+function renderFrame(sc=scene,c=cam,vw=innerWidth,vh=innerHeight,px=PX){renderer.setViewport(0,0,vw,vh);
+ if(STYLE!=='pixel'){renderer.render(sc,c);return}
+ const w=Math.max(8,Math.round(vw/px)),h=Math.max(8,Math.round(vh/px));if(rt.width!==2*w||rt.height!==2*h)rt.setSize(2*w,2*h);
+ renderer.setRenderTarget(rt);renderer.clear();renderer.render(sc,c);renderer.setRenderTarget(null);
+ pxMat.uniforms.res.value.set(w,h);pxMat.uniforms.near.value=c.near;pxMat.uniforms.far.value=c.far;renderer.render(pxScene,pxCam)}
+let last=performance.now();cam.position.copy(camGoal);target.copy(lookGoal);
+function animate(now){const dt=Math.min(0.05,(now-last)/1000);last=now;patStep(now);const frozen=now<hitstopUntil;
+ if(GM.wheel&&turnT<TURN_END){turnT+=dt;
+  GM.knob.rotation[GM.knobAxis]=knobFrom+(knobBase-knobFrom)*inOut(cl01(turnT/T_KNOB));
+  const w=cl01((turnT-T_WHEEL0)/T_WHEEL);GM.wheel.rotation.x=wheelFrom+(wheelBase-wheelFrom)*backOut(w);
+  GM.drum.rotation.x=Math.sin(w*Math.PI*2)*(1-w)*0.07;  // the drum is an open shell: it only rocks
+  if(turnT>=TURN_END&&turns>=turnsTarget&&st==='machine'){st='wait';ph=0;const o=outletWorld(OUT.zLip);lookGoal.copy(o);camGoal.copy(o).add(new THREE.Vector3(-0.8,0.5,2.0))}}  // camera moves in on the outlet, wide enough to watch the shell roll out and stop in the tray
+ ph+=dt;
+ if(st==='wait'&&ph>T_WAIT*(autoFast?.2:1))startCapsule();
+ const SPD=autoFast?.8:1;
+ if(st==='roll'){const d=dt/SPD,a=CH_G*Math.sin(CH.rad)*CH_K/MS;   // one step of gravity on the slope, no hand-made keys
+  chV+=a*d;let ds=chV*d,settled=false;
+  if(chS+ds>=CH.len){   // the rim blocks it: the shell stops dead, then comes back at a fraction of the speed
+   ds=CH.len-chS;chV=-chV*CH_E;chHits++;
+   if(userTapped)sample('dial2',[1.16,1.04,.95][Math.min(2,chHits-1)],[1.25,.75,.45][Math.min(2,chHits-1)]);
+   if(chHits===1){rollSoundStop();haptic(18)}   // the roll ends with the shell: the click that follows is the rim hit itself
+   settled=Math.abs(chV)<CH_VMIN}   // too slow to come back out: it stays against the rim
+  else if(chS+ds<0){ds=-chS;chV=Math.abs(chV)*CH_E}   // safety: never leaves the top of the chute
+  chS+=ds;capRoll(ds);                           // the spin follows the distance actually travelled, back and forth
+  const z=CH.z0+chS*CH.cos;
+  capsule.position.copy(capWorld(CH.x,CH.y(z),z));capResolve();
+  if(settled){st='settle';ph=0;buildItem()}}
+  // built here so the close-up camera uses the item's real size
+ if(st==='settle'&&ph>T_SETTLE*SPD){st='float';ph=0;itemCam();itemPose.cam.copy(camGoal);itemPose.look.copy(lookGoal);
+  camGoal.copy(cam.position);lookGoal.copy(target);   // the camera holds still: the shell flies at the lens
+  const D=1.1,dItem=itemPose.cam.distanceTo(CAP_AT);flS=D*CAP_OPEN_S/dItem;
+  flFrom.copy(capsule.position);capS0=capsule.scale.x;qFront.copy(capsule.quaternion);
+  flTo.copy(target).sub(cam.position).normalize().multiplyScalar(D).add(cam.position)}
+ if(st==='float'){const u=cl01(ph/(T_FLY*(autoFast?.55:1))),e=inOut(u);   // flies at the lens, growing and turning one full turn
+  capsule.position.lerpVectors(flFrom,flTo,e);capsule.position.y+=Math.sin(u*Math.PI)*0.12;
+  capsule.scale.setScalar(capS0+(flS-capS0)*e);
+  capsule.quaternion.copy(qFront).slerp(QID,e).premultiply(qSpin.setFromAxisAngle(UP,Math.PI*2*e));
+  machineFade(1-cl01((u-.3)/.55));
+  if(u>=1){machine.visible=false;machineFade(1);st='capsule';ph=0;capsule.rotation.set(0,0,0);capsule.scale.setScalar(CAP_OPEN_S);capsule.position.copy(CAP_AT);
+   cam.position.copy(itemPose.cam);target.copy(itemPose.look);camGoal.copy(itemPose.cam);lookGoal.copy(itemPose.look)}}
+ if(st==='capsule'&&ph>T_AUTOOPEN*(autoFast?.3:1))openCapsule();
+ if(st==='open'){const p=Math.min(1,(now-t0)/(autoFast?420:900));capTop.position.set(p*0.52,p*0.78,0);capTop.rotation.z=-p*1.2;capBot.position.y=-p*0.45;capMats.forEach(m=>m.opacity=1-p);
+  // the item stays small until the two halves have moved apart, so it never grows through the shell (his note 2026-12-02)
+  const g=Math.max(0,(p-0.35)/0.65);holder.scale.setScalar(0.01+g*g*0.99);holder.position.y=0.25+g*0.05;rim.intensity=p*0.4;if(p>=1)reveal()}
+ if(st==='item'||st==='open'){holder.rotation.y=st==='open'?-0.35+(holdYaw+0.35)*Math.min(1,(now-t0)/900):holdYaw;holder.rotation.x=0;if(!frozen)updateItem(now,dt)}
+ // press feedback: the item sinks a hair under the finger and comes back up on release (50 ms down, 90 ms up)
+ if(st==='item'){const sink=pressAmount(now);holder.position.y=.30-.034*sink;holder.scale.setScalar(1-.022*sink)}
+ if(!frozen){flash*=0.82;squash*=0.8;shake*=0.85}
+ itemMats.forEach(m=>m.emissiveIntensity!==undefined&&m.emissive.setScalar(flash*0.06));
+ holder.scale.y=holder.scale.x*(1-squash);
+ stepParticles(dt);
+ if(st==='capsule'||st==='open'||st==='item')itemCam();
+ {const k=(st==='wait'||st==='roll')?0.11:0.07;cam.position.lerp(camGoal,SNAP||k);target.lerp(lookGoal,SNAP||k)}cam.lookAt(target.x+(Math.random()-.5)*shake,target.y+(Math.random()-.5)*shake,target.z);
+ renderFrame();requestAnimationFrame(animate)}
+// ---------- view tuning (?tune, 2026-12-03) ----------
+// Every EDC has its own best angle. In this mode he picks an item, turns it with the view buttons, taps 「记下这个角度」,
+// and the page prints one short line; he sends it back and it goes into that item's `view` field. The line holds every
+// quantity that decides the shot: yaw / pitch / zoom (the three the buttons change), the look point, and the holder's own
+// turn (hyaw). Distance follows from zoom and the viewport, as it always has.
+const TUNE=Q.has('tune');
+const TUNE_BOX=[['矮框',343,300],['高框',343,436]];  // the two card slots 工具/自查.py renders
+const TUNED=new Map();  // key -> last line recorded this session (memory only, nothing stored)
+const wrapPI=a=>{a=(a%(Math.PI*2)+Math.PI*2)%(Math.PI*2);return a>Math.PI?a-Math.PI*2:a};
+const num=n=>{const s=(Math.round(n*10000)/10000).toString();return s==='-0'?'0':s};
+// project every mesh of the item (its soft shadow and glare planes left out: they are not the object) into a given frame.
+// Each mesh's own box is used, not one box round the whole item: a card turned 45 degrees has a much larger world box
+// than silhouette, and that box said "will clip" for shots that clearly fit.
+function willClip(v,aspect){if(!item)return false;
+ const f=viewFrame(v,aspect),c=new THREE.PerspectiveCamera(cam.fov,aspect,cam.near,cam.far);
+ c.position.copy(f.look).addScaledVector(f.dir,f.d);c.lookAt(f.look);c.updateMatrixWorld();c.updateProjectionMatrix();
+ const p=new THREE.Vector3();let cut=false;item.updateWorldMatrix(true,true);
+ item.traverse(o=>{if(cut||!o.isMesh)return;const m=o.material;if(m&&m.transparent&&m.depthWrite===false)return;
+  const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();const b=g.boundingBox;
+  for(let i=0;i<8&&!cut;i++){p.set(i&1?b.max.x:b.min.x,i&2?b.max.y:b.min.y,i&4?b.max.z:b.min.z).applyMatrix4(o.matrixWorld).project(c);
+   if(Math.abs(p.x)>1||Math.abs(p.y)>1||p.z>1)cut=true}});
+ return cut}
+function tuneLine(){const lk=viewFrame(VIEW,cam.aspect).look;
+ return `${itemKey} ${ITEMS[itemKey].name} yaw=${num(wrapPI(VIEW.yaw))} pitch=${num(VIEW.pitch)} zoom=${num(VIEW.zoom)} look=${num(lk.x)},${num(lk.y)},${num(lk.z)} hyaw=${num(holdYaw)}`}
+const tuneMsg=t=>{$('tuneMsg').textContent=t};
+const tuneShow=t=>{const o=$('tuneOut');o.value=t;o.classList.add('on')};
+function tuneCopy(t,done){const box=$('tuneOut'),ok=()=>tuneMsg(done);
+ const fallback=()=>{try{box.focus();box.select();if(document.execCommand&&document.execCommand('copy')){ok();return}}catch(e){}tuneMsg('复制不了：在框里全选复制')};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,fallback);else fallback()}
+const tuneName=()=>{const k=KEYS[tuneIdx];$('tuneName').textContent=`${ITEMS[k].name} ${tuneIdx+1}/${KEYS.length}${TUNED.has(k)?' · 记过':''}`};
+function tuneRecord(){if(!item||!itemKey)return;
+ const cut=TUNE_BOX.filter(([,w,h])=>willClip(VIEW,w/h)).map(([n])=>n+'会裁').join(' ');
+ const line=tuneLine()+(cut?' '+cut:'');TUNED.set(itemKey,line);tuneName();tuneShow(line);tuneCopy(line,'已复制这行')}
+function tuneAll(){const lines=KEYS.filter(k=>TUNED.has(k)).map(k=>TUNED.get(k));
+ if(!lines.length){tuneMsg('还没记过');return}const t=lines.join('\n');tuneShow(t);tuneCopy(t,`已复制 ${lines.length} 件`)}
+let tuneIdx=0;
+function tuneShowItem(){const k=KEYS[tuneIdx];tuneName();
+ $('tunePrev').disabled=tuneIdx===0;$('tuneNext').disabled=tuneIdx===KEYS.length-1;
+ Object.assign(VIEW,PLAY);VIEW.touched=false;TUNED.has(k)?tuneShow(TUNED.get(k)):$('tuneOut').classList.remove('on');
+ tuneMsg(TUNED.has(k)?'这件记过了，再记会覆盖':'调好角度，点下面记下');jumpTo(k)}
+function tuneInit(){document.body.classList.add('tune');userTapped=true;
+ $('tuneBar').appendChild($('view'));  // the angle buttons sit under the thumb at the bottom, not over the item
+ tuneIdx=Math.max(0,KEYS.indexOf(resolveKey(Q.get('item')||'')));
+ for(const [id,fn] of [['tunePrev',()=>tuneIdx>0&&(tuneIdx--,tuneShowItem())],['tuneNext',()=>tuneIdx<KEYS.length-1&&(tuneIdx++,tuneShowItem())],
+   ['tuneRec',tuneRecord],['tuneAll',tuneAll]])
+  $(id).addEventListener('pointerdown',e=>{e.stopPropagation();audio();loadSamples();fn()});
+ for(const id of ['tuneTop','tuneBar'])$(id).addEventListener('pointerdown',e=>e.stopPropagation());
+ tuneShowItem()}
+// debug readout for the tuning tool and the checks: where the camera and the holder actually are
+window.__view=()=>({key:itemKey,yaw:VIEW.yaw,pitch:VIEW.pitch,zoom:VIEW.zoom,hyaw:holdYaw,
+ cam:cam.position.toArray(),look:lookGoal.toArray(),holder:holder.rotation.y,state:st});
+// URL params keep their old behaviour: no automatic first turn there (state=item / dex / hand=0)
+if(Q.get('state')==='item'||Q.has('dex')||Q.get('hand')==='0'||TUNE){autoRun=false;invited=false}
+// test-only: ?item=<key>&state=item jumps to the reveal; &act=1 interacts once (right), &act=n repeats
+if(Q.get('state')==='item'){fromDex=true;itemKey=resolveKey(Q.get('item')||'')||'tele-2';startCapsule();machine.visible=false;itemCam();cam.position.copy(camGoal);target.copy(lookGoal);openCapsule();t0=-1e9;
+ const n=+(Q.get('act')||0);for(let i=0;i<n;i++)setTimeout(()=>interact(1),200+i*120)}
+if(Q.has('dex'))setTimeout(()=>{audio();drawDex();dexPanel.classList.add('on')},200);
+if(TUNE)tuneInit();
+else if(Q.get('state')!=='item'&&!Q.has('dex')&&Q.get('hand')!=='0')firstScreen();
+// Every recording in SAMPLE_FILES is fetched and decoded here, at page load, not on the first tap: on a slow phone network
+// the first tap used to play nothing because the fetch only started then. The context is created suspended (browsers allow
+// that) and decodeAudioData works while suspended; audio() resumes it inside the tap, and loadSamples() on a tap returns
+// the same promise and finds every clip already decoded. Mapping and playback are unchanged.
+loadSamples();
+requestAnimationFrame(animate);
+window.__ready=true;
+</script><a id="back-to-stall" href="../" style="position:fixed;left:12px;top:max(12px,env(safe-area-inset-top));z-index:9999;padding:6px 12px;border-radius:999px;background:rgba(20,16,24,.72);color:#fff4e0;font:14px/1.4 -apple-system,PingFang SC,sans-serif;text-decoration:none;backdrop-filter:blur(6px)">← <span>回到小摊</span></a><script>try{if(localStorage.getItem("lang")==="en")document.querySelector("#back-to-stall span").textContent="Back to the stall"}catch(e){}</script></body></html>

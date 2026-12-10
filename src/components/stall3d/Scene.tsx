@@ -40,6 +40,10 @@ export type SceneProps = {
   onEnterCounter?: () => void;
   onSign: (at: THREE.Vector3) => void;
   onMenu: (href: string, at: THREE.Vector3) => void;
+  /** Easter egg: the noren are an LED screen this visit. */
+  eggScreen: boolean;
+  onEggScreen: (at: THREE.Vector3) => void;
+  onEggHint: (at: THREE.Vector3) => void;
   onToggleDayNight: () => void;
   onMiss: () => void;
   onReady?: () => void;
@@ -159,7 +163,7 @@ export default function Scene(p: SceneProps) {
         <Body />
         <Roof />
         <Signboard onClick={p.onSign} />
-        <Noren />
+        <Noren screen={p.eggScreen} onScreen={p.onEggScreen} />
         {lanterns.positions.map((pos, i) => (
           <Lantern key={i} position={pos} phase={i * 1.7} />
         ))}
@@ -169,7 +173,7 @@ export default function Scene(p: SceneProps) {
         <FrontPlate onClick={p.view === "overview" ? p.onEnterCounter : undefined} />
         <Wheel />
         <Stools />
-        <NarrowAware>{(narrow) => <MenuBoard narrow={narrow} items={p.menu} onSelect={p.onMenu} />}</NarrowAware>
+        <NarrowAware>{(narrow) => <MenuBoard narrow={narrow} items={p.menu} onSelect={p.onMenu} onHoloHint={p.onEggHint} />}</NarrowAware>
 
         <HoverProjector balls={p.balls} hover={p.hover} view={p.view} labelRef={p.labelRef} />
         <ReadyNotifier onReady={onReady} />

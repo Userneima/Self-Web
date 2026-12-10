@@ -8,11 +8,13 @@ import { useScene } from "../context";
 import { norenFabricTexture } from "../textures";
 import { stallWoodSet } from "../woodPalette";
 import { useHoverCursor } from "../cursor";
+import { GachaScreen } from "./Easter";
 
 // Three bright warm-linen noren panels with traditional Japanese seigaiha waves
 // and geometric crests (zero text), softly uplit at night so they read crisply,
-// rippling gently in the breeze and fluttering briskly when tapped.
-export default function Noren() {
+// rippling gently in the breeze and fluttering briskly when tapped. On easter-egg
+// visits the same space holds an LED screen instead (see Easter.tsx).
+export default function Noren({ screen = false, onScreen }: { screen?: boolean; onScreen?: (at: THREE.Vector3) => void }) {
   const { reduce, isDay } = useScene();
   const fabrics = useMemo(() => {
     const side = norenFabricTexture(
@@ -56,7 +58,8 @@ export default function Noren() {
 
       {/* Panels suspended below the rod */}
       <group position={[0, -N.panelHeight / 2 - 0.02, 0]}>
-        {xs.map((x, i) => (
+        {screen && onScreen && <GachaScreen width={total} height={N.panelHeight} onOpen={onScreen} />}
+        {!screen && xs.map((x, i) => (
           <Panel
             key={x}
             x={x}

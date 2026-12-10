@@ -112,6 +112,13 @@ if (fs.existsSync(outDir)) {
       errors.push(`Missing exported page out/${rel}`);
     }
   }
+  // The gacha easter-egg game is a copied static page: it must load nothing from outside the site.
+  const gacha = path.join(outDir, "play/gacha.html");
+  if (!fs.existsSync(gacha)) {
+    errors.push("Missing exported page out/play/gacha.html (run scripts/sync-gacha.sh)");
+  } else if (/<script[^>]+src="https?:|"https?:\/\/[^"]+\.(js|mjs)"/.test(fs.readFileSync(gacha, "utf8"))) {
+    errors.push("out/play/gacha.html loads a script from an external URL");
+  }
   const htmlFiles = walk(outDir).filter((f) => f.endsWith(".html"));
   for (const html of htmlFiles) {
     const body = fs.readFileSync(html, "utf8");

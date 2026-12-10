@@ -119,6 +119,26 @@ export const noren = {
   clickDecay: 2.2,
 };
 
+// Easter egg: on some visits the noren turn into an LED screen showing the gacha
+// machine (the only way into the game); a hologram takoyaki by the menu board is
+// always there and only hints that something is hidden.
+export const egg = {
+  screenChance: 1 / 3,
+  gameHref: "/play/gacha.html",
+  // LED resolution of the screen and how often it redraws (an LED board, not video).
+  led: { w: 360, h: 60, fps: 14 },
+  screenGlow: { night: 2.3, day: 1.9 },
+  holo: {
+    color: "#62f3ff",
+    edge: "#ff7ad9",
+    radius: 0.1,
+    // In the menu board's own frame: just in front of its lower right corner.
+    wide: { x: 0.02, y: 0.36, z: 0.66 },
+    // Phones: floating over the board's top right corner.
+    narrow: { x: 0.86, y: 0.98, z: 0.16 },
+  },
+};
+
 export const lanterns = {
   positions: [
     [-1.66, 2.14, 0.62],
