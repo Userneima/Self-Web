@@ -225,8 +225,8 @@ export function BallLabel({
         </p>
         <p className="mt-1.5 text-[12.5px] leading-[1.6] text-[#575046]">
           {t({
-            zh: "它不是作品，是个线索：这个摊子上藏着一个彩蛋。",
-            en: "Not a project, just a clue: there's an easter egg hidden somewhere on this stall.",
+            zh: "它不是作品，是个线索：这个摊子上藏着一个彩蛋。那是一台扭蛋机的入口。",
+            en: "Not a project, just a clue: there's an easter egg hidden somewhere on this stall. It's the way into a gacha machine.",
           })}
         </p>
       </div>
