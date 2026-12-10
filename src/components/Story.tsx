@@ -804,6 +804,7 @@ export default function Story() {
   // the track end), and the camera travels there in a fixed time whatever the input speed.
   // A scrollbar drag that stops between stops glides to the nearest one.
   const goToStopRef = useRef<((p: number) => void) | null>(null);
+  const goToEndRef = useRef<(() => void) | null>(null);
   const overlayOpenRef = useRef(false);
   useEffect(() => {
     overlayOpenRef.current = readerTarget !== null || editMode;
@@ -820,10 +821,15 @@ export default function Story() {
 
     let anim = 0;
     let animating = false;
+    let queued = 0; // A swipe or key that came during a glide runs once the glide lands.
+    let atIdx: number | null = null; // The stop the last glide landed on, re-applied on resize.
     let wheelLock = false;
     let lastWheel = 0;
     let settleTimer = 0;
-    let touchY: number | null = null;
+    let resizeTimer = 0;
+    let lastScrolled = Number.NaN;
+    let enteredFromBelow = false;
+    let touch: { x: number; y: number; axis: "x" | "y" | null } | null = null;
 
     const geometry = () => {
       const track = trackRef.current;
@@ -845,18 +851,26 @@ export default function Story() {
       });
       return best;
     };
+    const blocked = () => overlayOpenRef.current || focusActiveRef.current;
     // In the track and not at an edge the reader is leaving through (top going up, end going down).
     const owns = (dir: number) => {
       const g = geometry();
-      if (!g || overlayOpenRef.current || focusActiveRef.current) return false;
+      if (!g || blocked()) return false;
       if (g.scrolled < -1 || g.scrolled > g.end + 1) return false;
       if (dir < 0 && g.scrolled <= 1) return false;
       if (dir > 0 && g.scrolled >= g.end - 1) return false;
       return true;
     };
 
-    const glideTo = (y: number) => {
+    const glideToIdx = (idx: number) => {
+      const g = geometry();
+      if (!g) return;
+      const tops = stopTops(g);
+      const target = Math.max(0, Math.min(tops.length - 1, idx));
+      const y = tops[target];
       window.cancelAnimationFrame(anim);
+      queued = 0;
+      atIdx = target;
       const from = window.scrollY;
       if (reduce || Math.abs(y - from) < 1) {
         window.scrollTo(0, y);
@@ -866,16 +880,32 @@ export default function Story() {
       animating = true;
       const t0 = performance.now();
       const frame = (now: number) => {
+        // A reading overlay opened mid-glide keeps the scene where the reader opened it.
+        if (blocked()) {
+          animating = false;
+          atIdx = null;
+          return;
+        }
         const t = Math.min(1, (now - t0) / STEP_MS);
         const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
         window.scrollTo(0, from + (y - from) * e);
-        if (t < 1) anim = window.requestAnimationFrame(frame);
-        else animating = false;
+        if (t < 1) {
+          anim = window.requestAnimationFrame(frame);
+          return;
+        }
+        animating = false;
+        const next = queued;
+        queued = 0;
+        if (next && owns(next)) step(next);
       };
       anim = window.requestAnimationFrame(frame);
     };
 
     const step = (dir: number) => {
+      if (animating) {
+        queued = dir;
+        return;
+      }
       const g = geometry();
       if (!g) return;
       const tops = stopTops(g);
@@ -883,70 +913,118 @@ export default function Story() {
       // From between two stops, the next stop in that direction; from a stop, its neighbour.
       let idx = nearestIdx(tops, y);
       if (Math.abs(tops[idx] - y) > 2 && Math.sign(tops[idx] - y) === dir) idx -= dir;
-      const target = Math.max(0, Math.min(tops.length - 1, idx + dir));
-      glideTo(tops[target]);
+      glideToIdx(idx + dir);
     };
 
+    // Chapter dots and the timeline links land on the same stops the stepper uses.
     goToStopRef.current = (p: number) => {
-      const g = geometry();
-      if (g) glideTo(g.top + scrollFromSceneP(p) * g.maxScroll);
+      let best = 0;
+      stopsP.forEach((s, i) => {
+        if (Math.abs(s - p) < Math.abs(stopsP[best] - p)) best = i;
+      });
+      glideToIdx(best);
     };
+    goToEndRef.current = () => glideToIdx(stopsP.length);
 
     const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+      if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || blocked()) return;
       const dir = Math.sign(e.deltaY);
       if (!dir) return;
       const now = performance.now();
       const newGesture = now - lastWheel > GESTURE_GAP_MS;
       lastWheel = now;
       if (newGesture) wheelLock = false;
+      // Scrolling up out of the reading timeline: a big flick must not fly past the last chapter,
+      // so the wheel stops at the timeline's start and the next gesture steps into the track.
+      const g = geometry();
+      if (g && dir < 0 && g.scrolled > g.end + 1) {
+        const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
+        if (g.scrolled + px >= g.end || wheelLock) return;
+        e.preventDefault();
+        wheelLock = true;
+        glideToIdx(stopsP.length);
+        return;
+      }
       // The tail of the gesture that just moved a stop must not carry on past the track's edge.
       if (!owns(dir) && !(wheelLock && !newGesture)) return;
       e.preventDefault();
       // One gesture (a trackpad flick with its momentum tail, or a burst of wheel clicks) = one stop.
-      if (animating || wheelLock) return;
+      if (wheelLock) return;
       wheelLock = true;
       step(dir);
     };
     const onTouchStart = (e: TouchEvent) => {
-      touchY = e.touches.length === 1 ? e.touches[0].clientY : null;
+      touch = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null } : null;
       window.clearTimeout(settleTimer);
     };
     const onTouchMove = (e: TouchEvent) => {
-      if (touchY === null) return;
-      const dir = Math.sign(touchY - e.touches[0].clientY);
+      if (!touch) return;
+      const dx = e.touches[0].clientX - touch.x;
+      const dy = touch.y - e.touches[0].clientY;
+      // A mostly sideways swipe is not a page turn, even with some vertical drift.
+      if (!touch.axis && Math.hypot(dx, dy) > 8) touch.axis = Math.abs(dy) >= Math.abs(dx) ? "y" : "x";
+      if (touch.axis === "x") return;
+      const dir = Math.sign(dy);
       if (dir && owns(dir)) e.preventDefault();
     };
     const onTouchEnd = (e: TouchEvent) => {
-      if (touchY === null) return;
-      const dy = touchY - (e.changedTouches[0]?.clientY ?? touchY);
-      touchY = null;
+      if (!touch) return;
+      const t = touch;
+      touch = null;
+      if (e.type === "touchcancel" || t.axis !== "y") return;
+      const dy = t.y - (e.changedTouches[0]?.clientY ?? t.y);
       const dir = Math.sign(dy);
-      if (Math.abs(dy) < SWIPE_PX || !owns(dir) || animating) return;
+      if (Math.abs(dy) < SWIPE_PX || !owns(dir)) return;
       step(dir);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.metaKey || e.ctrlKey) return;
       const el = e.target as HTMLElement | null;
-      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(el.tagName))) return;
-      const down = e.key === "ArrowDown" || e.key === "PageDown" || (e.key === " " && !e.shiftKey);
-      const up = e.key === "ArrowUp" || e.key === "PageUp" || (e.key === " " && e.shiftKey);
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      // Space on a focused button or link presses it; arrows still turn the page.
+      const onControl = !!el && /^(BUTTON|A)$/.test(el.tagName);
+      const space = e.key === " " && !onControl;
+      const down = e.key === "ArrowDown" || e.key === "PageDown" || (space && !e.shiftKey);
+      const up = e.key === "ArrowUp" || e.key === "PageUp" || (space && e.shiftKey);
       const dir = down ? 1 : up ? -1 : 0;
       if (!dir || !owns(dir)) return;
       e.preventDefault();
-      if (!animating) step(dir);
+      // Holding a key down is one step, not a run through every chapter.
+      if (!e.repeat) step(dir);
     };
     // Scrollbar drags and anything else that leaves the page between two stops.
     const onScroll = () => {
+      const g = geometry();
+      if (g && !animating) {
+        // Native scrolling (a touch fling) that came up out of the reading timeline.
+        if (lastScrolled > g.end - 1 && g.scrolled <= g.end - 1) enteredFromBelow = true;
+        // Moved off the stop by something else (a resize alone does not count).
+        if (atIdx !== null && g.scrolled !== lastScrolled && Math.abs(window.scrollY - stopTops(g)[atIdx]) > 2) atIdx = null;
+      }
+      if (g) lastScrolled = g.scrolled;
       window.clearTimeout(settleTimer);
-      if (animating || touchY !== null) return;
+      if (animating || touch) return;
       settleTimer = window.setTimeout(() => {
         const g = geometry();
-        if (!g || animating || overlayOpenRef.current || focusActiveRef.current) return;
+        const fromBelow = enteredFromBelow;
+        enteredFromBelow = false;
+        if (!g || animating || blocked()) return;
         if (g.scrolled <= 1 || g.scrolled >= g.end - 1) return;
         const tops = stopTops(g);
-        glideTo(tops[nearestIdx(tops, window.scrollY)]);
+        let idx = nearestIdx(tops, window.scrollY);
+        // Coming back from the reading timeline lands on the last chapter, however far it flew.
+        if (fromBelow) idx = Math.max(idx, tops.length - 2);
+        glideToIdx(idx);
       }, SETTLE_MS);
+    };
+    // A reader parked on a stop stays on it when the viewport height changes.
+    const onResize = () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => {
+        const g = geometry();
+        if (!g || animating || atIdx === null || blocked()) return;
+        window.scrollTo(0, stopTops(g)[atIdx]);
+      }, 120);
     };
 
     window.addEventListener("wheel", onWheel, { passive: false });
@@ -956,10 +1034,13 @@ export default function Story() {
     window.addEventListener("touchcancel", onTouchEnd, { passive: true });
     window.addEventListener("keydown", onKey);
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
     return () => {
       window.cancelAnimationFrame(anim);
       window.clearTimeout(settleTimer);
+      window.clearTimeout(resizeTimer);
       goToStopRef.current = null;
+      goToEndRef.current = null;
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("touchmove", onTouchMove);
@@ -967,6 +1048,7 @@ export default function Story() {
       window.removeEventListener("touchcancel", onTouchEnd);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
     };
   }, [is3D, reduce]);
 
@@ -983,6 +1065,7 @@ export default function Story() {
   }, []);
 
   const scrollToTimelineStart = useCallback(() => {
+    if (goToEndRef.current) return goToEndRef.current();
     const el = timelineRef.current;
     if (!el) return;
     const top = el.getBoundingClientRect().top + window.scrollY - 24;
