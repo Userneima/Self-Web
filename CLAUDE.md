@@ -18,7 +18,7 @@
 | 简历条目、教育、技能、项目正文与时间轴 | `src/content/resume.ts` |
 | 「我的故事」双语正文、5 幕定稿摘要与附注 | `src/content/story.ts` |
 | 「我的故事」3D 分幕空间、各幕在同一世界里的位置、章节交界的推近切换（STORY_FLIGHTS）、氛围色温、镜头关键帧、滚动跳过的童年小故事区间与故事卡对应场景、滚动到场景进度的映射（文字完整显示段占更长滚动） | `src/components/story3d/config.ts` |
-| 3D 场景尺寸、配色、作品口味配色与镜头参数 | `src/components/stall3d/config.ts` |
+| 3D 场景尺寸、配色、作品口味配色与镜头参数；摊位正面作品牌轮播的海报顺序和切换节奏（`worksPosters`，第一张是占位图里那张） | `src/components/stall3d/config.ts` |
 | 首页彩蛋：帘子变电子屏的概率、游戏地址、全息丸子位置（`egg`） | `src/components/stall3d/config.ts` |
 | 页面字体：中文用 Noto Serif SC / Plus Jakarta Sans，英文模式（`html[data-lang="en"]`）全站换 Literata | `src/app/globals.css` |
 | 中英双语状态（`localStorage.lang`）与切换 | `src/lib/lang.tsx` |
@@ -43,7 +43,7 @@
 - BGM 用 AAC `.m4a`（72kbps、44.1kHz、faststart），换曲时从原始文件转：`ffmpeg -i <原始> -vn -c:a aac_at -aac_at_mode cvbr -b:a 72k -ar 44100 -movflags +faststart public/audio/<名>.m4a`。
 - Blender 导出的 GLB 提交前跑 `scripts/compress-models.sh`（meshopt 压缩）。
 - 招牌毛笔字只含用到的字：改中文招牌文字后跑 `scripts/subset-sign-font.sh "<全部招牌汉字>"`。
-- 首屏占位图 `src/components/stall3d/posters/*.webp` 是 3D 场景加载前先显示的截图：改了首屏里看得见的东西（构图、镜头、招牌、菜单板、摊位部件）就重拍昼夜 × 手机电脑四张，否则加载完会看到东西突然冒出来或跳位（2026-12-10 菜单板挪位后没重拍，手机首屏先显示没有菜单的旧图）。拍法：临时副本里去掉 `CelestialBody`（月亮太阳位置随时间变，不进占位图），`egg.screenChance` 设 0（占位图里是布帘，电子屏是随机彩蛋），中文模式，只露出 canvas，手机 370×800、电脑 1120×700 按 2 倍像素截，再 `cwebp -q 72 -resize` 成 540×1168 和 1280×800。
+- 首屏占位图 `src/components/stall3d/posters/*.webp` 是 3D 场景加载前先显示的截图：改了首屏里看得见的东西（构图、镜头、招牌、菜单板、摊位部件）就重拍昼夜 × 手机电脑四张，否则加载完会看到东西突然冒出来或跳位（2026-12-10 菜单板挪位后没重拍，手机首屏先显示没有菜单的旧图）。拍法：临时副本里去掉 `CelestialBody`（月亮太阳位置随时间变，不进占位图），`egg.screenChance` 设 0（占位图里是布帘，电子屏是随机彩蛋），`worksPosters.holdSec` 设很大（作品牌停在第一张，不轮播），中文模式，只露出 canvas，手机 370×800、电脑 1120×700 按 2 倍像素截，再 `cwebp -q 72 -resize` 成 540×1168 和 1280×800。
 
 ## 验证命令
 

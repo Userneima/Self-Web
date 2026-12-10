@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { colors, front, plate as P, stoolAnim, stools, wheel as Wh } from "../config";
+import { colors, front, plate as P, stoolAnim, stools, wheel as Wh, worksPosters as WP } from "../config";
 import { useScene } from "../context";
 import { RoundedBox } from "../RoundedBox";
 import { type WoodMaps } from "../textures";
@@ -14,32 +14,66 @@ import { darkWoodSet, lightWoodSet, stallWoodSet } from "../woodPalette";
 import { useHoverCursor } from "../cursor";
 import { assetPath } from "@/lib/asset";
 
-// Takoyaki poster on the front plaque, title included (source: private/works-poster-2026-12-10).
-const WORKS_POSTER_URL = {
-  zh: assetPath("/images/works-poster-zh.webp"),
-  en: assetPath("/images/works-poster-en.webp"),
-};
+const posterUrl = (slide: string, lang: string) => assetPath(`/images/works-poster-${slide}-${lang}.webp`);
 
 export function FrontPlate({ onClick }: { onClick?: () => void }) {
-  const { lang } = useScene();
+  const { lang, reduce } = useScene();
   const cursor = useHoverCursor();
   const frameWood = useMemo(() => darkWoodSet("color+bump"), []);
+  // The first poster drives the first render; the rest load after it and take turns.
   const [face, setFace] = useState<THREE.Texture | null>(null);
+  const texs = useRef<(THREE.Texture | null)[]>([]);
+  const baseMat = useRef<THREE.MeshStandardMaterial>(null);
+  const topMat = useRef<THREE.MeshStandardMaterial>(null);
+  const cycle = useRef({ cur: 0, t: 0 });
   useEffect(() => {
     let live = true;
-    let loaded: THREE.Texture | null = null;
-    new THREE.TextureLoader().load(WORKS_POSTER_URL[lang], (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      loaded = tex;
-      if (live) setFace(tex);
-      else tex.dispose();
-    });
+    const loaded: THREE.Texture[] = [];
+    texs.current = WP.slides.map(() => null);
+    cycle.current = { cur: 0, t: 0 };
+    const loader = new THREE.TextureLoader();
+    const load = (i: number) =>
+      loader.load(posterUrl(WP.slides[i], lang), (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        if (!live) return tex.dispose();
+        loaded.push(tex);
+        texs.current[i] = tex;
+        if (i === 0) {
+          setFace(tex);
+          if (!reduce) for (let j = 1; j < WP.slides.length; j++) load(j);
+        }
+      });
+    load(0);
     return () => {
       live = false;
-      loaded?.dispose();
+      loaded.forEach((t) => t.dispose());
     };
-  }, [lang]);
+  }, [lang, reduce]);
+
+  useFrame((_, dt) => {
+    const base = baseMat.current;
+    const top = topMat.current;
+    if (reduce || !face || !base || !top) return;
+    const c = cycle.current;
+    c.t += Math.min(dt, 0.1);
+    if (c.t < WP.holdSec) return;
+    const next = (c.cur + 1) % WP.slides.length;
+    const tex = texs.current[next];
+    if (!tex) {
+      c.t = WP.holdSec; // still downloading: keep the current poster up
+      return;
+    }
+    top.map = tex;
+    const a = Math.min(1, (c.t - WP.holdSec) / WP.fadeSec);
+    top.opacity = a;
+    if (a >= 1) {
+      base.map = tex;
+      top.opacity = 0;
+      c.cur = next;
+      c.t = 0;
+    }
+  });
 
   return (
     <group
@@ -68,8 +102,15 @@ export function FrontPlate({ onClick }: { onClick?: () => void }) {
       <mesh position={[0, 0, 0.019]}>
         <planeGeometry args={[P.width, P.height]} />
         {/* Keyed so the shader recompiles once the poster texture arrives. */}
-        <meshStandardMaterial key={face?.uuid ?? "blank"} map={face} color={face ? "#ffffff" : colors.plate} roughness={0.78} />
+        <meshStandardMaterial ref={baseMat} key={face?.uuid ?? "blank"} map={face} color={face ? "#ffffff" : colors.plate} roughness={0.78} />
       </mesh>
+      {/* The next poster fades in on top, then becomes the base. */}
+      {face && !reduce && (
+        <mesh position={[0, 0, 0.0195]}>
+          <planeGeometry args={[P.width, P.height]} />
+          <meshStandardMaterial ref={topMat} key={face.uuid} map={face} transparent opacity={0} depthWrite={false} roughness={0.78} />
+        </mesh>
+      )}
       {/* Brushed brass rivets in the four corners */}
       {[-1, 1].flatMap((sx) =>
         [-1, 1].map((sy) => (

@@ -226,6 +226,15 @@ export const plate = {
   y: 0.56, // centre height above the ground
 };
 
+// Posters that take turns on the front plaque, one per work, Gemini-painted with the
+// title drawn in (sources: private/works-poster-2026-12-10/gemini/carousel).
+// The first one is what the loading posters show.
+export const worksPosters = {
+  slides: ["octopus", "skardi", "fluentflow", "glimmer", "agent", "panda"],
+  holdSec: 5,
+  fadeSec: 0.9,
+};
+
 export const wheel = {
   x: -1.66,
   z: 0.34,
