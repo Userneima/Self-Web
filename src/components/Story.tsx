@@ -2173,7 +2173,7 @@ export default function Story() {
           {/* Opening Prologue Title & Lead */}
           <div
             ref={introRef}
-            className="absolute inset-x-0 top-[10.5vh] z-20 mx-auto max-w-[680px] px-6 text-center will-change-transform"
+            className="absolute inset-x-0 top-[max(10.5vh,4.5rem)] z-20 mx-auto max-w-[680px] px-6 text-center will-change-transform"
           >
             {activeEditMode ? (
               <div className="pointer-events-auto space-y-2.5 rounded-2xl border border-[#e7b97c]/40 bg-[#161124] p-4 shadow-[0_18px_40px_rgba(0,0,0,0.75)]">

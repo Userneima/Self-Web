@@ -129,14 +129,14 @@ export function StallFooter({
   const inCounter = view === "counter";
   return (
     <footer className="relative z-20 flex flex-col items-center gap-2 px-4 pb-[max(20px,env(safe-area-inset-bottom))] pt-2 text-center">
-      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 sm:gap-x-4">
+      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-2 sm:gap-x-4">
         {onToggleView && (
           <button
             type="button"
             onClick={onToggleView}
             aria-pressed={inCounter}
             className={
-              "inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-[13px] font-medium backdrop-blur-sm transition-all duration-200 " +
+              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] sm:px-4 font-medium backdrop-blur-sm transition-all duration-200 " +
               (inCounter
                 ? isDay
                   ? "border-[#8c5a28]/70 bg-[#fff3da]/95 text-[#4a2b0d] shadow-sm hover:bg-[#ffe9be]"
@@ -166,7 +166,7 @@ export function StallFooter({
         <Link
           href="/resume"
           className={
-            "inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-[13px] backdrop-blur-sm transition-all duration-200 " +
+            "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] sm:px-4 backdrop-blur-sm transition-all duration-200 " +
             (isDay
               ? "border-[#8c5a28]/45 bg-[#fff8ea]/85 text-[#5c3614] hover:border-[#8c5a28]/80 hover:bg-[#fffaf0] hover:text-[#2e1a08]"
               : "border-[#e6b36c]/35 bg-[#1f1520]/65 text-[#f2c37c] hover:border-[#e6b36c]/75 hover:bg-[#2a1b24]/85 hover:text-[#ffe0ad]")
