@@ -207,27 +207,38 @@ export default function Stall3D() {
   );
   const handleSceneReady = useCallback(() => setSceneReady(true), []);
 
+  // A tapped work starts a camera push-in and opens its page 850ms later; leaving
+  // the view or opening the contact card in that window cancels the trip.
+  const cancelPendingNav = useCallback(() => {
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = null;
+    setZoomTo(null);
+  }, []);
+
   const toggleView = useCallback(() => {
     playWoodTap();
+    cancelPendingNav();
     armed.current = null;
     setHover(null);
     resetHoverCursor();
     setView((prev) => (prev === "overview" ? "counter" : "overview"));
-  }, [playWoodTap]);
+  }, [playWoodTap, cancelPendingNav]);
 
   const enterCounter = useCallback(() => {
     playWoodTap();
+    cancelPendingNav();
     armed.current = null;
     setHover(null);
     resetHoverCursor();
     setView("counter");
-  }, [playWoodTap]);
+  }, [playWoodTap, cancelPendingNav]);
 
   useEffect(() => {
     if (contactOpen || view !== "counter") return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        cancelPendingNav();
         armed.current = null;
         setHover(null);
         resetHoverCursor();
@@ -236,9 +247,10 @@ export default function Stall3D() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [contactOpen, view]);
+  }, [contactOpen, view, cancelPendingNav]);
 
   const openContact = useCallback(() => {
+    cancelPendingNav();
     armed.current = null;
     setHover(null);
     resetHoverCursor();
@@ -246,7 +258,7 @@ export default function Stall3D() {
     try {
       if (window.location.hash !== CONTACT_ACTION) window.history.replaceState(null, "", CONTACT_ACTION);
     } catch {}
-  }, []);
+  }, [cancelPendingNav]);
 
   const closeContact = useCallback(() => {
     setContactOpen(false);

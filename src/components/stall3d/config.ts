@@ -376,10 +376,10 @@ export const camera = {
   counterPosition: [0, 2.36, 1.86] as [number, number, number],
   counterPositionNarrow: [0, 2.3, 2.12] as [number, number, number],
   counterTarget: [0, 1.3, 0.04] as [number, number, number],
-  counterNarrowTargetY: 1.1,
+  counterNarrowTargetY: 1.2,
   counterParallax: 0.12,
   counterFitHalfWidth: 0.98,
-  counterFitHalfWidthNarrow: 0.96,
+  counterFitHalfWidthNarrow: 0.86,
   zoomSeconds: 0.85,
 };
 

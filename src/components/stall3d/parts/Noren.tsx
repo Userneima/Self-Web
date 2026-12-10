@@ -76,7 +76,8 @@ export default function Noren({
       {/* Panels suspended below the rod; the outer group rolls them up from the rod */}
       <group ref={roll}>
       <group position={[0, -N.panelHeight / 2 - 0.02, 0]}>
-        {screen && onScreen && <GachaScreen width={total} height={N.panelHeight} onOpen={onScreen} />}
+        {/* Rolled up it is hidden but still hit-testable, so it ignores clicks then. */}
+        {screen && onScreen && <GachaScreen width={total} height={N.panelHeight} onOpen={(at) => !rolled && onScreen(at)} />}
         {!screen && xs.map((x, i) => (
           <Panel
             key={x}

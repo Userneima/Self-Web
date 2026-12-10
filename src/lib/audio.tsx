@@ -182,11 +182,20 @@ const AudioCtx = createContext<AudioContextValue>({
 });
 
 // True once the visitor has clicked, tapped, or pressed a key on this page.
-// Browsers without the User Activation API keep the old try-to-autoplay behavior.
+// Browsers without the User Activation API fall back to our own first-gesture flag,
+// so they also never fetch the music before that gesture.
+let gestured = false;
+if (typeof window !== "undefined") {
+  const mark = () => {
+    gestured = true;
+  };
+  window.addEventListener("pointerdown", mark, { capture: true, once: true });
+  window.addEventListener("keydown", mark, { capture: true, once: true });
+}
 function hasUserActivated(): boolean {
   if (typeof navigator === "undefined") return false;
   const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
-  return ua ? ua.hasBeenActive : true;
+  return ua ? ua.hasBeenActive : gestured;
 }
 
 export function AudioProvider({ children }: { children: React.ReactNode }) {
