@@ -14,8 +14,25 @@ import { GachaScreen } from "./Easter";
 // and geometric crests (zero text), softly uplit at night so they read crisply,
 // rippling gently in the breeze and fluttering briskly when tapped. On easter-egg
 // visits the same space holds an LED screen instead (see Easter.tsx).
-export default function Noren({ screen = false, onScreen }: { screen?: boolean; onScreen?: (at: THREE.Vector3) => void }) {
+export default function Noren({
+  screen = false,
+  onScreen,
+  rolled = false,
+}: {
+  screen?: boolean;
+  onScreen?: (at: THREE.Vector3) => void;
+  /** Counter view: the curtains roll up to the rod so they don't cover the chef. */
+  rolled?: boolean;
+}) {
   const { reduce, isDay } = useScene();
+  const roll = useRef<THREE.Group>(null);
+  useFrame((_, dt) => {
+    const g = roll.current;
+    if (!g) return;
+    const target = rolled ? N.rolledScale : 1;
+    g.scale.y += (target - g.scale.y) * Math.min(1, dt * (reduce ? 60 : 5));
+    g.visible = g.scale.y > N.rolledScale + 0.02;
+  });
   const fabrics = useMemo(() => {
     const side = norenFabricTexture(
       colors.noren,
@@ -56,7 +73,8 @@ export default function Noren({ screen = false, onScreen }: { screen?: boolean; 
         </mesh>
       ))}
 
-      {/* Panels suspended below the rod */}
+      {/* Panels suspended below the rod; the outer group rolls them up from the rod */}
+      <group ref={roll}>
       <group position={[0, -N.panelHeight / 2 - 0.02, 0]}>
         {screen && onScreen && <GachaScreen width={total} height={N.panelHeight} onOpen={onScreen} />}
         {!screen && xs.map((x, i) => (
@@ -69,6 +87,7 @@ export default function Noren({ screen = false, onScreen }: { screen?: boolean; 
             fabric={fabrics[i]}
           />
         ))}
+      </group>
       </group>
     </group>
   );

@@ -117,6 +117,7 @@ export const noren = {
   emissiveDay: 0.04,
   clickKick: 0.11, // extra cloth ripple amplitude when tapped
   clickDecay: 2.2,
+  rolledScale: 0.06, // counter view rolls the curtains up to this fraction of their height
 };
 
 // Easter egg: on some visits the noren turn into an LED screen showing the gacha
@@ -374,7 +375,7 @@ export const camera = {
   // Counter View ("拉近到板前"): elevated framing over both griddle rows while keeping the chef visible below the noren.
   counterPosition: [0, 2.36, 1.86] as [number, number, number],
   counterPositionNarrow: [0, 2.3, 2.12] as [number, number, number],
-  counterTarget: [0, 1.19, 0.04] as [number, number, number],
+  counterTarget: [0, 1.3, 0.04] as [number, number, number],
   counterNarrowTargetY: 1.1,
   counterParallax: 0.12,
   counterFitHalfWidth: 0.98,

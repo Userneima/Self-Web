@@ -162,7 +162,7 @@ export default function Scene(p: SceneProps) {
         <Body />
         <Roof />
         <Signboard onClick={p.onSign} />
-        <Noren screen={p.eggScreen} onScreen={p.onEggScreen} />
+        <Noren screen={p.eggScreen} onScreen={p.onEggScreen} rolled={p.view === "counter"} />
         {lanterns.positions.map((pos, i) => (
           <Lantern key={i} position={pos} phase={i * 1.7} />
         ))}
