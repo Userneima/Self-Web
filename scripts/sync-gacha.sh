@@ -25,7 +25,10 @@ BACK='<a id="back-to-stall" href="../" style="position:fixed;left:12px;top:max(1
 sed -e 's#https://unpkg.com/three@0.160.1/build/three.module.js#./vendor/three/build/three.module.min.js#' \
     -e 's#https://unpkg.com/three@0.160.1/examples/jsm/#./vendor/three/examples/jsm/#' \
     -e "s|</body>|$BACK</body>|" \
+    -e "s|gm.scale.setScalar(MS);gm.rotation.y=MYAW;setSign('p1');|&window.gachaMachineLoaded\&\&window.gachaMachineLoaded(GM);|" \
     "$HTML" > "$DST/gacha.html"
 
 if grep -q 'unpkg.com' "$DST/gacha.html"; then echo "gacha.html still loads from unpkg" >&2; exit 1; fi
+# gacha-i18n.js swaps in the English machine texture through this hook.
+grep -q 'window.gachaMachineLoaded(GM)' "$DST/gacha.html" || { echo "machine-loaded hook not injected; the prototype's model loader changed" >&2; exit 1; }
 echo "synced $(grep -oE "(sounds|models-ai|models-gacha)/[A-Za-z0-9_.-]+\.(mp3|glb)" "$HTML" | sort -u | wc -l | tr -d ' ') assets into $DST"

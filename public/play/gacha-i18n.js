@@ -1,24 +1,44 @@
 // English for the gacha game (a copy of the Douyin gacha EDC prototype, which stays
 // Chinese). scripts/sync-gacha.sh loads this into public/play/gacha.html; it only
-// runs when the site is in English (localStorage.lang === "en"). It swaps every
+// runs when the site is in English (same rule as src/lib/lang.tsx: the saved choice,
+// else English unless the browser language is Chinese). It swaps every
 // Chinese text node and label for its English line here, including text the game
 // writes later, so the prototype itself needs no changes. When the prototype gains
 // new on-screen text, add its line below; anything missing simply stays Chinese.
 (function () {
+  var saved = null;
   try {
-    if (localStorage.getItem("lang") !== "en") return;
-  } catch (e) {
-    return;
-  }
+    saved = localStorage.getItem("lang");
+  } catch (e) {}
+  var en = saved === "en" || (saved !== "zh" && !(navigator.language || "").toLowerCase().startsWith("zh"));
+  if (!en) return;
   document.documentElement.lang = "en";
+
+  // The machine's three signs (拧一下 / 出蛋啦 / 再来一次) are painted into the model's
+  // texture; the page calls this hook once the model is in, and the English copy of
+  // the texture (scripts/make-gacha-sign-en.py) replaces the Chinese one.
+  var signs = new Image();
+  signs.src = "./models-gacha/gacha-machine-en.jpg";
+  window.gachaMachineLoaded = function (GM) {
+    var swap = function () {
+      GM.mats.forEach(function (m) {
+        if (m.map) {
+          m.map.image = signs;
+          m.map.needsUpdate = true;
+        }
+      });
+    };
+    if (signs.complete && signs.naturalWidth) swap();
+    else signs.addEventListener("load", swap, { once: true });
+  };
   // English names run longer than the Chinese ones: let collection labels take two lines
   // instead of cutting them off.
   var css = document.createElement("style");
   css.textContent =
     "#dexGrid button b,#dexGrid button span{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2}" +
-    // On a phone the back link sits over the collection title (the Chinese title is fully
-    // under it); the longer English title would peek out, so hide it the same way.
-    "@media (max-width:600px){#dexPanel h2{visibility:hidden}}";
+    // The back link sits over the collection title (the Chinese title is fully under it);
+    // the longer English title would peek out, so hide it the same way.
+    "#dexPanel h2{visibility:hidden}";
   document.head.appendChild(css);
 
   var EN = {
@@ -82,18 +102,17 @@
     "· 记过": "· saved",
 
     // Taps
-    "点一下，": "Tap,",
-    "点一下，一格一格咔": "Tap, click one notch at a time",
-    "点一下，拧一格": "Tap, twist one notch",
-    "点一下，拧它": "Tap, twist it",
-    "点一下，拨它转": "Tap, flick it round",
-    "点一下，按它": "Tap, press it",
-    "点一下，换一种推法": "Tap, try another way to slide",
-    "点一下，推它": "Tap, slide it",
-    "点一下，摇骰子": "Tap, roll the dice",
-    "点一下，甩一把": "Tap, flip it",
-    "点一下，转一格": "Tap, turn one notch",
-    "点一下，转起来": "Tap, spin it",
+    "点一下，一格一格咔": "Tap to click one notch at a time",
+    "点一下，拧一格": "Tap to twist one notch",
+    "点一下，拧它": "Tap to twist it",
+    "点一下，拨它转": "Tap to flick it round",
+    "点一下，按它": "Tap to press it",
+    "点一下，换一种推法": "Tap to try another way to slide",
+    "点一下，推它": "Tap to slide it",
+    "点一下，摇骰子": "Tap to roll the dice",
+    "点一下，甩一把": "Tap to flip it",
+    "点一下，转一格": "Tap to turn one notch",
+    "点一下，转起来": "Tap to spin it",
     "甲张开了": "The plates opened",
     "再快一点，甲会张开": "A bit faster and the plates open",
     "推到头了，再推往回走": "That's the end, push again to come back",
@@ -273,7 +292,9 @@
   var RULES = [
     [/^(\d+)\/(\d+) 下到「(.+)」$/, function (m) { return m[1] + "/" + m[2] + " to “" + (EN[m[3]] || m[3]) + "”"; }],
     [/^✦ 盘满 · 已盘 (\d+) 下$/, function (m) { return "✦ Fully worn · " + m[1] + " plays"; }],
-    [/^盘出「(.+)」了$/, function (m) { return "Reached “" + (EN[m[1]] || m[1]) + "”"; }],
+    [/^(✦\s*)?盘出「(.+)」了$/, function (m) { return (m[1] || "") + "Reached “" + (EN[m[2]] || m[2]) + "”"; }],
+    // the mode button's own label (already English by then, or not yet) after 点一下，
+    [/^点一下，(.+)$/, function (m) { var e = EN[m[1]] || m[1]; return "Tap to " + e.charAt(0).toLowerCase() + e.slice(1); }],
     [/^已复制 (\d+) 件$/, function (m) { return "Copied " + m[1]; }],
     [/^第 (\d+) 段$/, function (m) { return "Step " + m[1]; }],
     [/^第 (\d+) 下$/, function (m) { return "Play " + m[1]; }],

@@ -1003,7 +1003,7 @@ gltfLoader.load('models-gacha/gacha-titom-edc.glb',gl=>{const root=gl.scene;gm.a
  const pv=obj=>{const c=new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3()),g=new THREE.Group();g.position.copy(c);gm.add(g);gm.updateMatrixWorld(true);g.attach(obj);return g};
  GM.wheel=pv(GM.part.Circle_Low);GM.drum=pv(GM.part.Inside_Low);GM.knob=pv(GM.part.Top_Circle_Low);
  const sz=new THREE.Box3().setFromObject(GM.knob).getSize(new THREE.Vector3());GM.knobAxis=sz.x<sz.y&&sz.x<sz.z?'x':sz.y<sz.z?'y':'z';  // flat disc: thinnest axis
- gm.scale.setScalar(MS);gm.rotation.y=MYAW;setSign('p1');
+ gm.scale.setScalar(MS);gm.rotation.y=MYAW;setSign('p1');window.gachaMachineLoaded&&window.gachaMachineLoaded(GM);
  if(drawWait&&st==='machine'&&!item){drawWait=false;beginDraw()}},
  undefined,()=>{GM.failed=true;if(drawWait){drawWait=false;if(st==='machine'&&!item)showItem('track-1')}});  // model never arrives: draws skip it from now on (review #12)
 // three signs: Pannel_1 拧一拧 (before), Main's own 出蛋啦 (both panels hidden), Pannel_2 再来一次
