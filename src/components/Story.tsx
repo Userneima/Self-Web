@@ -22,7 +22,6 @@ import {
   scenePFromScroll,
   scrollFromSceneP,
   TRACK_CAPTIONS,
-  TRACK_END_P,
   TRACK_SVH,
 } from "@/components/story3d/config";
 import { useSceneFocus } from "@/components/story3d/useSceneFocus";
@@ -815,11 +814,9 @@ export default function Story() {
     const GESTURE_GAP_MS = 220;
     const SETTLE_MS = 200;
     const SWIPE_PX = 36;
-    const stopsP = [
-      0,
-      ...TRACK_CAPTIONS.map((c) => (c.dwell[0] + c.dwell[1]) / 2),
-      TRACK_END_P,
-    ].sort((a, b) => a - b);
+    // The last chapter leads straight into the reading timeline below the track (its top is the
+    // final stop), so the empty backdrop at the track's end is only passed through.
+    const stopsP = [0, ...TRACK_CAPTIONS.map((c) => (c.dwell[0] + c.dwell[1]) / 2)].sort((a, b) => a - b);
 
     let anim = 0;
     let animating = false;
@@ -833,10 +830,14 @@ export default function Story() {
       if (!track) return null;
       const maxScroll = Math.max(1, track.offsetHeight - window.innerHeight);
       const top = track.getBoundingClientRect().top + window.scrollY;
-      return { maxScroll, top, scrolled: window.scrollY - top };
+      const tl = timelineRef.current;
+      const end = tl ? tl.getBoundingClientRect().top + window.scrollY - 24 - top : maxScroll;
+      return { maxScroll, top, end: Math.max(maxScroll, end), scrolled: window.scrollY - top };
     };
-    const stopTops = (g: { maxScroll: number; top: number }) =>
-      stopsP.map((p) => g.top + scrollFromSceneP(p) * g.maxScroll);
+    const stopTops = (g: { maxScroll: number; top: number; end: number }) => [
+      ...stopsP.map((p) => g.top + scrollFromSceneP(p) * g.maxScroll),
+      g.top + g.end,
+    ];
     const nearestIdx = (tops: number[], y: number) => {
       let best = 0;
       tops.forEach((t, i) => {
@@ -848,9 +849,9 @@ export default function Story() {
     const owns = (dir: number) => {
       const g = geometry();
       if (!g || overlayOpenRef.current || focusActiveRef.current) return false;
-      if (g.scrolled < -1 || g.scrolled > g.maxScroll + 1) return false;
+      if (g.scrolled < -1 || g.scrolled > g.end + 1) return false;
       if (dir < 0 && g.scrolled <= 1) return false;
-      if (dir > 0 && g.scrolled >= g.maxScroll - 1) return false;
+      if (dir > 0 && g.scrolled >= g.end - 1) return false;
       return true;
     };
 
@@ -942,7 +943,7 @@ export default function Story() {
       settleTimer = window.setTimeout(() => {
         const g = geometry();
         if (!g || animating || overlayOpenRef.current || focusActiveRef.current) return;
-        if (g.scrolled <= 1 || g.scrolled >= g.maxScroll - 1) return;
+        if (g.scrolled <= 1 || g.scrolled >= g.end - 1) return;
         const tops = stopTops(g);
         glideTo(tops[nearestIdx(tops, window.scrollY)]);
       }, SETTLE_MS);
