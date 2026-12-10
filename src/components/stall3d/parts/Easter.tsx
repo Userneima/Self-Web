@@ -178,7 +178,7 @@ void main() {
 `;
 const holoFrag = /* glsl */ `
 uniform vec3 base;
-uniform vec3 edge;
+uniform float fill;
 uniform float time;
 uniform float flicker;
 varying vec3 vN;
@@ -187,95 +187,48 @@ varying vec3 vWorld;
 void main() {
   float fres = pow(1.0 - abs(dot(normalize(vN), vView)), 2.2);
   float scan = 0.55 + 0.45 * sin(vWorld.y * 260.0 - time * 7.0);
-  // Sauce cap on top, like the real balls.
-  float cap = smoothstep(0.2, 0.4, vN.y);
-  // Mayo zigzag across the cap.
-  float zig = cap * smoothstep(0.75, 0.95, sin(vWorld.x * 90.0 + 2.5 * sin(vWorld.z * 70.0)));
-  vec3 col = mix(base, edge, cap * 0.5);
-  col = mix(col, vec3(1.0), zig * 0.8 + fres * 0.35);
-  float a = (0.3 + 0.7 * fres + zig * 0.4) * (0.6 + 0.4 * scan) * flicker;
+  vec3 col = mix(base, vec3(1.0), fres * 0.35);
+  float a = (fill + (1.0 - fill) * fres) * (0.6 + 0.4 * scan) * flicker;
   gl_FragColor = vec4(col * 1.25, clamp(a, 0.0, 0.95));
 }
 `;
 
-let halo: THREE.Texture | null = null;
-function haloTexture() {
-  if (halo) return halo;
-  const c = document.createElement("canvas");
-  c.width = c.height = 128;
-  const g = c.getContext("2d")!;
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, "rgba(255,255,255,0.9)");
-  grad.addColorStop(0.35, "rgba(255,255,255,0.35)");
-  grad.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
-  halo = new THREE.CanvasTexture(c);
-  return halo;
+/** Shared clock for every part of the hologram ball, so they scan and glitch together. */
+export function useHoloClock() {
+  const { reduce } = useScene();
+  const clock = useMemo(() => ({ time: { value: 0 }, flicker: { value: 1 } }), []);
+  useFrame(({ clock: c }) => {
+    const t = c.elapsedTime;
+    clock.time.value = reduce ? 0 : t;
+    // Steady glow with a short glitch every few seconds.
+    clock.flicker.value = !reduce && t % 4.3 > 4.05 ? 0.35 + 0.4 * Math.abs(Math.sin(t * 90)) : 1;
+  });
+  return clock;
 }
 
-export function HoloBall({ position, onHint }: { position: [number, number, number]; onHint: (at: THREE.Vector3) => void }) {
-  const { reduce } = useScene();
-  const cursor = useHoverCursor();
-  const ball = useRef<THREE.Group>(null);
-  const uniforms = useMemo(
-    () => ({
-      base: { value: new THREE.Color(egg.holo.color) },
-      edge: { value: new THREE.Color(egg.holo.edge) },
-      time: { value: 0 },
-      flicker: { value: 1 },
-    }),
-    [],
-  );
-
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    uniforms.time.value = reduce ? 0 : t;
-    // Steady glow with a short glitch every few seconds.
-    const glitch = !reduce && (t % 4.3) > 4.05 ? 0.35 + 0.4 * Math.abs(Math.sin(t * 90)) : 1;
-    uniforms.flicker.value = glitch;
-    if (ball.current) {
-      ball.current.position.y = egg.holo.lift + (reduce ? 0 : Math.sin(t * 1.6) * 0.012);
-      ball.current.rotation.y = reduce ? 0 : t * 0.8;
-      ball.current.position.x = glitch < 1 ? Math.sin(t * 140) * 0.004 : 0;
-    }
+/**
+ * Hologram material for one part of a takoyaki model: the batter and sauce glow in
+ * two cyans, the mayo white and the small garnish pink, so it still reads as a takoyaki.
+ */
+export function holoMaterialFor(partName: string, clock: ReturnType<typeof useHoloClock>) {
+  const [color, fill] = /Batter/.test(partName)
+    ? [egg.holo.color, 0.34]
+    : /Sauce|Glaze/.test(partName)
+      ? [egg.holo.sauce, 0.62]
+      : /Mayo|Cream/.test(partName)
+        ? ["#ffffff", 0.8]
+        : [egg.holo.edge, 0.75];
+  return new THREE.ShaderMaterial({
+    vertexShader: holoVert,
+    fragmentShader: holoFrag,
+    uniforms: {
+      base: { value: new THREE.Color(color) },
+      fill: { value: fill },
+      time: clock.time,
+      flicker: clock.flicker,
+    },
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
   });
-
-  const r = egg.holo.radius;
-  return (
-    <group position={position}>
-      <group ref={ball} position={[0, egg.holo.lift, 0]}>
-        <mesh
-          onPointerOver={(e) => {
-            e.stopPropagation();
-            cursor.over();
-          }}
-          onPointerOut={() => cursor.out()}
-          onClick={(e: ThreeEvent<MouseEvent>) => {
-            e.stopPropagation();
-            onHint(e.point.clone());
-          }}
-        >
-          <sphereGeometry args={[r, 32, 24]} />
-          <shaderMaterial
-            vertexShader={holoVert}
-            fragmentShader={holoFrag}
-            uniforms={uniforms}
-            transparent
-            depthWrite={false}
-            toneMapped={false}
-          />
-        </mesh>
-        {/* Soft halo so it reads as light, not a glass bead */}
-        <sprite scale={[r * 3.6, r * 3.6, 1]}>
-          <spriteMaterial map={haloTexture()} color={egg.holo.color} transparent opacity={0.45} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
-        </sprite>
-        {/* Coarse wire shell: reads as something digital, not glass */}
-        <mesh scale={1.12}>
-          <icosahedronGeometry args={[r, 1]} />
-          <meshBasicMaterial color={egg.holo.color} wireframe transparent opacity={0.55} depthWrite={false} toneMapped={false} />
-        </mesh>
-      </group>
-    </group>
-  );
 }

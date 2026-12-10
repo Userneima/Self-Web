@@ -120,7 +120,7 @@ export const noren = {
 };
 
 // Easter egg: on some visits the noren turn into an LED screen showing the gacha
-// machine (the only way into the game); a hologram takoyaki by the menu board is
+// machine (the only way into the game); a hologram takoyaki on the griddle is
 // always there and only hints that something is hidden.
 export const egg = {
   screenChance: 1 / 3,
@@ -130,12 +130,12 @@ export const egg = {
   screenGlow: { night: 2.3, day: 1.9 },
   holo: {
     color: "#62f3ff",
+    sauce: "#2f8dff",
     edge: "#ff7ad9",
     // Takes one well of the back row (the row by the chef), like each work owns a ball.
     // Column 3 is the one the chef flips, so keep clear of it.
     col: 2,
-    radius: 0.11, // about a real ball's size
-    lift: 0.05, // centre height above the well, sitting in it like its neighbours
+    model: "Ball_Skardi", // which takoyaki model it is a hologram of (sauce, mayo lattice, bonito)
   },
 };
 
@@ -372,12 +372,12 @@ export const camera = {
   narrowFooterGapPx: 14, // free space kept between the menu board's feet and the footer bar
   narrowFeetClearance: 0.2, // the board's front legs splay this far forward of its centre
   // Counter View ("拉近到板前"): elevated framing over both griddle rows while keeping the chef visible below the noren.
-  counterPosition: [0, 2.22, 2.18] as [number, number, number],
-  counterPositionNarrow: [0, 2.12, 2.44] as [number, number, number],
-  counterTarget: [0, 1.32, 0.06] as [number, number, number],
-  counterNarrowTargetY: 1.12,
+  counterPosition: [0, 2.36, 1.86] as [number, number, number],
+  counterPositionNarrow: [0, 2.3, 2.12] as [number, number, number],
+  counterTarget: [0, 1.19, 0.04] as [number, number, number],
+  counterNarrowTargetY: 1.1,
   counterParallax: 0.12,
-  counterFitHalfWidth: 1.08,
+  counterFitHalfWidth: 0.98,
   counterFitHalfWidthNarrow: 0.96,
   zoomSeconds: 0.85,
 };

@@ -82,11 +82,8 @@ export default function Stall3D() {
   const [contactOpen, setContactOpen] = useState(false);
   // Easter egg: decided once per page load, after mount so the static HTML stays the same.
   const [eggScreen, setEggScreen] = useState(false);
-  const [eggHint, setEggHint] = useState(false);
-  const hintTimer = useRef<number | null>(null);
   useEffect(() => {
     setEggScreen(Math.random() < egg.screenChance);
-    return () => void (hintTimer.current && window.clearTimeout(hintTimer.current));
   }, []);
   const [mode, setMode] = useState<DayNightMode>("night");
   const [realHours, setRealHours] = useState<number>(21);
@@ -182,7 +179,8 @@ export default function Stall3D() {
     () =>
       griddleSlots.map((s) => ({
         slug: s.slug,
-        done: Boolean(s.slug),
+        done: Boolean(s.slug || s.holo),
+        holo: s.holo,
         label: s.title ?? "",
         row: s.row,
         col: s.col,
@@ -365,12 +363,6 @@ export default function Stall3D() {
               onMenu={(href, at) => go(href, at)}
               eggScreen={eggScreen}
               onEggScreen={(at) => go(egg.gameHref, at)}
-              onEggHint={() => {
-                playWoodTap();
-                setEggHint(true);
-                if (hintTimer.current) window.clearTimeout(hintTimer.current);
-                hintTimer.current = window.setTimeout(() => setEggHint(false), 2600);
-              }}
               onToggleDayNight={toggleDayNight}
               onMiss={() => {
                 armed.current = null;
@@ -527,15 +519,6 @@ export default function Stall3D() {
           }}
         />
       </div>
-
-      {eggHint && (
-        <div
-          role="status"
-          className="pointer-events-none absolute bottom-28 left-1/2 z-40 -translate-x-1/2 rounded-full border border-[#62f3ff]/50 bg-[#0b0d1a]/85 px-4 py-2 text-sm text-[#d9fbff] shadow-[0_0_18px_rgba(98,243,255,0.35)] backdrop-blur-md"
-        >
-          {t({ zh: "这里藏着一个场景彩蛋", en: "There's a hidden easter egg in this scene" })}
-        </div>
-      )}
 
       {contactOpen && <ContactCardModal open={contactOpen} onClose={closeContact} isDay={isDay} />}
 

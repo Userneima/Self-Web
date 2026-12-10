@@ -5,6 +5,7 @@ import { assetPath } from "@/lib/asset";
 import { experience, projects } from "@/content/resume";
 import { SoundToggle } from "@/lib/audio";
 import { LangToggle, useLang, type T } from "@/lib/lang";
+import { egg } from "@/components/stall3d/config";
 
 export const CONTACT_ACTION = "#contact";
 export type StallView = "overview" | "counter";
@@ -28,6 +29,8 @@ const BALL_KIND_LABEL: Record<BallKind, T> = {
 // 9 wells accommodate up to 9 entries automatically as entries are added.
 export type BallData = {
   slug?: string;
+  /** The hologram easter-egg ball: shows a card like a work, but opens nothing. */
+  holo?: boolean;
   title?: string;
   kind?: BallKind;
   role?: T;
@@ -53,7 +56,7 @@ const PROJECT_FILL_ORDER: [0 | 1, number][] = [
   [1, 2],
   [1, 0],
   [1, 4],
-];
+].filter(([row, col]) => !(row === 1 && col === egg.holo.col)) as [0 | 1, number][];
 
 const stallEntries = [
   ...projects.map((p) => ({ ...p, kind: p.charity ? ("charity" as const) : ("solo" as const) })),
@@ -83,7 +86,7 @@ export const griddleSlots: GriddleSlot[] = [
     row: 1 as const,
     col,
     chefFlip: col === CHEF_COL,
-    ...(col === CHEF_COL ? {} : slotByKey.get(`1-${col}`)),
+    ...(col === CHEF_COL ? {} : col === egg.holo.col ? { holo: true } : slotByKey.get(`1-${col}`)),
   })),
 ];
 
@@ -213,6 +216,22 @@ export function BallLabel({
   const cardClass =
     "w-[min(276px,82vw)] rounded-xl border border-[#e5dac6] bg-[#fdfbf6] px-4 py-3 text-left text-[#1d1915] shadow-[0_18px_40px_-14px_rgba(8,4,14,0.72)] backdrop-blur-md " +
     className;
+
+  if (ball.holo) {
+    return (
+      <div className={cardClass}>
+        <p className="font-serif-zh text-[16.5px] font-semibold leading-tight text-[#171310]">
+          {t({ zh: "全息章鱼烧", en: "Hologram takoyaki" })}
+        </p>
+        <p className="mt-1.5 text-[12.5px] leading-[1.6] text-[#575046]">
+          {t({
+            zh: "它不是作品，是个线索：这个摊子上藏着一个彩蛋。",
+            en: "Not a project, just a clue: there's an easter egg hidden somewhere on this stall.",
+          })}
+        </p>
+      </div>
+    );
+  }
 
   if (!ball.slug) {
     return (

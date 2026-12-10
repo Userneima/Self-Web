@@ -43,7 +43,6 @@ export type SceneProps = {
   /** Easter egg: the noren are an LED screen this visit. */
   eggScreen: boolean;
   onEggScreen: (at: THREE.Vector3) => void;
-  onEggHint: (at: THREE.Vector3) => void;
   onToggleDayNight: () => void;
   onMiss: () => void;
   onReady?: () => void;
@@ -167,7 +166,7 @@ export default function Scene(p: SceneProps) {
         {lanterns.positions.map((pos, i) => (
           <Lantern key={i} position={pos} phase={i * 1.7} />
         ))}
-        <Griddle balls={p.balls} view={p.view} hover={p.hover} onHover={p.onHover} onSelect={p.onBall} onHoloHint={p.onEggHint} />
+        <Griddle balls={p.balls} view={p.view} hover={p.hover} onHover={p.onHover} onSelect={p.onBall} />
         <OctopusChef view={p.view} hoverPos={hoverPos} />
         <Steam />
         <FrontPlate onClick={p.view === "overview" ? p.onEnterCounter : undefined} />

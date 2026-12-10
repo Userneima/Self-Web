@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { assetPath } from "@/lib/asset";
 import { colors, counterTop, egg, flavorBySlug, getChefFlipState, griddle as G, slotPosition, takoyaki as K } from "../config";
-import { HoloBall } from "./Easter";
+import { holoMaterialFor, useHoloClock } from "./Easter";
 import { useScene } from "../context";
 import { preloadGLTF, useGLTFModel } from "../gltf";
 import { RoundedBox } from "../RoundedBox";
@@ -28,11 +28,13 @@ export type BallInfo = {
   row: 0 | 1;
   col: number;
   chefFlip?: boolean;
+  holo?: boolean;
 };
 
 /** World coordinates of well (`row`, `col`) on the griddle deck (`row 0` is front). */
 
-function pickVariantName(slug: string | undefined, done: boolean, chefFlip: boolean, seed: number): string {
+function pickVariantName(slug: string | undefined, done: boolean, chefFlip: boolean, seed: number, holo: boolean): string {
+  if (holo) return egg.holo.model;
   if (chefFlip) return "Ball_Cooking_A";
   if (!done) return seed % 2 === 0 ? "Ball_Cooking_A" : "Ball_Cooking_B";
   if (slug && flavorBySlug[slug]) return flavorBySlug[slug].model;
@@ -48,14 +50,12 @@ export default function Griddle({
   hover,
   onHover,
   onSelect,
-  onHoloHint,
 }: {
   balls: BallInfo[];
   view: StallView;
   hover: number | null;
   onHover: (i: number | null) => void;
   onSelect: (i: number, at: THREE.Vector3) => void;
-  onHoloHint?: (at: THREE.Vector3) => void;
 }) {
   const surface = counterTop + G.height;
   const { reduce } = useScene();
@@ -205,9 +205,6 @@ export default function Griddle({
             />
           );
         }
-        if (onHoloHint && b.row === 1 && b.col === egg.holo.col && !b.slug) {
-          return <HoloBall key={`slot-${b.row}-${b.col}`} position={at} onHint={onHoloHint} />;
-        }
         const interactive = view === "counter" || b.row === 0 || b.done;
         return (
           <Ball
@@ -215,6 +212,7 @@ export default function Griddle({
             position={at}
             slug={b.slug}
             done={b.done}
+            holo={b.holo}
             seed={i + 10}
             active={hover === i}
             onOver={interactive ? () => onHover(i) : undefined}
@@ -235,17 +233,20 @@ function TakoyakiBallModel({
   seed,
   active,
   reduce,
+  holo = false,
 }: {
   slug?: string;
   done: boolean;
+  holo?: boolean;
   chefFlip: boolean;
   seed: number;
   active: boolean;
   reduce: boolean;
 }) {
   const { scene } = useGLTFModel(TAKOYAKI_MODEL_URL);
-  const variantName = pickVariantName(slug, done, chefFlip, seed);
+  const variantName = pickVariantName(slug, done, chefFlip, seed, holo);
   const needsOwnMaterial = done && Boolean(slug);
+  const holoClock = useHoloClock();
 
   const cloned = useMemo(() => {
     const srcRoot = scene.getObjectByName(variantName) ?? scene.children[0];
@@ -253,7 +254,7 @@ function TakoyakiBallModel({
     const root = srcRoot.clone(true);
     root.position.set(0, 0, 0);
 
-    const mats: THREE.MeshStandardMaterial[] = [];
+    const mats: THREE.Material[] = [];
     const matMap = new Map<THREE.Material, THREE.Material>();
     const crowns: { obj: THREE.Object3D; baseRot: [number, number, number] }[] = [];
 
@@ -265,9 +266,14 @@ function TakoyakiBallModel({
         });
       }
       if (obj instanceof THREE.Mesh) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
-        if (needsOwnMaterial) {
+        obj.castShadow = !holo;
+        obj.receiveShadow = !holo;
+        if (holo) {
+          // Hologram: each part gets its own glowing material, named after the part.
+          const holoMat = holoMaterialFor(obj.name, holoClock);
+          mats.push(holoMat);
+          obj.material = holoMat;
+        } else if (needsOwnMaterial) {
           const cloneMat = (m: THREE.Material) => {
             let next = matMap.get(m);
             if (!next) {
@@ -299,7 +305,7 @@ function TakoyakiBallModel({
     });
 
     return { root, mats, crowns };
-  }, [scene, variantName, needsOwnMaterial]);
+  }, [scene, variantName, needsOwnMaterial, holo, holoClock]);
 
   useEffect(() => {
     return () => {
@@ -315,6 +321,7 @@ function TakoyakiBallModel({
   useEffect(() => {
     if (!cloned) return;
     for (const m of cloned.mats) {
+      if (!(m instanceof THREE.MeshStandardMaterial)) continue;
       m.emissive.copy(active ? hoverWarm : blackCol);
       m.emissiveIntensity = active ? 0.16 : 0;
     }
@@ -347,6 +354,7 @@ function Ball({
   position,
   slug,
   done,
+  holo = false,
   seed,
   active = false,
   flippedByChef = false,
@@ -357,6 +365,7 @@ function Ball({
   position: [number, number, number];
   slug?: string;
   done: boolean;
+  holo?: boolean;
   seed: number;
   active?: boolean;
   flippedByChef?: boolean;
@@ -492,6 +501,7 @@ function Ball({
               <TakoyakiBallModel
                 slug={slug}
                 done={done}
+                holo={holo}
                 chefFlip={flippedByChef}
                 seed={seed}
                 active={active}
