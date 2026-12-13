@@ -518,18 +518,8 @@ export default function Stall3D() {
         </div>
       )}
 
-      {/* Phones show the menu board in front of the stall; the footer links stay as the plain-HTML way in. */}
       <div ref={footerRef} className="relative z-20">
-        <StallFooter
-          isDay={isDay}
-          view={view}
-          onToggleView={toggleView}
-          showMenuLinks="md:hidden [@media(max-aspect-ratio:4/5)]:!flex"
-          onOpenContact={() => {
-            playWoodTap();
-            openContact();
-          }}
-        />
+        <StallFooter isDay={isDay} view={view} onToggleView={toggleView} />
       </div>
 
       {contactOpen && <ContactCardModal open={contactOpen} onClose={closeContact} isDay={isDay} />}

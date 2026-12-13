@@ -116,17 +116,13 @@ export function StallHeader({ isDay = false }: { isDay?: boolean }) {
 }
 
 export function StallFooter({
-  showMenuLinks = "md:hidden",
   isDay = false,
   view = "overview",
   onToggleView,
-  onOpenContact,
 }: {
-  showMenuLinks?: string;
   isDay?: boolean;
   view?: StallView;
   onToggleView?: () => void;
-  onOpenContact?: () => void;
 }) {
   const { t } = useLang();
   const inCounter = view === "counter";
@@ -178,22 +174,6 @@ export function StallFooter({
           <span>{t({ zh: "简历", en: "Resume" })}</span>
           <span aria-hidden>→</span>
         </Link>
-        {/* On narrow screens the 3D menu board is hidden, so Story and Contact sit alongside. */}
-        <Link
-          href="/story"
-          className={`link-draw py-1.5 text-[13px] ${isDay ? "text-[#3f3328] hover:text-[#1c140e]" : "text-[#d6cec1] hover:text-[#fff6e8]"} ${showMenuLinks}`}
-        >
-          {t({ zh: "我的故事", en: "My story" })}
-        </Link>
-        {onOpenContact && (
-          <button
-            type="button"
-            onClick={onOpenContact}
-            className={`link-draw py-1.5 text-[13px] ${isDay ? "text-[#3f3328] hover:text-[#1c140e]" : "text-[#d6cec1] hover:text-[#fff6e8]"} ${showMenuLinks}`}
-          >
-            {t({ zh: "联系我", en: "Contact" })}
-          </button>
-        )}
       </div>
     </footer>
   );

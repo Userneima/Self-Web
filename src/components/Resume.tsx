@@ -128,6 +128,14 @@ export default function Resume() {
           >
             {t({ zh: "王愉超", en: "Wang Yuchao" })}
           </h1>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={assetPath("/images/portrait.webp")}
+            alt=""
+            width={100}
+            height={100}
+            className="ml-auto size-16 shrink-0 rounded-xl sm:size-[100px]"
+          />
         </div>
 
         <dl className="mt-6 grid grid-cols-1 gap-x-10 gap-y-2 border-t border-[#e4d8c4] pt-5 text-[14.5px] sm:grid-cols-2">
