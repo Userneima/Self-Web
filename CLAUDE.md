@@ -25,6 +25,8 @@
 | 全局 Web Audio 合成 BGM 与音效 | `src/lib/audio.tsx` |
 | 减弱动效监听 | `src/lib/reducedMotion.ts` |
 | 首屏导航菜单、铁板槽位与共用头尾/作品浮卡 | `src/components/stall-shared.tsx` |
+| 两处留言的提交结果与待审提示 | `src/lib/commentStatus.ts` |
+| 留言分流与飞书通知 | `services/comments/index.cjs` 保留 Waline 防刷，普通留言直接公开，反垃圾命中或含多个链接的留言待审。`feishu.cjs` 在保存后通知私有群。独立部署 self-web-comments，先在该目录跑 `node --test *.test.cjs`，不发线上测试留言 |
 | 首页留言本双页弹窗、调色板涂鸦与矢量编解码（与 `/story` 共用留言路径） | `src/components/GuestCord.tsx`、`src/lib/guestDoodle.ts` |
 | 简历与详情页共用暖纸顶栏外壳 | `src/components/ReadingShell.tsx` |
 

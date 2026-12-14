@@ -1,5 +1,6 @@
 "use client";
 
+import { submissionStatus, waitingMessage } from "@/lib/commentStatus";
 import { useEffect, useRef, useState } from "react";
 import { addComment, getComment, updateComment, type GetCommentResponse, type WalineComment } from "@waline/api";
 import {
@@ -69,7 +70,7 @@ export default function StoryComments() {
   const [contact, setContact] = useState("");
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<"approved" | "waiting">();
 
   useEffect(() => {
     const observer = new IntersectionObserver(entries => {
@@ -115,7 +116,8 @@ export default function StoryComments() {
       });
       if (result.errno || !result.data?.objectId) throw new Error();
       dialog.current?.close();
-      setSent(true);
+      const status = submissionStatus(result.data);
+      setSent(status);
       setContact("");
       setMessage("");
       if (!reply) setPage(1);
@@ -141,7 +143,7 @@ export default function StoryComments() {
         <textarea ref={editor} aria-labelledby="story-comments-title" rows={3} maxLength={1000}
           placeholder={t({ zh: "想对我说点什么？", en: "What’s on your mind?" })}
           className="block w-full resize-y bg-transparent text-base leading-7 placeholder:text-[#b7adbf] focus:outline-none"
-          value={message} onChange={e => { setMessage(e.target.value); setSent(false); }}
+          value={message} onChange={e => { setMessage(e.target.value); setSent(undefined); }}
           onKeyDown={e => {
             if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -150,7 +152,9 @@ export default function StoryComments() {
           }} />
         <div className="mt-3 flex items-center justify-between">
           <span role="status" className="text-xs text-[#c2b7ca]">
-            {sent ? t({ zh: "已发送", en: "Sent" }) : message.length + " / 1000"}
+            {sent === "waiting"
+              ? t(waitingMessage)
+              : sent ? t({ zh: "已发送", en: "Sent" }) : message.length + " / 1000"}
           </span>
           <button type="button" className={primary} disabled={!message.trim() || sending} onClick={identify}>
             {t({ zh: "发送", en: "Send" })}
@@ -203,7 +207,7 @@ export default function StoryComments() {
                   <Like item={item} />
                   <button className="py-1 pl-2 text-[#dfd3c7]" onClick={() => {
                     setReply({ item, root: root.objectId });
-                    setSent(false);
+                    setSent(undefined);
                     editor.current?.focus();
                   }}>{t({ zh: "回复", en: "Reply" })}</button>
                 </div>

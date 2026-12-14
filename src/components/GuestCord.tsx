@@ -1,5 +1,6 @@
 "use client";
 
+import { submissionStatus, waitingMessage } from "@/lib/commentStatus";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { addComment, getComment, updateComment, type GetCommentResponse, type WalineComment } from "@waline/api";
 import {
@@ -581,7 +582,7 @@ export function GuestDialog({ close, isDay = false }: { close: () => void; isDay
   const [contact, setContact] = useState("");
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<"approved" | "waiting">();
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -630,13 +631,14 @@ export function GuestDialog({ close, isDay = false }: { close: () => void; isDay
       });
       if (result.errno || !result.data?.objectId) throw new Error();
       sigDialogRef.current?.close();
-      setSent(true);
+      const status = submissionStatus(result.data);
+      setSent(status);
       setContact("");
       setMessage("");
       setStrokes([]);
       if (!reply) setPage(1);
       setReply(undefined);
-      setMobileTab("read");
+      setMobileTab(status === "waiting" ? "write" : "read");
       setRefresh((v) => v + 1);
     } catch {
       setFailed(true);
@@ -795,7 +797,7 @@ export function GuestDialog({ close, isDay = false }: { close: () => void; isDay
                               className="px-1.5 py-0.5 text-xs text-[#6f5d4b] hover:text-[#24150c]"
                               onClick={() => {
                                 setReply({ item, root: root.objectId });
-                                setSent(false);
+                                setSent(undefined);
                                 setMobileTab("write");
                                 window.setTimeout(() => editorRef.current?.focus(), 60);
                               }}
@@ -888,7 +890,7 @@ export function GuestDialog({ close, isDay = false }: { close: () => void; isDay
               value={message}
               onChange={(e) => {
                 setMessage(e.target.value);
-                setSent(false);
+                setSent(undefined);
               }}
               onKeyDown={(e) => {
                 if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !e.nativeEvent.isComposing) {
@@ -902,7 +904,7 @@ export function GuestDialog({ close, isDay = false }: { close: () => void; isDay
               strokes={strokes}
               onChange={(next) => {
                 setStrokes(next);
-                setSent(false);
+                setSent(undefined);
               }}
               disabled={sending}
             />
@@ -910,7 +912,9 @@ export function GuestDialog({ close, isDay = false }: { close: () => void; isDay
             <div className="mt-4 flex items-center justify-between gap-3 pt-1">
               <span role="status" className="text-xs text-[#7d6c58]">
                 {sent
-                  ? t({ zh: "已写进本子", en: "Added to guestbook" })
+                  ? sent === "waiting"
+                    ? t(waitingMessage)
+                    : t({ zh: "已写进本子", en: "Added to guestbook" })
                   : strokes.length >= MAX_DOODLE_STROKES
                     ? t({
                         zh: `已画满 ${MAX_DOODLE_STROKES} 笔（可撤销或清空）`,
