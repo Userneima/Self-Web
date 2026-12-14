@@ -445,6 +445,27 @@ export const projects: Entry[] = [
             },
           ],
         },
+        {
+          heading: { zh: "模型升级了，哪些经验还值得留？", en: "What survives a model upgrade?" },
+          lead: {
+            zh: "我现在记一条经验，会先问自己，换个更强的模型，这个判断还成立吗？如果不成立了，我怎么知道？",
+            en: "Before I save a lesson, I ask myself whether it would still hold with a stronger model. If it stopped working, how would I know?",
+          },
+          body: [
+            {
+              zh: "有两次，定期复盘的任务明明显示成功了，我却没看到结果。翻回去看，才发现 agent 还在等我授权。后来我把提醒挪到了我正在用的对话里，复盘写完、同步好，才记一次成功。",
+              en: "Twice, a scheduled review showed up as successful, but I couldn’t find the results. Both times the agent was still waiting for my approval. I moved the reminder into the chat I was using. Now I only mark a review complete once it’s written and synced.",
+            },
+            {
+              zh: "哪天工具能把等我授权的事直接推到眼前，我可能就不需要这条提醒了。但**判断一件事做没做完，得看最后该交的东西有没有交到手**。这条我放进了自己的思维模型库。下次碰到类似的问题，换个工具也用得上。",
+              en: "If a tool starts putting pending approvals right in front of me, I may drop that reminder. I’ll keep one question in my library of mental models, though. **Did I actually get what the task was supposed to deliver?** I can ask that no matter which tool I use.",
+            },
+            {
+              zh: "至于专门给某一代模型打的补丁，我会把当时出错的例子一起留下。换模型时，拿掉补丁再试一遍，还得换个没见过的任务试。两边都能稳定做对，就可以把补丁撤了。要是带着它反而做错了，就拿这个新错误去改它。",
+              en: "For a workaround tied to one model, I keep the case that exposed the problem. When I switch models, I try the original case and a fresh task without the workaround. If both consistently go well, I can retire it. If the workaround itself causes mistakes, those give me a test case for its replacement.",
+            },
+          ],
+        },
       ],
     },
   },
