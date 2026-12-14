@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { GuestDialog } from "./GuestCord";
 import ContactCardModal from "@/components/ContactCardModal";
 import { CONTACT_ACTION, StallHeader } from "@/components/stall-shared";
 import { allEntries } from "@/content/resume";
@@ -13,6 +14,7 @@ import { useLang, usePageTitle } from "@/lib/lang";
 export default function StallFallback() {
   const { t } = useLang();
   const { playWoodTap } = useAudio();
+  const [guestOpen, setGuestOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
 
   usePageTitle({ zh: "王愉超", en: "Wang Yuchao" });
@@ -87,6 +89,13 @@ export default function StallFallback() {
           >
             {t({ zh: "联系我", en: "Contact" })}
           </button>
+          <button
+            type="button"
+            onClick={() => setGuestOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#dfd2bc] bg-[#fffdf8] px-4 py-1.5 text-[13.5px] font-medium text-[#1c1814] transition-colors hover:border-[#c13b2a]/50 hover:text-[#c13b2a]"
+          >
+            {t({ zh: "留言本", en: "Guestbook" })}
+          </button>
         </div>
 
         <ul className="mt-10 divide-y divide-[#e4d8c4] border-t border-[#e4d8c4]">
@@ -113,6 +122,7 @@ export default function StallFallback() {
         </ul>
       </main>
 
+      {guestOpen && <GuestDialog close={() => setGuestOpen(false)} isDay />}
       <ContactCardModal open={contactOpen} onClose={closeContact} isDay />
     </div>
   );

@@ -312,6 +312,20 @@ export const menuBoard = {
   },
 };
 
+export const guestNotebook = {
+  // Rests on the open front-right hinoki countertop apron in front of the griddle,
+  // prominently visible in both desktop and mobile Counter View ("拉近到板前").
+  x: 0.56,
+  z: 0.555,
+  rotationY: -0.18,
+  title: { zh: "留言本", en: "Guestbook" } as T,
+  hoverLift: 0.014,
+  hoverTiltDeg: 5.5,
+  emissiveNight: 0.14,
+  emissiveDay: 0.02,
+  hoverEmissiveBoost: 0.20,
+};
+
 export const sky = {
   // How far the dawn/dusk tint pulls the horizon toward skyGoldenHorizon. The sky
   // dome and the ground fog must share it or a seam shows at the horizon.

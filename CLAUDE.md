@@ -3,7 +3,7 @@
 - 目的：让点进来的人了解王愉超是一个什么样的人，不只是简历页。
 - 线上：`https://yuchao.tech`、`https://self-web-omega.vercel.app`（部署前必须经他同意；`GITHUB_ACTIONS=true` 时走 `/Self-Web` basePath）。
 - 路由（Next.js 静态导出 `output: "export"`，全站字体自托管、零外部字体请求）：
-  - `/`：3D 章鱼烧摊首屏（`Stall3D` + Blender `octopus-chef.glb` / `takoyaki-balls.glb`，Web Audio 昼夜 BGM，无 WebGL 回退 `StallFallback`）。
+  - `/`：3D 章鱼烧摊首屏（`Stall3D` + Blender `octopus-chef.glb` / `takoyaki-balls.glb` / `guest-notebook.glb`，板前视角可点开双页留言本写字涂鸦，Web Audio 昼夜 BGM，无 WebGL 回退 `StallFallback`）。
   - `/resume`：王愉超的简历。
   - `/p/<slug>`：实习与作品详情页（`skardi`、`fluentflow`、`glimmer`、`agent-workspace`、`panda-wiki`；`charity: true` 的条目在首屏标「公益项目」）。
   - `/play/gacha.html`：首页彩蛋，抖音扭蛋 EDC 卡片的静态拷贝（`scripts/sync-gacha.sh` 从原型目录同步，three 0.160.1 放在 `public/play/vendor/three`，不走 Next 路由）。原型只有中文，英文由本仓库的 `public/play/gacha-i18n.js` 在 `localStorage.lang` 为 `en` 时逐条替换；原型加了新的界面文字，就在那份词表里补英文；扭蛋机模型贴图里的三块中文牌子换成 `models-gacha/gacha-machine-en.jpg`，同步来新模型后跑 `scripts/make-gacha-sign-en.py` 重做。
@@ -25,6 +25,7 @@
 | 全局 Web Audio 合成 BGM 与音效 | `src/lib/audio.tsx` |
 | 减弱动效监听 | `src/lib/reducedMotion.ts` |
 | 首屏导航菜单、铁板槽位与共用头尾/作品浮卡 | `src/components/stall-shared.tsx` |
+| 首页留言本双页弹窗、调色板涂鸦与矢量编解码（与 `/story` 共用留言路径） | `src/components/GuestCord.tsx`、`src/lib/guestDoodle.ts` |
 | 简历与详情页共用暖纸顶栏外壳 | `src/components/ReadingShell.tsx` |
 
 ## 设计约束（Linear / Apple Notes 极简原则）

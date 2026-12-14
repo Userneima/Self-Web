@@ -2,6 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { addComment, getComment, updateComment, type GetCommentResponse, type WalineComment } from "@waline/api";
+import {
+  DOODLE_H,
+  DOODLE_W,
+  DOODLE_WIDTHS,
+  encodeGuestEntry,
+  parseGuestEntry,
+  strokeColorHex,
+  strokeToSvgPath,
+} from "@/lib/guestDoodle";
 import { useLang } from "@/lib/lang";
 
 const serverURL = process.env.NEXT_PUBLIC_COMMENT_SERVER ?? "https://comment.yuchao.tech";
@@ -10,11 +19,11 @@ const primary = "rounded-full bg-[#efc287] px-5 py-2 text-sm font-medium text-[#
 const input = "mt-2 w-full rounded-xl border border-white/15 bg-black/20 px-3 py-3 text-base text-[#fff6e8] placeholder:text-[#a49aae] focus:border-[#e7b97c] focus:outline-none";
 
 // Waline returns rendered HTML. Extract text in an inert template, never mount visitor HTML.
-function messageText(html: string) {
+export function messageText(html: string) {
   const template = document.createElement("template");
   template.innerHTML = html;
   template.content.querySelectorAll("p,br,li").forEach(node => node.after("\n"));
-  return template.content.textContent?.trim();
+  return template.content.textContent?.trim() ?? "";
 }
 
 function Like({ item }: { item: WalineComment }) {
@@ -98,7 +107,7 @@ export default function StoryComments() {
       const result = await addComment({
         serverURL, lang,
         comment: {
-          url: path, comment: message.trim(), nick: nick.trim(), ua: navigator.userAgent,
+          url: path, comment: encodeGuestEntry(message, []), nick: nick.trim(), ua: navigator.userAgent,
           // Waline strips mail from public responses. Never put contact details in link or comment.
           mail: contact.trim() || undefined,
           ...(reply && { pid: reply.item.objectId, rid: reply.root, at: reply.item.nick }),
@@ -199,10 +208,39 @@ export default function StoryComments() {
                   }}>{t({ zh: "回复", en: "Reply" })}</button>
                 </div>
               </div>
-              <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-7 text-[#e7dfe9]">
-                {"reply_user" in item && item.reply_user && item.pid !== root.objectId && "@" + item.reply_user.nick + " "}
-                {messageText(item.comment)}
-              </p>
+              {(() => {
+                const parsed = parseGuestEntry(messageText(item.comment));
+                const mention = "reply_user" in item && item.reply_user && item.pid !== root.objectId ? "@" + item.reply_user.nick + " " : "";
+                return (
+                  <>
+                    {(mention || parsed.text) && (
+                      <p className="mt-1 whitespace-pre-wrap break-words text-[15px] leading-7 text-[#e7dfe9]">
+                        {mention}
+                        {parsed.text}
+                      </p>
+                    )}
+                    {parsed.strokes.length > 0 && (
+                      <svg
+                        viewBox={`0 0 ${DOODLE_W} ${DOODLE_H}`}
+                        aria-label={t({ zh: "访客涂鸦", en: "Visitor doodle" })}
+                        className="mt-2 w-full max-w-[280px] rounded-xl border border-white/10 bg-[#faf4e6] p-1.5"
+                      >
+                        {parsed.strokes.map((s, idx) => (
+                          <path
+                            key={idx}
+                            d={strokeToSvgPath(s.pts)}
+                            fill="none"
+                            stroke={strokeColorHex(s.c)}
+                            strokeWidth={DOODLE_WIDTHS[s.w] ?? DOODLE_WIDTHS[0]}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        ))}
+                      </svg>
+                    )}
+                  </>
+                );
+              })()}
             </div>
           ))}
         </article>

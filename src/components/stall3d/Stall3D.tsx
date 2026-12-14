@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Vector3Like } from "three";
+import { GuestDialog } from "../GuestCord";
 import StallFallback from "@/components/StallFallback";
 import {
   BallLabel,
@@ -71,6 +72,7 @@ export default function Stall3D() {
   // Height of the footer bar over the bottom of the 3D stage; phones keep the menu board above it.
   const footerRef = useRef<HTMLDivElement>(null);
   const [footerPx, setFooterPx] = useState(0);
+  const [guestOpen, setGuestOpen] = useState(false);
   useEffect(() => {
     const el = footerRef.current;
     if (!el) return;
@@ -234,7 +236,7 @@ export default function Stall3D() {
   }, [playWoodTap, cancelPendingNav]);
 
   useEffect(() => {
-    if (contactOpen || view !== "counter") return;
+    if (contactOpen || guestOpen || view !== "counter") return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -247,7 +249,16 @@ export default function Stall3D() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [contactOpen, view, cancelPendingNav]);
+  }, [contactOpen, guestOpen, view, cancelPendingNav]);
+
+  const openGuestbook = useCallback(() => {
+    playWoodTap();
+    cancelPendingNav();
+    armed.current = null;
+    setHover(null);
+    resetHoverCursor();
+    setGuestOpen(true);
+  }, [playWoodTap, cancelPendingNav]);
 
   const openContact = useCallback(() => {
     cancelPendingNav();
@@ -373,6 +384,7 @@ export default function Stall3D() {
               onEnterCounter={enterCounter}
               onSign={(at) => go("/resume", at)}
               onMenu={(href, at) => go(href, at)}
+              onGuestbook={openGuestbook}
               eggScreen={eggScreen}
               onEggScreen={(at) => go(egg.gameHref, at)}
               onToggleDayNight={toggleDayNight}
@@ -465,6 +477,13 @@ export default function Stall3D() {
               {t(m.label)}
             </button>
           ))}
+          <button
+            type="button"
+            className="sr-only rounded-full border border-[#e6b36c]/60 bg-[#18121f]/90 px-3.5 py-1.5 text-xs text-[#fff4e0] backdrop-blur-md focus-visible:not-sr-only"
+            onClick={openGuestbook}
+          >
+            {t({ zh: "留言本", en: "Guestbook" })}
+          </button>
         </nav>
       </div>
 
@@ -522,6 +541,7 @@ export default function Stall3D() {
         <StallFooter isDay={isDay} view={view} onToggleView={toggleView} />
       </div>
 
+      {guestOpen && <GuestDialog isDay={isDay} close={() => setGuestOpen(false)} />}
       {contactOpen && <ContactCardModal open={contactOpen} onClose={closeContact} isDay={isDay} />}
 
       {/* Fade gently into the destination page's warm paper tone at the end of the camera push-in. */}

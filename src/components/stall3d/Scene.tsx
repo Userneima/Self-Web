@@ -4,7 +4,7 @@
 // the stall, the Octopus Chef, and its surroundings. The page (Stall3D.tsx)
 // owns state and navigation; this file only draws and reports hovers and clicks.
 
-import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
+import { Component, Suspense, useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { camera as C, colors, lanterns, lights, menuBoard, sky, slotPosition } from "./config";
@@ -22,6 +22,7 @@ import Lantern from "./parts/Lantern";
 import Griddle, { TAKOYAKI_MODEL_URL, type BallInfo } from "./parts/Griddle";
 import OctopusChef, { MODEL_URL } from "./parts/OctopusChef";
 import MenuBoard, { type MenuItem } from "./parts/MenuBoard";
+import GuestNotebook, { GUEST_NOTEBOOK_MODEL_URL } from "./parts/GuestNotebook";
 import { FrontPlate, Stools, Wheel } from "./parts/Props";
 import { CelestialBody, DayClouds, Ground, NightEmbers, SkyDome, Stars, Steam } from "./parts/World";
 
@@ -40,6 +41,7 @@ export type SceneProps = {
   onEnterCounter?: () => void;
   onSign: (at: THREE.Vector3) => void;
   onMenu: (href: string, at: THREE.Vector3) => void;
+  onGuestbook: () => void;
   /** Easter egg: the noren are an LED screen this visit. */
   eggScreen: boolean;
   onEggScreen: (at: THREE.Vector3) => void;
@@ -172,6 +174,11 @@ export default function Scene(p: SceneProps) {
         <FrontPlate onClick={p.view === "overview" ? p.onEnterCounter : undefined} />
         <Wheel />
         <Stools />
+        <NotebookErrorBoundary>
+          <Suspense fallback={null}>
+            <GuestNotebook onOpen={p.onGuestbook} />
+          </Suspense>
+        </NotebookErrorBoundary>
         <NarrowAware>{(narrow) => <MenuBoard narrow={narrow} items={p.menu} onSelect={p.onMenu} />}</NarrowAware>
 
         <HoverProjector balls={p.balls} hover={p.hover} view={p.view} labelRef={p.labelRef} />
@@ -179,6 +186,16 @@ export default function Scene(p: SceneProps) {
       </SceneCtx.Provider>
     </Canvas>
   );
+}
+
+class NotebookErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
 }
 
 function ExposureSync({ exposure }: { exposure: number }) {
@@ -362,7 +379,7 @@ function ReadyNotifier({ onReady }: { onReady?: () => void }) {
 
   useEffect(() => {
     if (!onReady) return;
-    const unsub = onModelsSettled([MODEL_URL, TAKOYAKI_MODEL_URL], () => {
+    const unsub = onModelsSettled([MODEL_URL, TAKOYAKI_MODEL_URL, GUEST_NOTEBOOK_MODEL_URL], () => {
       modelsSettled.current = true;
     });
     const safety = window.setTimeout(() => {
