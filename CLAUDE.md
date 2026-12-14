@@ -42,6 +42,8 @@
 ## 首屏加载（手机首次打开）
 
 - three.js / R3F 只能在 `stall3d/Scene` 动态加载的那一包里：`Stall3D.tsx` 及首屏外壳只用 `import type` 引 three，纯数值函数放 `stall3d/config.ts`。
+- 首页用内联 `dynamic(() => import("./Scene"))` 让 Next 在导出的 HTML 里预加载场景脚本。WebGL 仍在浏览器里启动。首屏只等章鱼和丸子，其他摆件单独加载。
+- `src/app/models/[file]/route.ts` 在构建时给 `src/components/stall3d/models.ts` 列出的模型生成 gzip 副本，保留原 GLB 供浏览器回退。构建后跑 `npm run verify` 核对解压内容和体积。验收用冷缓存对比同一网速下占位图下载完成和开始淡出的时间，画布节点出现时可能还没有画面。
 - BGM 在访客第一次点按之前不创建 `Audio`、不请求音乐文件（`src/lib/audio.tsx`），否则会和 3D 模型抢手机带宽。
 - BGM 用 AAC `.m4a`（72kbps、44.1kHz、faststart），换曲时从原始文件转：`ffmpeg -i <原始> -vn -c:a aac_at -aac_at_mode cvbr -b:a 72k -ar 44100 -movflags +faststart public/audio/<名>.m4a`。
 - Blender 导出的 GLB 提交前跑 `scripts/compress-models.sh`（meshopt 压缩）。

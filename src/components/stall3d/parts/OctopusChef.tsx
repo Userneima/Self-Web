@@ -5,13 +5,13 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { StallView } from "@/components/stall-shared";
-import { assetPath } from "@/lib/asset";
+import { stallModels } from "../models";
 import { getChefFlipState, octopusChef as O } from "../config";
 import { useScene } from "../context";
 import { useHoverCursor } from "../cursor";
 import { preloadGLTF, useGLTFModel } from "../gltf";
 
-export const MODEL_URL = assetPath("/models/octopus-chef.glb");
+export const MODEL_URL = stallModels.chef;
 
 if (typeof window !== "undefined") void preloadGLTF(MODEL_URL);
 

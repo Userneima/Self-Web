@@ -22,7 +22,7 @@ import Lantern from "./parts/Lantern";
 import Griddle, { TAKOYAKI_MODEL_URL, type BallInfo } from "./parts/Griddle";
 import OctopusChef, { MODEL_URL } from "./parts/OctopusChef";
 import MenuBoard, { type MenuItem } from "./parts/MenuBoard";
-import GuestNotebook, { GUEST_NOTEBOOK_MODEL_URL } from "./parts/GuestNotebook";
+import GuestNotebook from "./parts/GuestNotebook";
 import { FrontPlate, Stools, Wheel } from "./parts/Props";
 import { CelestialBody, DayClouds, Ground, NightEmbers, SkyDome, Stars, Steam } from "./parts/World";
 
@@ -379,7 +379,7 @@ function ReadyNotifier({ onReady }: { onReady?: () => void }) {
 
   useEffect(() => {
     if (!onReady) return;
-    const unsub = onModelsSettled([MODEL_URL, TAKOYAKI_MODEL_URL, GUEST_NOTEBOOK_MODEL_URL], () => {
+    const unsub = onModelsSettled([MODEL_URL, TAKOYAKI_MODEL_URL], () => {
       modelsSettled.current = true;
     });
     const safety = window.setTimeout(() => {

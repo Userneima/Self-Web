@@ -1,11 +1,12 @@
-import { assetPath } from "@/lib/asset";
+import { stallModels } from "@/components/stall3d/models";
 import Stall3D from "@/components/stall3d/Stall3D";
 
 export default function Home() {
   return (
     <>
-      <link rel="preload" as="fetch" href={assetPath("/models/octopus-chef.glb")} crossOrigin="anonymous" />
-      <link rel="preload" as="fetch" href={assetPath("/models/takoyaki-balls.glb")} crossOrigin="anonymous" />
+      {Object.values(stallModels).map((url) => (
+        <link key={url} rel="preload" as="fetch" href={url} crossOrigin="anonymous" />
+      ))}
       <Stall3D />
     </>
   );

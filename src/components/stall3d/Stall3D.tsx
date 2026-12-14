@@ -36,9 +36,9 @@ import {
   type DayNightMode,
 } from "./timeOfDay";
 
-const loadScene = () => import("./Scene");
-if (typeof window !== "undefined") void loadScene();
-const Scene = dynamic(loadScene, { ssr: false });
+// Keep the split point visible to Next so the exported HTML preloads the
+// scene chunks. R3F mounts the WebGL renderer only in the browser.
+const Scene = dynamic(() => import("./Scene"), { loading: () => null });
 const ContactCardModal = dynamic(() => import("@/components/ContactCardModal"), { ssr: false });
 const SIGN_FALLBACK_FONT = '"Songti SC", "STSong", Georgia, serif';
 

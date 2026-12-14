@@ -15,14 +15,33 @@ function notify() {
   listeners.forEach((cb) => cb());
 }
 
-async function fetchAndParseGLTF(url: string): Promise<GLTF> {
+async function fetchModel(url: string): Promise<ArrayBuffer> {
   // Match <link rel="preload" as="fetch" crossOrigin="anonymous"> so the browser
   // reuses the preloaded response with zero duplicate network requests.
   const res = await fetch(url, { mode: "cors", credentials: "same-origin" });
   if (!res.ok) {
     throw new Error(`Failed to fetch GLTF ${url}: ${res.status}`);
   }
-  const buf = await res.arrayBuffer();
+  return res.arrayBuffer();
+}
+
+async function loadModelBytes(url: string): Promise<ArrayBuffer> {
+  if (!url.endsWith(".gz")) return fetchModel(url);
+  const original = url.slice(0, -3);
+  if (typeof DecompressionStream === "undefined") return fetchModel(original);
+  try {
+    const bytes = await fetchModel(url);
+    // Some static hosts already apply Content-Encoding: gzip.
+    if (new DataView(bytes).getUint32(0, true) === 0x46546c67) return bytes;
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    return await new Response(stream).arrayBuffer();
+  } catch {
+    return fetchModel(original);
+  }
+}
+
+async function fetchAndParseGLTF(url: string): Promise<GLTF> {
+  const buf = await loadModelBytes(url);
   await MeshoptDecoder.ready;
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);

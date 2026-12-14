@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
 
 const root = process.cwd();
 const errors = [];
@@ -65,7 +66,7 @@ for (const file of srcFiles) {
   const text = fs.readFileSync(file, "utf8");
   const matches = text.matchAll(/["'`](\/(?:images|models|audio)\/[A-Za-z0-9._/-]+)["'`]/g);
   for (const m of matches) {
-    const assetRel = m[1].slice(1);
+    const assetRel = m[1].slice(1).replace(/\.glb\.gz$/, ".glb");
     if (!fs.existsSync(path.join(root, "public", assetRel))) {
       errors.push(`Missing asset public/${assetRel} referenced in ${path.relative(root, file)}`);
     }
@@ -99,6 +100,15 @@ if (!fs.existsSync(claudePath)) {
 // 6. Exported out/ checks when out/ is present
 const outDir = path.join(root, "out");
 if (fs.existsSync(outDir)) {
+  const home = fs.readFileSync(path.join(outDir, "index.html"), "utf8");
+  for (const file of ["octopus-chef.glb", "takoyaki-balls.glb"]) {
+    const original = fs.readFileSync(path.join(root, "public/models", file));
+    const compressed = fs.readFileSync(path.join(outDir, "models", file + ".gz"));
+    if (!gunzipSync(compressed).equals(original) || compressed.length >= original.length) {
+      errors.push(`Expected a smaller, lossless gzip export for ${file}`);
+    }
+    if (!home.includes(`/models/${file}.gz"`)) errors.push(`Missing compressed homepage model: ${file}`);
+  }
   const resumeText = fs.readFileSync(path.join(root, "src/content/resume.ts"), "utf8");
   const slugs = [...resumeText.matchAll(/slug:\s*"([a-z0-9-]+)"/g)].map((m) => m[1]);
   const expectedHtml = [

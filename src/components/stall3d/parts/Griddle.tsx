@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { assetPath } from "@/lib/asset";
+import { stallModels } from "../models";
 import { colors, counterTop, egg, flavorBySlug, getChefFlipState, griddle as G, slotPosition, takoyaki as K } from "../config";
 import { holoMaterialFor, useHoloClock } from "./Easter";
 import { useScene } from "../context";
@@ -14,7 +14,7 @@ import { useHoverCursor } from "../cursor";
 
 import type { StallView } from "@/components/stall-shared";
 
-export const TAKOYAKI_MODEL_URL = assetPath("/models/takoyaki-balls.glb");
+export const TAKOYAKI_MODEL_URL = stallModels.balls;
 
 const DONE_VARIANTS = Object.values(flavorBySlug).map((f) => f.model);
 const tunedSharedMaterials = new WeakSet<THREE.Material>();
