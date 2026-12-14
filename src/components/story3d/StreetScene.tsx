@@ -104,8 +104,6 @@ function Carriers({ refs }: { refs: React.MutableRefObject<Partial<Record<Carrie
 const LATER_ROOMS = [ROOM_HIGHSCHOOL, ROOM_UNDERGRAD, ROOM_GRAD];
 const FIRST_ROOM_ACT = 2;
 const CARDS_ACT = STORY_ACTS.length - 1;
-/** Later rooms start downloading this long after the first act is up, not when the visitor nears them. */
-const ROOM_PRELOAD_DELAY_MS = 1500;
 const PHONE_SHADOW_EVERY = 3;
 
 /**
@@ -626,13 +624,8 @@ function CinemaWorld({
     onReady?.();
   }, [onReady]);
 
-  const [roomsWanted, setRoomsWanted] = useState(false);
   const [roomsLoaded, setRoomsLoaded] = useState(0);
   const onRoomLoaded = useCallback(() => setRoomsLoaded((n) => n + 1), []);
-  useEffect(() => {
-    const id = window.setTimeout(() => setRoomsWanted(true), ROOM_PRELOAD_DELAY_MS);
-    return () => window.clearTimeout(id);
-  }, []);
   // Re-run as rooms arrive; programs already built are cache hits, so later runs are cheap.
   useEffect(() => {
     let stop = false;
@@ -703,7 +696,7 @@ function CinemaWorld({
     const actChanged = nextAct !== prevActRef.current;
     if (actChanged) {
       prevActRef.current = nextAct;
-      setReachedAct((r) => Math.max(r, nextAct, hit ? hit.flight.toAct : 0));
+      if (nextAct !== CARDS_ACT) setReachedAct((r) => Math.max(r, nextAct));
     }
 
     // Sky, fog and the shared sun: the outgoing act's until the seam cut, the incoming act's after it.
@@ -845,7 +838,7 @@ function CinemaWorld({
       </group>
       {LATER_ROOMS.map((spec, i) => {
         const actIdx = FIRST_ROOM_ACT + i;
-        if (!roomsWanted && reachedAct < actIdx - 1) return null;
+        if (reachedAct < actIdx - 1) return null;
         return (
           <group key={spec.url} name={`story-act-${actIdx}`}>
             <Suspense fallback={null}>

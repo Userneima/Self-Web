@@ -7,11 +7,12 @@ import { SoundToggle } from "@/lib/audio";
 import { LangToggle, useLang, type T } from "@/lib/lang";
 import { egg } from "@/components/stall3d/config";
 
+export const GUEST_ACTION = "#guestbook";
 export const CONTACT_ACTION = "#contact";
 export type StallView = "overview" | "counter";
 
 export const menuItems: { label: T; href: string }[] = [
-  { label: { zh: "简历", en: "Resume" }, href: "/resume" },
+  { label: { zh: "留言", en: "Guestbook" }, href: GUEST_ACTION },
   { label: { zh: "我的故事", en: "My story" }, href: "/story" },
   { label: { zh: "联系我", en: "Contact" }, href: CONTACT_ACTION },
 ];
@@ -157,7 +158,7 @@ export function StallFooter({
                   <path d="m21 21-4.3-4.3" />
                   <path d="M11 8v6M8 11h6" />
                 </svg>
-                <span>{t({ zh: "拉近到板前", en: "Counter view" })}</span>
+                <span>{t({ zh: "看看作品", en: "Projects" })}</span>
               </>
             )}
           </button>

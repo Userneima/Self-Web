@@ -623,6 +623,7 @@ export default function Story() {
     if (cueRef.current) {
       const cueOpacity = clamp(1 - p / PROLOGUE_RANGE.fadeOutEnd, 0, 1);
       cueRef.current.style.opacity = cueOpacity.toFixed(3);
+      cueRef.current.style.visibility = cueOpacity > 0.1 ? "visible" : "hidden";
     }
 
     // Smooth dark cinema cut curtain between independent rooms
@@ -863,7 +864,7 @@ export default function Story() {
       return true;
     };
 
-    const glideToIdx = (idx: number) => {
+    const glideToIdx = (idx: number, instant = false) => {
       const g = geometry();
       if (!g) return;
       const tops = stopTops(g);
@@ -873,7 +874,7 @@ export default function Story() {
       queued = 0;
       atIdx = target;
       const from = window.scrollY;
-      if (reduce || Math.abs(y - from) < 1) {
+      if (reduce || instant || Math.abs(y - from) < 1) {
         window.scrollTo(0, y);
         animating = false;
         return;
@@ -925,7 +926,13 @@ export default function Story() {
       });
       glideToIdx(best);
     };
-    goToEndRef.current = () => glideToIdx(stopsP.length);
+    goToEndRef.current = () => {
+      // Skip both the document glide and the camera smoothing, so jumping to
+      // text does not mount and download every room along the way.
+      smoothProgressRef.current = 1;
+      progressRef.current = scenePFromScroll(1);
+      glideToIdx(stopsP.length, true);
+    };
 
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX) || blocked()) return;
@@ -2427,13 +2434,14 @@ export default function Story() {
 
           <div
             ref={cueRef}
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-3.5 z-20 text-center text-[12.5px] text-[#e5dccb]/80"
+            className="pointer-events-auto absolute inset-x-0 bottom-4 z-30 flex justify-center gap-6 text-sm text-[#fff4de] [text-shadow:0_1px_4px_#000]"
           >
-            {t({
-              zh: "向下滚动 · 先看五段经历，悬浮故事卡在下方",
-              en: "Scroll down · five chapters, floating story cards below",
-            })}
+            <button type="button" className="py-3" onClick={() => scrollToTrackProgress(CHAPTER_ACTS[0].jumpP)}>
+              ↓ {t({ zh: "看我的成长短片", en: "Watch my story" })}
+            </button>
+            <button type="button" className="py-3 underline underline-offset-4" onClick={scrollToTimelineStart}>
+              {t({ zh: "直接读故事", en: "Read instead" })} →
+            </button>
           </div>
 
           {/* Integrated Dark-Atmosphere Cinema Captions (lower-left safe zone, strict sans/serif hierarchy) */}

@@ -4,12 +4,12 @@
  * Ma Shan Zheng is cut down to exactly the sign glyphs plus printable ASCII
  * (19 KB instead of ~600 KB of unicode-range slices, which a phone had to
  * download alongside the 3D models on first visit). Sign text it covers:
- * 章鱼烧 作品 今日菜单 简历 我的故事 联系我. If you add or change Chinese sign
+ * 王愉超 章鱼烧 作品 今日菜单 留言 我的故事 联系我. If you add or change Chinese sign
  * text, rerun scripts/subset-sign-font.sh with the new characters, or the new
  * glyphs fall back to the serif font.
  *
  * Kaushan Script (latin slice via @fontsource/kaushan-script) covers
- * "Takoyaki", "Works", "Menu", "Resume", "My story", "Contact".
+ * "Takoyaki", "Works", "Menu", "Guestbook", "My story", "Contact".
  */
 
 /* The English page text (footer buttons) is set in Literata; see globals.css. */
@@ -23,7 +23,7 @@
   src: url("./fonts/ma-shan-zheng-sign.woff2") format("woff2");
 }
 
-/* kaushan-script-latin: covers "Takoyaki", "Works", "Menu", "Resume", "Contact" */
+/* kaushan-script-latin: covers "Takoyaki", "Works", "Menu", "Guestbook", "Contact" */
 @font-face {
   font-family: "Kaushan Script";
   font-style: normal;

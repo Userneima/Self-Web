@@ -8,11 +8,10 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Vector3Like } from "three";
-import { GuestDialog } from "../GuestCord";
-import StallFallback from "@/components/StallFallback";
 import {
   BallLabel,
   CONTACT_ACTION,
+  GUEST_ACTION,
   StallFooter,
   StallHeader,
   griddleSlots,
@@ -40,6 +39,11 @@ import {
 // scene chunks. R3F mounts the WebGL renderer only in the browser.
 const Scene = dynamic(() => import("./Scene"), { loading: () => null });
 const ContactCardModal = dynamic(() => import("@/components/ContactCardModal"), { ssr: false });
+const StallFallback = dynamic(() => import("../StallFallback"), { ssr: false });
+const GuestDialog = dynamic(() => import("../GuestCord").then(m => m.GuestDialog), { ssr: false });
+
+// Kept only across client-side project navigation. Fresh visits start in overview.
+let returnView: StallView = "overview";
 const SIGN_FALLBACK_FONT = '"Songti SC", "STSong", Georgia, serif';
 
 // If the 3D scene throws (old browser, GPU driver trouble, a missing canvas
@@ -63,12 +67,18 @@ export default function Stall3D() {
   const reduce = useReducedMotion();
   const [webgl, setWebgl] = useState(true);
   const [sceneReady, setSceneReady] = useState(false);
-  const [showPoster, setShowPoster] = useState(true);
+  const [showPoster, setShowPoster] = useState(() => returnView === "overview");
   // Which language's sign font has loaded. Tracked per language: switching 中→EN must
   // redraw the signs once the other font arrives, not draw them in the fallback for good.
   const [displayFontsReadyFor, setDisplayFontsReadyFor] = useState<typeof lang | null>(null);
   const [hover, setHover] = useState<number | null>(null);
-  const [view, setView] = useState<StallView>("overview");
+  const [view, setView] = useState<StallView>(() => returnView);
+  useEffect(() => {
+    returnView = "overview";
+  }, []);
+  useEffect(() => {
+    if (sceneReady) void import("../GuestCord").catch(() => {});
+  }, [sceneReady]);
   // Height of the footer bar over the bottom of the 3D stage; phones keep the menu board above it.
   const footerRef = useRef<HTMLDivElement>(null);
   const [footerPx, setFooterPx] = useState(0);
@@ -150,8 +160,8 @@ export default function Stall3D() {
     }
     const req =
       lang === "zh"
-        ? document.fonts.load('400 120px "Ma Shan Zheng"', "章鱼烧作品今日菜单简历我的故事联系我")
-        : document.fonts.load('400 120px "Kaushan Script"', "Takoyaki Works Menu Resume My story Contact");
+        ? document.fonts.load('400 120px "Ma Shan Zheng"', "章鱼烧作品今日菜单留言我的故事联系我")
+        : document.fonts.load('400 120px "Kaushan Script"', "Takoyaki Works Menu Guestbook My story Contact");
     req
       .catch(() => undefined)
       .then(() => {
@@ -286,14 +296,20 @@ export default function Stall3D() {
   }
 
   function go(href: string, at: Vector3Like | null) {
+    if (href === GUEST_ACTION) return openGuestbook();
     playWoodTap();
     if (href === CONTACT_ACTION) {
       openContact();
       return;
     }
     // Plain static pages (the gacha game) sit outside the Next router.
-    const open = href.endsWith(".html") ? () => window.location.assign(assetPath(href)) : () => router.push(href);
+    const open = () => {
+      if (href.startsWith("/p/")) returnView = view;
+      if (href.endsWith(".html")) window.location.assign(assetPath(href));
+      else router.push(href);
+    };
     if (reduce || !at) {
+      cancelPendingNav();
       open();
       return;
     }
@@ -309,10 +325,10 @@ export default function Stall3D() {
 
   // On touch screens (or touch taps on hybrid devices) the first tap shows the label, the second opens the project.
   // Tracked apart from `hover` because a tap also fires pointer-over first.
-  function tapBall(i: number, at: Vector3Like | null, fromCanvas = true, pointerType?: string) {
-    if (fromCanvas) ballTapped.current = true;
+  function tapBall(i: number, at: Vector3Like | null) {
+    ballTapped.current = true;
     const b = griddleSlots[i];
-    const touch = isTouchInput(pointerType ?? lastPointerType.current);
+    const touch = isTouchInput(lastPointerType.current);
     if (!b?.slug || (touch && armed.current !== i)) {
       armed.current = i;
       hoverBall(i);
@@ -477,13 +493,6 @@ export default function Stall3D() {
               {t(m.label)}
             </button>
           ))}
-          <button
-            type="button"
-            className="sr-only rounded-full border border-[#e6b36c]/60 bg-[#18121f]/90 px-3.5 py-1.5 text-xs text-[#fff4e0] backdrop-blur-md focus-visible:not-sr-only"
-            onClick={openGuestbook}
-          >
-            {t({ zh: "留言本", en: "Guestbook" })}
-          </button>
         </nav>
       </div>
 
@@ -501,21 +510,13 @@ export default function Stall3D() {
               <button
                 key={slot.slug}
                 type="button"
-                aria-pressed={active}
                 onMouseEnter={() => {
                   if (window.matchMedia("(hover: hover)").matches) hoverBall(idx);
                 }}
                 onMouseLeave={() => {
                   if (window.matchMedia("(hover: hover)").matches) hoverBall(null);
                 }}
-                onClick={(e) =>
-                  tapBall(
-                    idx,
-                    slotPoint(slot.row, slot.col),
-                    false,
-                    e.detail === 0 ? "keyboard" : lastPointerType.current,
-                  )
-                }
+                onClick={() => go(`/p/${slot.slug}`, null)}
                 className={
                   "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-medium backdrop-blur-sm transition-colors " +
                   (active

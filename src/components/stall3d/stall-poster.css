@@ -26,3 +26,40 @@ html[data-time="day"] .stall-poster {
 html[data-lang="en"] .stall-poster {
   display: none;
 }
+
+/* Paint over the loading stall, without delaying its scripts or model requests. */
+.stall-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: #100e17;
+  color: #fff1d8;
+  font: 400 clamp(52px, 9vw, 90px)/1.15 "Ma Shan Zheng", serif;
+  letter-spacing: .12em;
+  text-indent: .12em;
+  animation: reveal-stall 450ms ease 1200ms forwards;
+}
+.stall-intro small {
+  display: block;
+  margin-top: 18px;
+  color: #efb974;
+  font-size: .45em;
+  letter-spacing: .22em;
+  text-indent: .22em;
+}
+.stall-intro [lang="en"] {
+  font: 400 clamp(36px, 10vw, 78px)/1.2 "Kaushan Script", cursive;
+  letter-spacing: 0;
+  text-indent: 0;
+}
+html[data-intro-seen] .stall-intro,
+html[data-lang="en"] .stall-intro [lang="zh-CN"],
+html:not([data-lang="en"]) .stall-intro [lang="en"] { display: none; }
+@keyframes reveal-stall {
+  to { opacity: 0; visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stall-intro { animation-duration: 0s; }
+}

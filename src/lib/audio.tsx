@@ -344,7 +344,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     if (!sound || playing) return;
     const onFirstGesture = (e: Event) => {
       if (!soundRef.current || playingRef.current) return;
-      if (e.target instanceof Element && e.target.closest("[data-sound-toggle]")) return;
+      if (e.target instanceof Element && e.target.closest("[data-sound-toggle], .stall-intro")) return;
       ensureContext();
       fadeTo(sceneRef.current, 900);
     };

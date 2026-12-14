@@ -25,7 +25,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             dark and saved English visitors skip the Chinese stall poster. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var m=localStorage.getItem("stall-time-mode");if(m!=="day"&&m!=="night"){var h=new Date().getHours();m=h>=6&&h<18?"day":"night"}document.documentElement.dataset.time=m;var l=localStorage.getItem("lang");if(l!=="zh"&&l!=="en"){l=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en"}document.documentElement.dataset.lang=l}catch(e){var h2=new Date().getHours();document.documentElement.dataset.time=h2>=6&&h2<18?"day":"night";document.documentElement.dataset.lang="zh"}`,
+            __html: `try{if(sessionStorage.getItem("stall-intro"))document.documentElement.dataset.introSeen="1"}catch{};try{var m=localStorage.getItem("stall-time-mode");if(m!=="day"&&m!=="night"){var h=new Date().getHours();m=h>=6&&h<18?"day":"night"}document.documentElement.dataset.time=m;var l=localStorage.getItem("lang");if(l!=="zh"&&l!=="en"){l=(navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en"}document.documentElement.dataset.lang=l}catch(e){var h2=new Date().getHours();document.documentElement.dataset.time=h2>=6&&h2<18?"day":"night";document.documentElement.dataset.lang="zh"}`,
           }}
         />
       </head>
