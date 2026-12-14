@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import StoryComments from "@/components/StoryComments";
 import {
   Component,
   useCallback,
@@ -1619,6 +1620,8 @@ export default function Story() {
             );
           })}
         </div>
+
+        {!activeEditMode && <StoryComments />}
 
         {/* Seamless footer navigation */}
         <nav

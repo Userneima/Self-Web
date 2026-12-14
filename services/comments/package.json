@@ -1,0 +1,8 @@
+{
+  "name": "self-web-comments",
+  "private": true,
+  "description": "Waline comment server for yuchao.tech /story, deployed as its own Vercel project",
+  "dependencies": {
+    "@waline/vercel": "1.43.9"
+  }
+}
