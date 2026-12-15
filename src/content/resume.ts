@@ -99,7 +99,7 @@ export const experience: Entry[] = [
           diagram: "daily-brief",
           body: [
             {
-              zh: "Skardi Cloud 有个每日简报，每天替用户整理一份工作摘要和待办，但初版写出来就像一天的查询流水账。大家的第一反应都是去调提示词。我没急着改，先把真正送进模型的输入拆开看，这才发现根因在取数：记下来的零散查询**根本没带上「这是为了完成哪件事」**，模型拿到的是一堆孤立动作，自然看不出它们在服务同一个任务。",
+              zh: "Skardi Cloud 有个每日简报，每天替用户整理一份工作摘要和待办，但初版写出来就像一天的查询流水账。常规的思路可能是去调提示词优化。我没急着改，先把真正送进模型的输入拆开看，这才发现根因在取数：记下来的零散查询**根本没带上「这是为了完成哪件事」**，模型拿到的是一堆孤立动作，自然看不出它们在服务同一个任务。",
               en: "Skardi Cloud writes each user a daily summary and to-do list, but the first version read like a log of the day's queries. The instinct was to tweak the prompt. I first took apart what actually reached the model and found the cause upstream: the recorded queries **carried nothing about what they were for**, so the model saw isolated actions and couldn't tell they served one task.",
             },
             {
