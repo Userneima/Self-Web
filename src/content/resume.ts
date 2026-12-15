@@ -93,8 +93,8 @@ export const experience: Entry[] = [
         {
           heading: { zh: "模型不笨，是看不到", en: "The model wasn't dumb, it couldn't see" },
           lead: {
-            zh: "大家以为简报像流水账是提示词没写好，其实是送进模型的数据缺了任务目标。",
-            en: "Everyone blamed the prompt for a brief that read like a log. The data going in simply had no task goal attached.",
+            zh: "简报像流水账，第一反应容易归到提示词没写好，其实是送进模型的数据缺了任务目标。",
+            en: "A brief that reads like a log invites blaming the prompt. The data going in simply had no task goal attached.",
           },
           diagram: "daily-brief",
           body: [
